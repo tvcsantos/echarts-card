@@ -14,13 +14,13 @@ if [ -z "${BRANCH}" ]; then
   exit 1;
 fi
 
-if [ ! "${BRANCH}" = "refs/heads/master" ]; then
+if [ ! "${BRANCH}" = "refs/heads/main" ]; then
   echo "Branch is ${BRANCH}; README.md not updated."
   exit 0;
 fi
 
 sed -i -e "s/NEXT_VERSION/v${VERSION}/g" ./README.md
-sed -i -e "s|https://github.com/tvcsantos/apexcharts-card/releases/download/.*/echarts-card.js|https://github.com/tvcsantos/apexcharts-card/releases/download/v${VERSION}/echarts-card.js|g" ./README.md
+sed -i -e "s|https://github.com/tvcsantos/echarts-card/releases/download/.*/echarts-card.js|https://github.com/tvcsantos/echarts-card/releases/download/v${VERSION}/echarts-card.js|g" ./README.md
 sed -i -e "s|-\surl:\s/local/echarts-card.js?v=.*|- url: /local/echarts-card.js?v=${VERSION}|g" ./README.md
 
 
