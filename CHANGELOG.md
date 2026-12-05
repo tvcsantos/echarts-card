@@ -1,3 +1,18 @@
+## [3.0.0](https://github.com/tvcsantos/echarts-card/compare/v2.2.4...v3.0.0) (2026-12-05)
+
+### ⚠ BREAKING CHANGES
+
+* the card type is now `custom:echarts-card` and the bundle is
+`echarts-card.js`. `apex_config` is no longer supported (the card shows an
+error) and is replaced by `echarts_config` with ECharts options.
+`apexcharts_card_templates` must be renamed to `echarts_card_templates`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+### Features
+
+* replace ApexCharts with Apache ECharts and rename the card to echarts-card ([4769e40](https://github.com/tvcsantos/echarts-card/commit/4769e40eb14da87dc0dbf0408f2a85493ac5a9c3))
+
 ## [2.2.4](https://github.com/RomRider/apexcharts-card/compare/v2.2.3...v2.2.4) (2026-12-04)
 
 ### Bug Fixes
