@@ -1,8 +1,8 @@
 {
-  "name": "apexcharts-card",
+  "name": "echarts-card",
   "version": "2.2.4",
-  "description": "A Home Assistant Lovelace card using ApexCharts to render graphs",
-  "main": "src/apexcharts-card.ts",
+  "description": "A Home Assistant Lovelace card using Apache ECharts to render graphs",
+  "main": "src/echarts-card.ts",
   "scripts": {
     "build": "npm run build:types-check && npm run lint && npm run rollup",
     "build:types-check": "ts-interface-builder src/types-config.ts",
@@ -13,11 +13,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RomRider/apexcharts-card.git"
+    "url": "git+https://github.com/tvcsantos/apexcharts-card.git"
   },
   "keywords": [
     "lovelace",
-    "apexcharts",
+    "echarts",
+    "apache-echarts",
     "graphs",
     "charts",
     "home-assistant"
@@ -25,15 +26,15 @@
   "author": "Jérôme Wiedemann",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/RomRider/apexcharts-card/issues"
+    "url": "https://github.com/tvcsantos/apexcharts-card/issues"
   },
-  "homepage": "https://github.com/RomRider/apexcharts-card#readme",
+  "homepage": "https://github.com/tvcsantos/apexcharts-card#readme",
   "dependencies": {
     "@ctrl/tinycolor": "^3.6.1",
     "@material/mwc-ripple": "^0.25.3",
-    "apexcharts": "^5.3.3",
     "array-flat-polyfill": "^1.0.1",
     "custom-card-helpers": "^1.9.0",
+    "echarts": "^6.1.0",
     "lit": "^3.3.1",
     "localforage": "^1.10.0",
     "lz-string": "^1.5.0",
@@ -43,7 +44,6 @@
     "moment-timezone": "^0.5.45",
     "parse-duration": "^2.1.4",
     "spark-md5": "^3.0.2",
-    "tinycolor": "^0.0.1",
     "ts-interface-checker": "^1.0.2"
   },
   "devDependencies": {
@@ -54,6 +54,7 @@
     "@rollup/plugin-commonjs": "^21.1.0",
     "@rollup/plugin-json": "^4.1.0",
     "@rollup/plugin-node-resolve": "^13.3.0",
+    "@rollup/plugin-replace": "^5.0.7",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/exec": "^7.1.0",

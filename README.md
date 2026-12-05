@@ -1,25 +1,27 @@
-> [!CAUTION]
-> ## ⚠️ This project is archived and no longer maintained
+> [!IMPORTANT]
+> ## `apexcharts-card` is now `echarts-card`
 >
-> ApexCharts.js, the charting library this card is built on, changed its licence. [The ApexCharts licence](https://apexcharts.com/license/) now requires a paid **OEM / Redistribution licence** to ship ApexCharts inside a product that is distributed to others, or inside a tool where users build and configure their own charts. That is exactly what this card does.
+> ApexCharts.js, the charting library this card was built on, changed its licence: [the ApexCharts licence](https://apexcharts.com/license/) now requires a paid **OEM / Redistribution licence** to ship it inside a product distributed to others, which is exactly what this card does.
 >
-> This is a free, community-driven project and buying an OEM licence for it isn't an option, so the repository has been archived. Existing releases stay available, but there will be no new features, bug fixes or support.
+> The card now renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) and has been renamed accordingly. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](#echarts-options-example). See [Migrating from apexcharts-card](#migrating-from-apexcharts-card).
 
-[![License](https://img.shields.io/github/license/RomRider/apexcharts-card.svg)](LICENSE)
+[![License](https://img.shields.io/github/license/tvcsantos/apexcharts-card.svg)](LICENSE)
 [![HACS Supported](https://img.shields.io/badge/HACS-Supported-green.svg)](https://github.com/custom-components/hacs)
-![Downloads](https://img.shields.io/github/downloads/RomRider/apexcharts-card/total)
-![GitHub Activity](https://img.shields.io/github/commit-activity/y/RomRider/apexcharts-card.svg?label=commits)
-[![Stable](https://img.shields.io/github/release/RomRider/apexcharts-card.svg)](https://github.com/RomRider/apexcharts-card/releases/latest)
-[![Beta](https://img.shields.io/github/package-json/v/RomRider/apexcharts-card/dev?label=release%40dev)](https://github.com/RomRider/apexcharts-card/releases)
-[![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877)
+![Downloads](https://img.shields.io/github/downloads/tvcsantos/apexcharts-card/total)
+![GitHub Activity](https://img.shields.io/github/commit-activity/y/tvcsantos/apexcharts-card.svg?label=commits)
+[![Stable](https://img.shields.io/github/release/tvcsantos/apexcharts-card.svg)](https://github.com/tvcsantos/apexcharts-card/releases/latest)
+[![Beta](https://img.shields.io/github/package-json/v/tvcsantos/apexcharts-card/dev?label=release%40dev)](https://github.com/tvcsantos/apexcharts-card/releases)
+[![Discussions](https://img.shields.io/github/discussions/tvcsantos/apexcharts-card?label=discussions)](https://github.com/tvcsantos/apexcharts-card/discussions)
 
-# ApexCharts Card by [@RomRider](https://github.com/RomRider) <!-- omit in toc -->
+# ECharts Card <!-- omit in toc -->
 
-![Header](https://github.com/RomRider/apexcharts-card/raw/master/docs/Header.png)
+Based on [apexcharts-card](https://github.com/RomRider/apexcharts-card) by [@RomRider](https://github.com/RomRider).
+
+![Header](docs/Header.png)
 
 This is a highly customizable graph card for [Home-Assistant](https://www.home-assistant.io)'s Lovelace UI.<br/>
 
-It is based on [ApexCharts.js](https://apexcharts.com) and offers most of the features of the library.
+It is based on [Apache ECharts](https://echarts.apache.org) and lets you customize the chart with any of the library's options.
 
 It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/mini-graph-card) by [@kalkih](https://github.com/kalkih)
 
@@ -54,7 +56,8 @@ However, some things might be broken :grin:
   - [`yaxis` Options. Multi-Y axis](#yaxis-options-multi-y-axis)
     - [Min/Max Format](#minmax-format)
     - [Examples](#examples)
-  - [Apex Charts Options Example](#apex-charts-options-example)
+  - [ECharts Options Example](#echarts-options-example)
+  - [Migrating from apexcharts-card](#migrating-from-apexcharts-card)
   - [Sections Views](#sections-views)
   - [Layouts](#layouts)
   - [Configuration Templates](#configuration-templates)
@@ -73,7 +76,7 @@ However, some things might be broken :grin:
   - [Aggregating data](#aggregating-data)
   - [Compare data from today with yesterday](#compare-data-from-today-with-yesterday)
   - [Change the line thickness](#change-the-line-thickness)
-  - [Use apexcharts-card with auto-entities](#use-apexcharts-card-with-auto-entities)
+  - [Use echarts-card with auto-entities](#use-echarts-card-with-auto-entities)
   - [Change the height of the graph](#change-the-height-of-the-graph)
 
 ## Installation
@@ -85,7 +88,7 @@ This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community St
 
 ### Manual install
 
-1. Download and copy `apexcharts-card.js` from the [latest release](https://github.com/RomRider/apexcharts-card/releases/latest) into your `config/www` directory.
+1. Download and copy `echarts-card.js` from the [latest release](https://github.com/tvcsantos/apexcharts-card/releases/latest) into your `config/www` directory.
 
 2. Add the resource reference as described below.
 
@@ -93,21 +96,21 @@ This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community St
 
 1. Move into your `config/www` directory.
 
-2. Grab `apexcharts-card.js`:
+2. Grab `echarts-card.js`:
 
 ```
-$ wget https://github.com/RomRider/apexcharts-card/releases/download/v2.2.4/apexcharts-card.js
+$ wget https://github.com/tvcsantos/apexcharts-card/releases/download/v2.2.4/echarts-card.js
 ```
 
 3. Add the resource reference as described below.
 
 ### Add resource reference
 
-If you configure Lovelace via YAML, add a reference to `apexcharts-card.js` inside your `configuration.yaml`:
+If you configure Lovelace via YAML, add a reference to `echarts-card.js` inside your `configuration.yaml`:
 
 ```yaml
 resources:
-  - url: /local/apexcharts-card.js?v=2.2.4
+  - url: /local/echarts-card.js?v=2.2.4
     type: module
 ```
 
@@ -115,7 +118,7 @@ Else, if you prefer the graphical editor, use the menu to add the resource:
 
 1. Make sure, advanced mode is enabled in your user profile (click on your user name to get there)
 2. Navigate to Dashboard --> Edit Dashboard --> Manage resources. Click the '+ Add Resource' icon in bottom-right.
-3. Enter URL `/local/apexcharts-card.js` and select type "JavaScript Module".
+3. Enter URL `/local/echarts-card.js` and select type "JavaScript Module".
 4. Restart Home Assistant.
 
 ## Data processing steps
@@ -130,14 +133,14 @@ This diagram shows how your data goes through all the steps allowed by this card
 
 :warning: Since this card is in its debut, you should expect breaking changes moving forward. :warning:
 
-The card strictly validates all the options available (but not for the `apex_config` object). If there is an error in your configuration, it will tell you where and display a red error card.
+The card strictly validates all the options available (but not for the `echarts_config` objects). If there is an error in your configuration, it will tell you where and display a red error card.
 
 
 :white_check_mark: **means required**.
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `type` | string | | v1.0.0 | `custom:apexcharts-card` |
+| :white_check_mark: `type` | string | | v1.0.0 | `custom:echarts-card` |
 | :white_check_mark: `series` | array | | v1.0.0 | See [series](#series-options) |
 | `section_mode` | boolean | `false` | v2.2.0 | Set to `true` when the card is used in a section view (sets CSS height to `100%`). See [Sections Views](#sections-views) |
 | `config_templates` | array | | v1.6.0 | Define a configuration once and reuse it multiple times. See [config_templates](#configuration-templates) |
@@ -157,9 +160,11 @@ The card strictly validates all the options available (but not for the `apex_con
 | `now` | object | | v1.5.0 | See [now](#now-options) |
 | ~~`y_axis_precision`~~ | ~~number~~ | ~~`1`~~ | ~~v1.2.0~~ | **DEPRECATED since v1.10.0** ~~The float precision used to display numbers on the Y axis. Only works if `yaxis` is undefined.~~ |
 | `yaxis` | array | | v1.9.0 | See [yaxis](#yaxis-options-multi-y-axis) |
-| `apex_config`| object | | v1.0.0 | Apexcharts API 1:1 mapping. You can see all the options [here](https://apexcharts.com/docs/installation/) --> `Options (Reference)` in the Menu. See [Apex Charts](#apex-charts-options-example) |
+| `echarts_config`| object | | v3.0.0 | Any [ECharts option](https://echarts.apache.org/en/option.html), merged on top of the options generated by the card. See [ECharts Options Example](#echarts-options-example) |
+| ~~`apex_config`~~ | ~~object~~ | | ~~v1.0.0~~ | **REMOVED in v3.0.0**, replaced by `echarts_config`. See [Migrating from apexcharts-card](#migrating-from-apexcharts-card) |
+| `height` | number or string | | v3.0.0 | Height of the chart (header and legend excluded). A number is in pixels, a string can be any CSS length (eg. `250px`, `20vh`). By default the height follows the width of the card (ratio of 1.618). Ignored when `section_mode` is `true`. |
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-features) |
-| `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. |
+| `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale used to format dates. Eg: `en`, or `fr`. |
 | `brush` | object | | v1.8.0 | See [brush](#brush-experimental-feature) |
 
 
@@ -171,7 +176,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
 | `name` | string | | v1.0.0 | Override the name of the entity |
-| `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. All series' names need to be be unique because of a bug in apexcharts.js |
+| `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` | v1.6.0 | Change the width of the line. Only works for `area` and `line` |
@@ -196,12 +201,14 @@ The card strictly validates all the options available (but not for the `apex_con
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
+| `echarts_config` | object | | v3.0.0 | Any [ECharts series option](https://echarts.apache.org/en/option.html#series-line), merged into the options generated for this series. Eg. `lineStyle: { type: dotted }`. With `pie` and `donut`, it is merged into the [data item](https://echarts.apache.org/en/option.html#series-pie.data) of the series instead (eg. `itemStyle`, `label`) |
 
 ### series' `show` Options
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
 | `legend_value` | boolean | `true` | v1.3.0 | Show/Hide the state in the legend. Will still display the name |
+| `in_legend` | boolean | `true` | v2.1.0 | If `false`, hides the series from the legend (it is still displayed in the chart) |
 | `as_duration` | string | | v1.3.0 | Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `year`.<br/>Eg: if the state is `345` and `as_duration` is set to `minute` then it would display `5h 45m` |
 | `in_header` | boolean or string | `true` | v1.4.0 | If `show_states` is enabled, this would show/hide this specific series in the header. If set to `raw` (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using `data_generator`): `before_now` would display the value just before the current time and `after_now` would display the value just after the current time (Introduced in v1.8.0) |
 | `name_in_header` | boolean | `true` | v1.8.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series under its state in the header |
@@ -238,7 +245,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 Example:
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -261,7 +268,7 @@ This will pop up a dialog box before running the action.
 Example:
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -298,7 +305,7 @@ series:
 | ---- | :--: | :-----: | :---: | ----------- |
 | `show` | boolean | `false` | v1.0.0 | Show or hide the header |
 | `title` | string | | v1.1.0 | The title of the chart you want to display |
-| `title_actions` | object | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
+| `title_actions` | object | | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
 | `show_states` | boolean | `false` | v1.1.0 | Show or hide the states in the header |
 | `colorize_states` | boolean | `false` | v1.1.0 | Colorize the states based on the color of the series |
@@ -379,14 +386,14 @@ span:
 Eg:
 * Display 24h from the start of the current day (00:00 -> 23:59)
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 24h
   span:
     start: day
   ```
 * Display 24 hours from the start of the previous day (00:00 -> 23:59, -1 day)
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 24h
   span:
     start: day
@@ -394,7 +401,7 @@ Eg:
   ```
 * Display 12h between 06:00 and 18:00 of the current day
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 12h
   span:
     start: day
@@ -402,7 +409,7 @@ Eg:
   ```
 * Display the last 7 days, the end of the graph is the end of the current day
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 7d
   span:
     end: day
@@ -427,7 +434,7 @@ And should return a `number`, a `float` or `null`.
 Some examples:
 * Convert `binary_sensor` to numbers (`1` is `on`, `0` is `off`)
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   update_delay: 3s
   update_interval: 1min
   series:
@@ -437,7 +444,7 @@ Some examples:
 
 * Scale a sensor:
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   update_delay: 3s
   update_interval: 1min
   series:
@@ -447,7 +454,7 @@ Some examples:
 
 ### `data_generator` Option
 
-Before we start, to learn javascript, google is your friend or ask for help on the [forum](https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877) :slightly_smiling_face:
+Before we start, to learn javascript, google is your friend or ask for help in the [discussions](https://github.com/tvcsantos/apexcharts-card/discussions) :slightly_smiling_face:
 
 `data_generator` is an advanced feature. It enables you to build your own data out of the last state of a sensor. It completely bypasses the history retrieval and caching mechanism.
 
@@ -503,7 +510,7 @@ Let's take this example:
   ```
 * This is data in the future, but I want to display them so I need to build them myself using `data_generator`:
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 4d # I have 4 days worth of data in the future in the attributes
   span:
     start: hour # I want to display from the start of the current hours 4 days into the future
@@ -521,7 +528,7 @@ Let's take this example:
 
 ### `yaxis` Options. Multi-Y axis
 
-:warning: If this option is used, you can't define `yaxis` in the main `apex_config` option as it will be overridden.
+:warning: If this option is used, prefer the `echarts_config` of each y-axis to the `yAxis` of the main `echarts_config`.
 
 You can have as many y-axis as there are series defined in your configuration or less.
 
@@ -531,9 +538,9 @@ You can have as many y-axis as there are series defined in your configuration or
 | `show` | boolean | `true` | v1.9.0 | Whether to show or not the axis on the chart |
 | `opposite` | boolean | `false` | v1.9.0 | If `true`, the axis will be shown on the right side of the chart |
 | `min` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `min` of the y-axis will be automatically calculated based on the min value of all the series associated with this axis. See [below](#minmax-format) for other formats. |
-| `max` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `min` of the y-axis will be automatically calculated based on the max value of all the series associated with this axis. See [below](#minmax-format) for other formats. |
+| `max` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `max` of the y-axis will be automatically calculated based on the max value of all the series associated with this axis. See [below](#minmax-format) for other formats. |
 | `decimals` | number | `1` | v1.10.0 | Number of decimals to show on this y-axis |
-| `apex_config` | object | | v1.9.0 | Any configuration from https://apexcharts.com/docs/options/yaxis/, except `min`, `max`, `show` and `opposite` |
+| `echarts_config` | object | | v3.0.0 | Any configuration from https://echarts.apache.org/en/option.html#yAxis, except `min`, `max`, `show` and `position` |
 | `align_to` | number | | v1.10.0 | Aligns the yaxis extremas to the closest multiple of `align_to`. Only valid if `min` or `max` are not fixed values. |
 
 #### Min/Max Format
@@ -553,7 +560,7 @@ You can have as many y-axis as there are series defined in your configuration or
 * Simple example with one y-axis:
 
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   header:
     show: true
     title: Max Soft Bounds + Min Fixed Bound
@@ -566,8 +573,8 @@ You can have as many y-axis as there are series defined in your configuration or
       # else the max will be the maximum value of the sensor
       max: ~50
       decimals: 0
-      apex_config:
-        tickAmount: 4
+      echarts_config:
+        splitNumber: 4
   ```
 
 * In this example, we have 2 sensors:
@@ -579,18 +586,18 @@ You can have as many y-axis as there are series defined in your configuration or
   ![multi_y_axis](docs/multi_y_axis.png)
 
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 20min
   yaxis:
     - id: first # identification name of the first y-axis
       decimals: 0
-      apex_config:
-        tickAmount: 4
+      echarts_config:
+        splitNumber: 4
     - id: second # identification name of the second y-axis
       opposite: true # Make it show on the right side
       decimals: 0
-      apex_config:
-        tickAmount: 4
+      echarts_config:
+        splitNumber: 4
   all_series_config:
     stroke_width: 2
   series:
@@ -606,41 +613,77 @@ You can have as many y-axis as there are series defined in your configuration or
       transform: 'return Number(x) - 30;' # We make it go from -30 to 70
   ```
 
-### Apex Charts Options Example
+### ECharts Options Example
 
-This is how you could change some options from ApexCharts as described on the [`Options (Reference)` menu entry](https://apexcharts.com/docs/installation/).
+This is how you could change any option of the chart, as described in the [ECharts option reference](https://echarts.apache.org/en/option.html).
 
-Hundreds of options are available and it is not possible to describe them all here so check over there and ask on the [forum](https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877) if you need help with using them.
+Hundreds of options are available and it is not possible to describe them all here so check over there and ask in the [discussions](https://github.com/tvcsantos/apexcharts-card/discussions) if you need help with using them.
+
+`echarts_config` is merged on top of the options generated by the card:
+* objects are merged recursively
+* arrays are merged item by item: `series: [{}, { label: { show: true } }]` only changes the 2nd series (use `{}` or an empty item to skip one)
+* an object given where the card generates an array applies to every item: `yAxis: { splitNumber: 3 }` changes all the y-axis, `series: { symbol: 'diamond' }` changes all the series
+* when the [brush](#brush-experimental-feature) is enabled, the `dataZoom` given in `echarts_config` are added after the one of the brush (change the brush with `brush.echarts_config`)
+
+For the line, area, column and scatter charts, the series generated by the card come in this order: the series displayed in the chart (in the order of your configuration, without the ones with `in_chart: false`), then the series of the brush, then the `now` marker. A `pie` or a `donut` is a single series with one item per entity, and a `radialBar` starts with the grey track, followed by one series per entity. It is usually simpler to use the `echarts_config` of the series, the `yaxis` or the `brush` instead.
 
 * :warning: Some options might not work in the context of this card.
-* :warning: Everything which is available through the default config of this card shouldn't be defined in `apex_config`. If you do, it might break.
+* :warning: Everything which is available through the default config of this card shouldn't be defined in `echarts_config`. If you do, it might break.
+* The legend is rendered by the card, not by ECharts. `legend: { show: false }` in `echarts_config` hides it, `legend: { show: true }` replaces it by the ECharts legend (and you have to position it yourself).
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 series:
-  - ...
-apex_config:
-  dataLabels:
-    enabled: true
-    dropShadow:
-      enabled: true
+  - entity: sensor.temperature
+    echarts_config:
+      lineStyle:
+        type: dashed
+      label:
+        show: true
+echarts_config:
+  grid:
+    left: 0
+  yAxis:
+    splitNumber: 3
 ```
 
-Some options in ApexCharts can take a javascript function as an argument. To make this possible, you'll have to prefix your function with `EVAL:`.
+Some options in ECharts can take a javascript function as an argument. To make this possible, you'll have to prefix your function with `EVAL:`. The ECharts API is available as the global `echarts` object (eg. `new echarts.graphic.LinearGradient(...)`).
 
 :warning: While using this `EVAL:` feature, there is no safeguard so use at your own risk.
 
 Here is an example:
 
 ```yaml
-apex_config:
-  yaxis:
-    labels:
+echarts_config:
+  yAxis:
+    axisLabel:
       formatter: |
         EVAL:function(value) {
           return "42";
         }
 ```
+
+### Migrating from apexcharts-card
+
+1. Install `echarts-card.js` (see [Installation](#installation)). It can be installed alongside `apexcharts-card` while you migrate your dashboards.
+2. Replace `type: custom:apexcharts-card` by `type: custom:echarts-card`.
+3. If you use [configuration templates](#configuration-templates), rename `apexcharts_card_templates` to `echarts_card_templates`.
+4. Remove `apex_config` (top level, in `brush` and in `yaxis`): the ApexCharts options don't exist in ECharts, and the card shows an error until it is removed. Use `echarts_config` instead, here are the equivalents of the most common options:
+
+| ApexCharts (`apex_config`) | Now |
+| -------------------------- | --- |
+| `chart.height: 250` | `height: 250` (main option) |
+| `chart.toolbar` / `chart.zoom` | `echarts_config: { toolbox: { feature: { dataZoom: {}, restore: {} } } }` |
+| `legend.show: false` | `echarts_config: { legend: { show: false } }`, or `show.in_legend: false` on a series |
+| `legend.position: top` | `layout: minimal` (or use the ECharts legend, see above) |
+| `dataLabels.enabled: true` | `show.datalabels: true` on the series |
+| `grid.show: false` | `echarts_config: { yAxis: { splitLine: { show: false } } }` |
+| `xaxis.labels.show: false` | `echarts_config: { xAxis: { axisLabel: { show: false } } }` |
+| `yaxis.tickAmount: 4` | `yaxis: [{ echarts_config: { splitNumber: 4 } }]` |
+| `yaxis.labels.formatter` | `yaxis: [{ echarts_config: { axisLabel: { formatter: 'EVAL:...' } } }]` |
+| `tooltip.enabled: false` | `echarts_config: { tooltip: { show: false } }` |
+| `annotations.xaxis` / `annotations.yaxis` | `markLine` / `markArea` in the `echarts_config` of a series |
+| `fill.type: gradient` | `areaStyle.color` with `EVAL:new echarts.graphic.LinearGradient(...)` in the `echarts_config` of a series |
 
 ### Sections Views
 
@@ -648,7 +691,7 @@ When the card is used in a Home Assistant sections view, `section_mode: true` sh
 You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard. This only works if `section_mode` is `true`.
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 section_mode: true
 grid_options:
   rows: 4 # default is 6
@@ -660,13 +703,13 @@ grid_options:
 
 ### Layouts
 
-For now, only `minimal` is supported: It will remove the grid, and the axis, and display the legend at the top. But you can use the `apex_config` to do whatever you want.
+For now, only `minimal` is supported: It will remove the grid, and the axis, and display the legend at the top. But you can use the `echarts_config` to do whatever you want.
 
 * `minimal`
 
   ![minimal](docs/minimal.png)
 
-For code junkies, you'll find the default options I use in [`src/apex-layouts.ts`](src/apex-layouts.ts)
+For code junkies, you'll find the default options I use in [`src/chart-options.ts`](src/chart-options.ts)
 
 ### Configuration Templates
 
@@ -679,16 +722,16 @@ For code junkies, you'll find the default options I use in [`src/apex-layouts.ts
 - You can inherit multiple templates at once by making it an array. In this case, the templates will be merged with the current configuration in the order they are defined. This happens recursively.
 
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   config_templates:
     - template1
     - template2
   # or
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   config_templates: template1
   ```
 
-The card templates will be applied in the order they are defined: `template2` will be merged with `template1` and then the local config will be merged with the result. You can still chain templates together (ie. define template in a apexcharts-card template. It will follow the path recursively).
+The card templates will be applied in the order they are defined: `template2` will be merged with `template1` and then the local config will be merged with the result. You can still chain templates together (ie. define template in a echarts-card template. It will follow the path recursively).
 
 Make sure which type of Lovelace dashboard you are using before changing the main Lovelace configuration:
   * **`managed`** changes are managed by Lovelace UI - add the template configuration to the configuration in the raw editor
@@ -701,7 +744,7 @@ Make sure which type of Lovelace dashboard you are using before changing the mai
 
 To give you an idea of where to put those (in your dashboard file/RAW editor):
 ```yaml
-apexcharts_card_templates:
+echarts_card_templates:
   default:
     color_list: ['red', 'green', 'blue']
 
@@ -727,7 +770,7 @@ views:
 And then where you define your card, you can consume those templates, and/or overload it:
 
 ```yaml
-- type: custom:apexcharts-card
+- type: custom:echarts-card
   config_templates: bandwidth_chart
   header:
     title: WAN Bandwidth
@@ -739,7 +782,7 @@ And then where you define your card, you can consume those templates, and/or ove
 
 In the end, this would produce the same result but it's shorter and you can reuse that template elsewhere:
 ```yaml
-- type: custom:apexcharts-card
+- type: custom:echarts-card
   graph_span: 24h
   header:
     title: WAN Bandwidth
@@ -763,7 +806,7 @@ This will allow you to apply some settings to all the series avoiding repetition
 
 Eg:
 ```yaml
-- type: custom:apexcharts-card
+- type: custom:echarts-card
   graph_span: 24h
   all_series_config:
     stroke_width: 2
@@ -778,7 +821,7 @@ Eg:
 
 Generates the same result as repeating the configuration in each series:
 ```yaml
-- type: custom:apexcharts-card
+- type: custom:echarts-card
   graph_span: 24h
   series:
     - entity: sensor.wan_download
@@ -812,25 +855,21 @@ Generates the same result as repeating the configuration in each series:
 `color_threshold` is an experimental feature for now since enabling it will break some other default features.
 
 If enabled, it might:
-* display the wrong series color in the tooltip in some cases (series with data points not aligned mostly)
-* display thin columns instead of the standard size
-* completely render `apex_config.fill` options unusable, and if you do, it will break the card
+* override the colors (`lineStyle.color`, `areaStyle.color`, `itemStyle.color`) you set through `echarts_config` for the series using it
 
 Now that you are warned, it works with:
-* `chart_type`: `radialBar`, `line`, `pie`, `donut`
+* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
 * `series`'s `type`: `column`, `area`, `line`
 
 Some notes:
 * For `series`'s `type: column`, the full bar will be of the color defined. A gradient is not possible
-* For `series`'s `type: area`:
-  * Only the filled area will be displayed with the gradient. It is not possible to do so for the line.
-  * It works better with `stroke_width: 1` or `stroke_width: 0`
+* For `series`'s `type: line` and `type: area`, both the line and the filled area are displayed with the gradient
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 
 
 And this is how to use it:
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 experimental:
   color_threshold: true
 series:
@@ -856,13 +895,13 @@ series:
 
 ### `hidden_by_default` experimental feature
 
-Enabling this experimental feature might/will break the auto-scaling and auto-column width feature. Don't open an issue for that. It only works if all the series have a unique name.
+Hidden series are not taken into account to scale the y-axis, except for the bounds of a [`yaxis`](#yaxis-options-multi-y-axis) computed by the card (soft or absolute `min`/`max` and `align_to`), which take all the series of the axis into account.
 
 This option is useful if you want to hide a series from the chart by default when it's loaded as if you had clicked on the legend to disable this series.
 
 This is how to use it:
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 experimental:
   hidden_by_default: true
 series:
@@ -879,15 +918,15 @@ series:
 ![brush_image](docs/brush.png)
 
 Things to know:
-* You might have some glitches if you are using colums in either the top or the bottom of the chart. There's nothing I can do about it.
 * All the features from a normal series can be applied to the brush series.
-* You can configure the bottom chart the way you want with another specific `apex_config` also
+* You can configure the bottom chart the way you want with `brush.echarts_config`. It accepts the keys `grid`, `xAxis`, `yAxis`, `dataZoom` (the selection) and `series` (the series of the brush) with their ECharts options
+* Drag the selection to move it, drag its handles to resize it or drag anywhere else in the brush to select a new time frame
 * It might be compute-heavy and slow with a lot of history data points
 * It is not recommended to show too much data on the bottom chart for the sake of visibility
 
 Here is how to use it (this represents the chart above):
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 experimental:
   color_threshold: true
   brush: true # This is required
@@ -897,10 +936,12 @@ brush:
   # defines the default selected span in the brush
   # Defaults to 1/4 of the `graph_span`
   selection_span: 10m
-  # apex_config: optional
-  apex_config:
-    # Any ApexCharts settings you want to apply to the brush
-    # Same as the standard apex_config
+  # echarts_config: optional
+  echarts_config:
+    # ECharts settings to apply to the brush, eg:
+    yAxis:
+      splitLine:
+        show: false
 series:
   - entity: sensor.random0_100
     color: blue
@@ -926,9 +967,8 @@ series:
 
 ## Known issues
 
-* Sometimes, if `smoothing` is used alongside `area` and there is missing data in the chart, the background will be glitchy. See [apexcharts.js/#2180](https://github.com/apexcharts/apexcharts.js/issues/2180)
 * `binary_sensor` is not yet supported.
-* Bars will span left and right of the data point. Not so great if you use `func` to aggregate your data. See [apexcharts.js/#1688](https://github.com/apexcharts/apexcharts.js/issues/1688)
+* Bars will span left and right of the data point. Not so great if you use `func` to aggregate your data.
 
 ## Roadmap
 
@@ -941,7 +981,7 @@ Not ordered by priority:
 * [ ] Support for any number of Y-axis
 * [ ] Support for logarithmic
 * [X] ~~Support for state mapping for non-numerical state sensors~~
-* [X] ~~Support for simple color threshold (easier to understand/write than the ones provided natively by ApexCharts)~~
+* [X] ~~Support for simple color threshold (easier to understand/write than the ones provided natively by the charting library)~~
 * [X] ~~Support for graph configuration templates à la [`button-card`](https://github.com/custom-cards/button-card/blob/master/README.md#configuration-templates)~~
 
 ## Examples
@@ -949,7 +989,7 @@ Not ordered by priority:
 ### Simple graph
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 series:
   - entity: sensor.temperature
 ```
@@ -959,7 +999,7 @@ series:
 ![multi-graph](docs/multi-graph.png)
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 graph_span: 6h
 header:
   show: false
@@ -983,7 +1023,7 @@ series:
 ![aggregating_data](docs/aggregate_func.png)
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 graph_span: 1h
 header:
   show: false
@@ -1028,7 +1068,7 @@ series:
 ### Compare data from today with yesterday
 
 ```yaml
-type: custom:apexcharts-card
+type: custom:echarts-card
 graph_span: 1d
 span:
   start: day
@@ -1047,7 +1087,7 @@ series:
 * Change all lines' thickness
 
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 1d
   all_series_config:
     stroke_width: 2
@@ -1059,7 +1099,7 @@ series:
 * Selective line thickness modification
 
   ```yaml
-  type: custom:apexcharts-card
+  type: custom:echarts-card
   graph_span: 1d
   series:
     - entity: sensor.temperature
@@ -1068,7 +1108,7 @@ series:
       stroke_width: 6
   ```
 
-### Use apexcharts-card with auto-entities
+### Use echarts-card with auto-entities
 
 This requires the [auto-entities card](https://github.com/thomasloven/lovelace-auto-entities)
 
@@ -1080,18 +1120,16 @@ filter:
       options:
         entity: this.entity_id
 card:
-  type: custom:apexcharts-card
+  type: custom:echarts-card
 ```
 
 ### Change the height of the graph
 
-This is described in the ApexCharts.js documentation [here](https://apexcharts.com/docs/options/chart/height/) where you can find way more options.
+Use the `height` option (a number of pixels or any CSS length). It is the height of the chart itself, the header and the legend come on top of it.
 
 ```yaml
-type: custom:apexchart-card
-apex_config:
-  chart:
-    height: 250px
+type: custom:echarts-card
+height: 250
 series:
   - entity: sensor.temperature
 ```

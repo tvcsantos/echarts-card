@@ -1,5 +1,5 @@
 {
-  "name": "ApexCharts-card Development",
+  "name": "echarts-card Development",
   "image": "thomasloven/hass-custom-devcontainer",
   "runArgs": ["--env-file", "${localWorkspaceFolder}/test/.env"],
   "appPort": ["8123:8123", "5000:5000"],

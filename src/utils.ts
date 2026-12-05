@@ -21,13 +21,9 @@ export function decompress(data: unknown | undefined): any | undefined {
   return data;
 }
 
-export function getMilli(hours: number): number {
-  return hours * 60 ** 2 * 10 ** 3;
-}
-
 export function log(message: unknown): void {
   // eslint-disable-next-line no-console
-  console.warn('apexcharts-card: ', message);
+  console.warn('echarts-card: ', message);
 }
 
 /**
@@ -91,19 +87,20 @@ export function computeUom(
   return '';
 }
 
-export function computeColors(colors: string[] | undefined): string[] {
+export function computeColors(colors: string[] | undefined, element?: Element): string[] {
   if (!colors) return [];
   return colors.map((color) => {
-    return computeColor(color);
+    return computeColor(color, element);
   });
 }
 
-export function computeColor(color: string): string {
+/* `element` is where the CSS variables are read from (the card, so that view themes are honored) */
+export function computeColor(color: string, element: Element = document.documentElement): string {
   if (color[0] === '#') {
     return new TinyColor(color).toHexString();
   } else if (color.substring(0, 3) === 'var') {
     return new TinyColor(
-      window.getComputedStyle(document.documentElement).getPropertyValue(color.substring(4).slice(0, -1)).trim(),
+      window.getComputedStyle(element).getPropertyValue(color.substring(4).slice(0, -1)).trim(),
     ).toHexString();
   } else {
     return new TinyColor(color).toHexString();
@@ -198,9 +195,16 @@ export function mergeConfigTemplates(ll: any, config: ChartCardExternalConfig): 
   let result: any = {};
   const tpls = tpl && Array.isArray(tpl) ? tpl : [tpl];
   tpls?.forEach((template) => {
-    if (!ll.config.apexcharts_card_templates?.[template])
-      throw new Error(`apexchart-card template '${template}' is missing from your config!`);
-    const res = mergeConfigTemplates(ll, JSON.parse(JSON.stringify(ll.config.apexcharts_card_templates[template])));
+    if (!ll.config.echarts_card_templates?.[template]) {
+      if (ll.config.apexcharts_card_templates?.[template]) {
+        throw new Error(
+          `echarts-card template '${template}' is defined in 'apexcharts_card_templates', ` +
+            `move it to 'echarts_card_templates' (and replace its 'apex_config' with 'echarts_config')`,
+        );
+      }
+      throw new Error(`echarts-card template '${template}' is missing from your config!`);
+    }
+    const res = mergeConfigTemplates(ll, JSON.parse(JSON.stringify(ll.config.echarts_card_templates[template])));
     result = mergeDeepConfig(result, res);
   });
   result = mergeDeepConfig(result, config);
@@ -256,7 +260,7 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
   }
 }
 
-export function formatApexDate(
+export function formatDate(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   value: Date,

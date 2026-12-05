@@ -1,5 +1,5 @@
 export interface ChartCardExternalConfig {
-  type: 'custom:apexcharts-card';
+  type: 'custom:echarts-card';
   config_templates?: string[] | string;
   color_list?: string[];
   section_mode?: boolean;
@@ -31,8 +31,9 @@ export interface ChartCardExternalConfig {
   cache?: boolean;
   stacked?: boolean;
   layout?: string;
+  height?: number | string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  echarts_config?: any;
   header?: ChartCardHeaderExternalConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,7 +57,7 @@ export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialB
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  echarts_config?: any;
 }
 
 export interface ChartCardSpanExtConfig {
@@ -106,6 +107,8 @@ export interface ChartCardAllSeriesExternalConfig {
   color_threshold?: ChartCardColorThreshold[];
   yaxis_id?: string;
   header_actions?: ActionsConfig;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  echarts_config?: any;
 }
 
 export interface ActionsConfig {
@@ -168,7 +171,7 @@ export interface ChartCardYAxisExternal {
   align_to?: number;
   decimals?: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  echarts_config?: any;
 }
 
 export interface ToggleMenuActionConfig extends BaseActionConfig {

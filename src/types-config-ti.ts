@@ -5,7 +5,7 @@ import * as t from "ts-interface-checker";
 // tslint:disable:object-literal-key-quotes
 
 export const ChartCardExternalConfig = t.iface([], {
-  "type": t.lit('custom:apexcharts-card'),
+  "type": t.lit('custom:echarts-card'),
   "config_templates": t.opt(t.union(t.array("string"), "string")),
   "color_list": t.opt(t.array("string")),
   "section_mode": t.opt("boolean"),
@@ -37,7 +37,8 @@ export const ChartCardExternalConfig = t.iface([], {
   "cache": t.opt("boolean"),
   "stacked": t.opt("boolean"),
   "layout": t.opt("string"),
-  "apex_config": t.opt("any"),
+  "height": t.opt(t.union("number", "string")),
+  "echarts_config": t.opt("any"),
   "header": t.opt("ChartCardHeaderExternalConfig"),
   "style": t.opt("any"),
   "card_mod": t.opt("any"),
@@ -54,7 +55,7 @@ export const ChartCardChartType = t.union(t.lit('line'), t.lit('scatter'), t.lit
 
 export const ChartCardBrushExtConfig = t.iface([], {
   "selection_span": t.opt("string"),
-  "apex_config": t.opt("any"),
+  "echarts_config": t.opt("any"),
 });
 
 export const ChartCardSpanExtConfig = t.iface([], {
@@ -104,6 +105,7 @@ export const ChartCardAllSeriesExternalConfig = t.iface([], {
   "color_threshold": t.opt(t.array("ChartCardColorThreshold")),
   "yaxis_id": t.opt("string"),
   "header_actions": t.opt("ActionsConfig"),
+  "echarts_config": t.opt("any"),
 });
 
 export const ActionsConfig = t.iface([], {
@@ -165,7 +167,7 @@ export const ChartCardYAxisExternal = t.iface([], {
   "max": t.opt(t.union(t.lit('auto'), "number", "string")),
   "align_to": t.opt("number"),
   "decimals": t.opt("number"),
-  "apex_config": t.opt("any"),
+  "echarts_config": t.opt("any"),
 });
 
 export const ToggleMenuActionConfig = t.iface(["BaseActionConfig"], {

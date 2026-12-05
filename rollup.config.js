@@ -5,6 +5,7 @@ import babel from '@rollup/plugin-babel';
 import { terser } from 'rollup-plugin-terser';
 import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
+import replace from '@rollup/plugin-replace';
 
 // eslint-disable-next-line no-undef
 const dev = process.env.ROLLUP_WATCH;
@@ -20,6 +21,11 @@ const serveopts = {
 };
 
 const plugins = [
+  // ECharts relies on process.env.NODE_ENV to strip its development checks
+  replace({
+    preventAssignment: true,
+    values: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  }),
   nodeResolve({}),
   commonjs(),
   typescript(),
@@ -50,14 +56,11 @@ const plugins = [
 
 export default [
   {
-    input: 'src/apexcharts-card.ts',
+    input: 'src/echarts-card.ts',
     output: {
       dir: './dist',
       format: 'es',
       sourcemap: dev ? true : false,
-      globals: {
-        apexcharts: 'ApexCharts',
-      },
     },
     plugins: [...plugins],
     watch: {

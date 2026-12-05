@@ -1,4 +1,3 @@
-import { ApexOptions } from 'apexcharts';
 import {
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
@@ -15,7 +14,6 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
   graph_span: string;
   cache: boolean;
   useCompress: boolean;
-  apex_config?: ApexOptions;
   yaxis?: ChartCardYAxis[];
 }
 
@@ -87,6 +85,7 @@ export interface HistoryBucket {
 export type HistoryBuckets = Array<HistoryBucket>;
 
 export interface ChartCardYAxis extends ChartCardYAxisExternal {
+  // global indexes (in config.series) of the series attached to this axis
   series_id?: number[];
   min_type?: minmax_type;
   max_type?: minmax_type;

@@ -1,4 +1,4 @@
-apexcharts_card_templates:
+echarts_card_templates:
   test2:
     color_list:
       - red
@@ -21,28 +21,15 @@ views:
       - type: grid
         columns: 3
         cards:
-          - type: custom:apexcharts-card
-            apex_config:
-              chart:
-                toolbar:
-                  show: true
-                  tools:
-                    zoom: true
-                    zoomin: true
-                    zoomout: true
-                    pan: true
-                    reset: true
-                zoom:
-                  enabled: true
-              fill:
-                type: gradient
-                gradient:
-                  type: vertical
-                  shadeIntensity: 0.8
-                  stops:
-                    - 0
-                    - 1000
-                  inverseColors: false
+          - type: custom:echarts-card
+            height: 300
+            echarts_config:
+              toolbox:
+                feature:
+                  dataZoom: {}
+                  restore: {}
+              dataZoom:
+                - type: inside
             update_interval: 5sec
             # stacked: true
             series:
@@ -71,7 +58,7 @@ views:
             header:
               show: false
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             stacked: true
             # span:
             #   offset: -1d
@@ -91,7 +78,7 @@ views:
             header:
               floating: true
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             show:
               last_updated: true
             update_interval: 2s
@@ -136,7 +123,7 @@ views:
                 #     color: '#ff0000'
             graph_span: 10min
             cache: true
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 200h
             series:
               - entity: sensor.random_0_1000
@@ -145,7 +132,7 @@ views:
                 show:
                   extremas: true
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             header:
               title: Test Aggregate
@@ -227,7 +214,7 @@ views:
                   duration: 10min
                   func: diff
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 4h
             header:
               title: Test
@@ -253,7 +240,7 @@ views:
             entity: sensor.random_0_1000
             graph: line
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 6h
             header:
               show: false
@@ -280,7 +267,7 @@ views:
                 #   - value: 0
                 #     color: '#00ff00'
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Start of day
@@ -297,25 +284,16 @@ views:
                   func: avg
                   fill: 'null'
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Last 8h
             graph_span: 8h
             span:
               end: hour
-            apex_config:
-              yaxis:
-                - title:
-                    text: test1
-                  show: true
-                  opposite: true
-                  decimalsInFloat: 1
-                - title:
-                    text: Test2
-                  show: true
-                  # opposite: true
-                  decimalsInFloat: 1
+            echarts_config:
+              yAxis:
+                name: test1
             series:
               - entity: sensor.random0_100
                 extend_to: false
@@ -345,7 +323,7 @@ views:
                 show:
                   datalabels: true
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 24h
             span:
               start: day
@@ -372,7 +350,7 @@ views:
                     return [moment().startOf('day').hours(hour).valueOf(), value];
                   })
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 8d
             span:
               start: day
@@ -385,7 +363,7 @@ views:
               show: true
               label: 'now'
               color: '#0066ff88'
-            apex_config:
+            echarts_config:
               legend:
                 show: false
             series:
@@ -409,7 +387,7 @@ views:
                     return [new Date(entry.datetime).getTime(), entry.temperature];
                   });
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 20min
             experimental:
               color_threshold: true
@@ -433,7 +411,7 @@ views:
                     color: red
                   - value: 1000
                     color: red
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: radialBar
@@ -449,7 +427,7 @@ views:
                 group_by:
                   func: avg
                   duration: 30min
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             chart_type: pie
             header:
               show: true
@@ -461,7 +439,7 @@ views:
                   datalabels: percent
 
               - entity: sensor.random_0_1000
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             chart_type: donut
             header:
               show: true
@@ -469,7 +447,7 @@ views:
             series:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             chart_type: line
             graph_span: 15m
             header:
@@ -489,21 +467,12 @@ views:
               - entity: sensor.random_0_1000
                 show:
                   extremas: true
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: scatter
             chart_type: scatter
-            apex_config:
-              responsive:
-                - breakpoint: 400
-                  options:
-                    chart:
-                      height: 500px
-                - breakpoint: 5000
-                  options:
-                    chart:
-                      height: auto
+            height: 300
             series:
               - entity: sensor.random0_100
                 group_by:
@@ -514,12 +483,13 @@ views:
                   func: sum
                   duration: 20min
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             update_delay: 5.5s
-            # apex_config:
-            #   dataLabels:
-            #     enabled: true
+            # echarts_config:
+            #   series:
+            #     label:
+            #       show: true
             hours_12: true
             header:
               show: true
@@ -527,12 +497,8 @@ views:
             series:
               - entity: light.kitchen_lights
                 attribute: brightness
-            apex_config:
-              tooltip:
-                x:
-                  format: MMM
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: shouldn't extend to end with group_by
@@ -549,7 +515,7 @@ views:
                   duration: 1h
                   func: last
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             update_interval: 2s
             graph_span: 10s
             header:
@@ -560,25 +526,25 @@ views:
                 curve: stepline
                 extend_to: end
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             update_delay: 3s
             graph_span: 5min
             series:
               - entity: input_boolean.test_boolean
                 transform: "return x === 'on' ? 1 : 0;"
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             update_delay: 3s
             graph_span: 5min
             series:
               - entity: input_boolean.test_boolean
                 transform: "return x === 'on' ? 1 : 0;"
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             update_delay: 3s
             graph_span: 5min
             series:
               - entity: input_boolean.test_boolean
                 transform: "return x === 'on' ? 1 : 0;"
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 30min
             header:
               show: true
@@ -605,7 +571,7 @@ views:
                     color: green
                   - value: 25
                     color: orange
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 30min
             experimental:
               color_threshold: true
@@ -636,7 +602,7 @@ views:
                     color: green
                   - value: 25
                     color: orange
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 30min
             header:
               show: true
@@ -666,14 +632,14 @@ views:
                   - value: 25
                     color: orange
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             config_templates:
               - test
             series:
               - entity: sensor.temperature
               - entity: sensor.temperature
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             experimental:
               color_threshold: true
             series:
@@ -701,7 +667,7 @@ views:
                   });
                   return res;
 
-          - type: 'custom:apexcharts-card'
+          - type: 'custom:echarts-card'
             experimental:
               color_threshold: true
             graph_span: 12h
@@ -738,52 +704,18 @@ views:
             now:
               show: true
               label: now
-            apex_config:
-              chart:
-                height: 250px
-          - type: 'custom:apexcharts-card'
+            height: 250px
+          - type: 'custom:echarts-card'
             show:
               loading: false
-            apex_config:
-              chart:
-                height: 350
-              fill:
-                type: gradient
-                gradient:
-                  type: vertical
-                  fill: dark
-                  shadeIntensity: 0
-                  stops:
-                    - 20
-                    - 100
-                  opacityFrom:
-                    - 0.1
-                    - 0.1
-                    - 1
-                  opacityTo:
-                    - 0.6
-                    - 0.6
-                    - 0.3
-              plotOptions:
-                bar:
-                  columnWidth: 50%
-              yaxis:
-                - show: true
-                  title: Temp
-                  min: -20
-                  max: 30
-                - show: false
-                  title: Temp
-                  min: -20
-                  max: 30
-                - show: true
-                  title: Snow
-                  min: 0
-                  max: 40
-                  opposite: true
-                - show: false
-                  min: 0
-                  max: 40
+            height: 350
+            echarts_config:
+              series:
+                barWidth: 50%
+              yAxis:
+                name: Temp
+                min: -20
+                max: 30
             graph_span: 6d
             span:
               start: day
@@ -838,7 +770,7 @@ views:
                   return entity.attributes.forecast.map((entry) => {
                     return [new Date(entry.datetime).getTime(), entry.templow];
                   });
-          - type: 'custom:apexcharts-card'
+          - type: 'custom:echarts-card'
             span:
               end: day
             hours_12: false
@@ -856,7 +788,7 @@ views:
                   func: sum
                   duration: 120min
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             experimental:
               color_threshold: true
               brush: true
@@ -887,7 +819,7 @@ views:
                 show:
                   in_brush: true
                   in_chart: false
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             all_series_config:
               type: column
@@ -903,7 +835,7 @@ views:
                   func: first
                   duration: 10min
                   start_with_last: true
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1 week
             span:
               end: week
@@ -925,7 +857,7 @@ views:
                   duration: 10min
                   start_with_last: true
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             header:
               show: true
@@ -938,7 +870,7 @@ views:
                 offset: -1h
                 show:
                   offset_in_name: false
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Irradiance
@@ -962,7 +894,7 @@ views:
                 show:
                   in_header: before_now
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Shouldn't show a spike at the begining
@@ -978,7 +910,7 @@ views:
                   func: diff
                   duration: 10s
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Significant Updates
@@ -986,20 +918,20 @@ views:
             series:
               - entity: sensor.counter_no_significant_update
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             header:
               show: true
               title: Significant Updates
             graph_span: 1h
-            apex_config:
-              xaxis:
-                labels:
+            echarts_config:
+              xAxis:
+                axisLabel:
                   formatter: >
                     EVAL:function(value) {
                       return "42";
                     }
-              yaxis:
-                labels:
+              yAxis:
+                axisLabel:
                   formatter: |
                     EVAL:function(value) {
                       return "42";
@@ -1007,7 +939,7 @@ views:
             series:
               - entity: sensor.random0_100
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 20min
             all_series_config:
               stroke_width: 2
@@ -1024,8 +956,8 @@ views:
             yaxis:
               - id: first
                 align_to: 10
-                apex_config:
-                  tickAmount: 2
+                echarts_config:
+                  splitNumber: 2
               - id: second
                 max: '|+100|'
                 min: ~100
@@ -1033,9 +965,9 @@ views:
                 opposite: true
                 decimals: 0
                 show: true
-                apex_config:
-                  tickAmount: 6
-          - type: custom:apexcharts-card
+                echarts_config:
+                  splitNumber: 6
+          - type: custom:echarts-card
             show:
               last_updated: true
             graph_span: 20min
@@ -1056,14 +988,14 @@ views:
             yaxis:
               - min: 0
                 max: ~1200
-                apex_config:
-                  tickAmount: 4
+                echarts_config:
+                  splitNumber: 4
             header:
               title: Test Actions
               show: true
               show_states: true
               colorize_states: true
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             show:
               last_updated: true
             graph_span: 20min
@@ -1081,18 +1013,18 @@ views:
             yaxis:
               - min: 0
                 max: ~1200
-                apex_config:
-                  tickAmount: 4
+                echarts_config:
+                  splitNumber: 4
             header:
               title: Actions Disabled
               show: true
               show_states: true
               colorize_states: true
               disable_actions: true
-          - type: 'custom:apexcharts-card'
+          - type: 'custom:echarts-card'
             header:
               show: true
-              title: ApexCharts-Card
+              title: ECharts-Card
               show_states: true
             series:
               - entity: sensor.random0_100
@@ -1111,7 +1043,7 @@ views:
                   extremas: true
             yaxis:
               - id: temp
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             experimental:
               color_threshold: true
             graph_span: 12min
@@ -1163,7 +1095,7 @@ views:
       - type: grid
         columns: 3
         cards:
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             header:
               show: true
@@ -1183,7 +1115,7 @@ views:
                       command: toast
                       message: Hello, world!
 
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             header:
               show: true
@@ -1265,7 +1197,7 @@ views:
                 group_by:
                   duration: 2min
                   func: avg
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 1h
             span:
               start: hour
@@ -1297,7 +1229,7 @@ views:
                     [start.getTime(), 30],
                     [now_minus10.getTime(), 30]
                   ];
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 2h
             header:
               show: true
@@ -1309,7 +1241,7 @@ views:
               - entity: sensor.random0_100
                 time_delta: -1h
                 offset: -1h
-          - type: custom:apexcharts-card
+          - type: custom:echarts-card
             graph_span: 2d
             span:
               start: day
@@ -1332,7 +1264,7 @@ views:
   - title: Long Term Stats
     panel: true
     cards:
-      - type: custom:apexcharts-card
+      - type: custom:echarts-card
         cache: false
         graph_span: 1d
         header:
@@ -1360,7 +1292,7 @@ views:
   - title: Test 3
     panel: false
     cards:
-      - type: custom:apexcharts-card
+      - type: custom:echarts-card
         stacked: true
         cache: false
         graph_span: 5min
@@ -1377,8 +1309,6 @@ views:
               duration: 1min
             type: column
             name: tes2t
-            group_by:
-              duration: 1min
             show:
               in_legend: false
               in_header: false

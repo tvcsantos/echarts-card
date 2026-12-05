@@ -20,7 +20,7 @@ if [ ! "${BRANCH}" = "refs/heads/master" ]; then
 fi
 
 sed -i -e "s/NEXT_VERSION/v${VERSION}/g" ./README.md
-sed -i -e "s|https://github.com/RomRider/apexcharts-card/releases/download/.*/apexcharts-card.js|https://github.com/RomRider/apexcharts-card/releases/download/v${VERSION}/apexcharts-card.js|g" ./README.md
-sed -i -e "s|-\surl:\s/local/apexcharts-card.js?v=.*|- url: /local/apexcharts-card.js?v=${VERSION}|g" ./README.md
+sed -i -e "s|https://github.com/tvcsantos/apexcharts-card/releases/download/.*/echarts-card.js|https://github.com/tvcsantos/apexcharts-card/releases/download/v${VERSION}/echarts-card.js|g" ./README.md
+sed -i -e "s|-\surl:\s/local/echarts-card.js?v=.*|- url: /local/echarts-card.js?v=${VERSION}|g" ./README.md
 
 
