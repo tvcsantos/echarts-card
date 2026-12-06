@@ -143,6 +143,11 @@ class ChartsCard extends LitElement {
 
   @property({ type: Boolean }) private _updating = false;
 
+  // an update could not run (another one was running or the page was hidden): it is done as soon as possible
+  private _updateQueued = false;
+
+  private _isPageVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
   @property({ attribute: false }) private _config?: ChartCardConfig;
@@ -199,6 +204,8 @@ class ChartsCard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
+    document.addEventListener('visibilitychange', this._handleVisibilityChange);
+    this._isPageVisible = document.visibilityState !== 'hidden';
     if (this._config && this._hass && !this._loaded) {
       this._initialLoad();
     } else if (this._config && this._hass && this._chart && !this._config.update_interval) {
@@ -220,6 +227,7 @@ class ChartsCard extends LitElement {
   }
 
   disconnectedCallback() {
+    document.removeEventListener('visibilitychange', this._handleVisibilityChange);
     if (this._intervalTimeout) {
       clearInterval(this._intervalTimeout);
     }
@@ -228,10 +236,37 @@ class ChartsCard extends LitElement {
     super.disconnectedCallback();
   }
 
+  // No update while the page is hidden: the data is refreshed once it is visible again
+  private _handleVisibilityChange = (): void => {
+    const visible = document.visibilityState !== 'hidden';
+    if (visible === this._isPageVisible) return;
+    this._isPageVisible = visible;
+    if (visible) this._flushQueued();
+  };
+
+  // Runs the update which could not be done earlier, if there is one and if it can be done now
+  private _flushQueued(delay = 0): void {
+    if (!this._updateQueued || this._updating || !this._hass || !this.isConnected || !this._isPageVisible) return;
+    this._updateQueued = false;
+    this._updating = true;
+    const run = () => {
+      this._updateData().finally(() => this._flushQueued(this._config?.update_interval ? 0 : this._updateDelay));
+    };
+    if (delay > 0) {
+      setTimeout(run, delay);
+    } else {
+      run();
+    }
+  }
+
   private _updateOnInterval(): void {
+    if (this._dataLoaded && !this._isPageVisible) {
+      this._updateQueued = true;
+      return;
+    }
     if (!this._updating && this._hass) {
       this._updating = true;
-      this._updateData();
+      this._updateData().finally(() => this._flushQueued());
     }
   }
 
@@ -246,16 +281,18 @@ class ChartsCard extends LitElement {
     if (this._updating || this._dataLoaded || !this._chart || !this._config || !this._hass) return;
     this._dataLoaded = true;
     this._updating = true;
-    this._updateData().then(() => {
-      if (this._config?.experimental?.hidden_by_default) {
-        const names = getSeriesNames(this._config, this._hass);
-        this._config.series_in_graph.forEach((serie, index) => {
-          if (serie.show.hidden_by_default) {
-            this._chart?.dispatchAction({ type: 'legendUnSelect', name: names[index] });
-          }
-        });
-      }
-    });
+    this._updateData()
+      .then(() => {
+        if (this._config?.experimental?.hidden_by_default) {
+          const names = getSeriesNames(this._config, this._hass);
+          this._config.series_in_graph.forEach((serie, index) => {
+            if (serie.show.hidden_by_default) {
+              this._chart?.dispatchAction({ type: 'legendUnSelect', name: names[index] });
+            }
+          });
+        }
+      })
+      .finally(() => this._flushQueued(this._config?.update_interval ? 0 : this._updateDelay));
   }
 
   public set hass(hass: HomeAssistant) {
@@ -300,15 +337,20 @@ class ChartsCard extends LitElement {
     }
     if (updated) {
       this._entities = [...this._entities];
-      if (!this._updating && !this._config.update_interval) {
-        if (!this._dataLoaded) {
-          this._firstDataLoad();
-        } else {
-          this._updating = true;
-          // give time to HA's recorder component to write the data in the history
-          setTimeout(() => {
-            this._updateData();
-          }, this._updateDelay);
+      if (!this._config.update_interval) {
+        if (this._dataLoaded && (this._updating || !this._isPageVisible)) {
+          // not lost: done once the running update is finished or the page is visible again
+          this._updateQueued = true;
+        } else if (!this._updating) {
+          if (!this._dataLoaded) {
+            this._firstDataLoad();
+          } else {
+            this._updating = true;
+            // give time to HA's recorder component to write the data in the history
+            setTimeout(() => {
+              this._updateData().finally(() => this._flushQueued(this._updateDelay));
+            }, this._updateDelay);
+          }
         }
       }
     }

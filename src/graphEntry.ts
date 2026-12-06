@@ -20,6 +20,9 @@ import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 
+// Statistics requests currently waiting for an answer, shared between the series and the cards
+const statisticsInFlight = new Map<string, Promise<Statistics>>();
+
 export default class GraphEntry {
   private _computedHistory?: EntityCachePoints;
 
@@ -307,6 +310,8 @@ export default class GraphEntry {
           fetchStart,
           fetchEnd,
           this._config.attribute || this._config.transform ? false : skipInitialState,
+          // only the state and its timestamp are used when there is no `attribute` nor `transform`
+          !this._config.attribute && !this._config.transform,
         );
         if (newHistory && newHistory[0] && newHistory[0].length > 0) {
           updateGraphHistory = true;
@@ -423,6 +428,7 @@ export default class GraphEntry {
     start: Date | undefined,
     end: Date | undefined,
     skipInitialState: boolean,
+    lightweight = false,
   ): Promise<HassHistory | undefined> {
     let url = 'history/period';
     if (start) url += `/${start.toISOString()}`;
@@ -430,6 +436,8 @@ export default class GraphEntry {
     if (end) url += `&end_time=${end.toISOString()}`;
     if (skipInitialState) url += '&skip_initial_state';
     url += '&significant_changes_only=0';
+    // much smaller response: no attributes and, but for the first and last entries, only `state` and `last_changed`
+    if (lightweight) url += '&minimal_response&no_attributes';
     return this._hass?.callApi('GET', url);
   }
 
@@ -473,13 +481,23 @@ export default class GraphEntry {
     end: Date | undefined,
     period: StatisticsPeriod = DEFAULT_STATISTICS_PERIOD,
   ): Promise<StatisticValue[] | undefined> {
-    const statistics = await this._hass?.callWS<Statistics>({
-      type: 'recorder/statistics_during_period',
-      start_time: start?.toISOString(),
-      end_time: end?.toISOString(),
-      statistic_ids: [this._entityID],
-      period,
-    });
+    if (!this._hass) return undefined;
+    // Series using the same entity, period and time range (eg. min, max and mean of one sensor) share a single request
+    const key = `${this._entityID}|${period}|${start?.getTime()}|${end?.getTime()}`;
+    let request = statisticsInFlight.get(key);
+    if (!request) {
+      request = this._hass
+        .callWS<Statistics>({
+          type: 'recorder/statistics_during_period',
+          start_time: start?.toISOString(),
+          end_time: end?.toISOString(),
+          statistic_ids: [this._entityID],
+          period,
+        })
+        .finally(() => statisticsInFlight.delete(key));
+      statisticsInFlight.set(key, request);
+    }
+    const statistics = await request;
     if (statistics && this._entityID in statistics) {
       return statistics[this._entityID];
     }
