@@ -467,7 +467,7 @@ Inside your javascript code, you'll have access to those variables:
 * `start` (Date object): the start Date object of the graph currently displayed
 * `end` (Date object): the end Date object of the graph currently displayed
 * `hass`: the complete `hass` object
-* `moment`: the [Moment.JS](https://momentjs.com/) object to help you manipulate time and dates
+* `moment`: the [Moment.JS](https://momentjs.com/) object to help you manipulate time and dates (without the `moment-timezone` extension, so `moment.tz()` is not available; use `Intl.DateTimeFormat` for time zone conversions)
 
 Let's take this example:
 * My sensor (`sensor.test`) has this state as its last state:

@@ -2,8 +2,14 @@ import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import { compress as lzStringCompress, decompress as lzStringDecompress } from 'lz-string';
 import { ChartCardConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
+import { TZDate } from '@date-fns/tz';
 import parse from 'parse-duration';
-import { ChartCardExternalConfig, ChartCardPrettyTime, ChartCardSeriesExternalConfig } from './types-config';
+import {
+  ChartCardExternalConfig,
+  ChartCardPrettyTime,
+  ChartCardSeriesExternalConfig,
+  ChartCardStartEnd,
+} from './types-config';
 import { DEFAULT_FLOAT_PRECISION, DEFAULT_MAX, DEFAULT_MIN, moment, NO_VALUE } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { OverrideFrontendLocaleData } from './types-ha';
@@ -333,7 +339,53 @@ export function myFormatNumber(
 
 export function computeTimezoneDiffWithLocal(timezone: string | undefined): number {
   if (!timezone) return 0;
-  return (moment().utcOffset() - moment().tz(timezone).utcOffset()) * 60 * 1000;
+  const now = new Date();
+  // getTimezoneOffset() is in minutes west of UTC: the zone's offset minus the local one is the shift to apply
+  return (new TZDate(now, timezone).getTimezoneOffset() - now.getTimezoneOffset()) * 60 * 1000;
+}
+
+// Start (or end) of the unit that contains the date. The date is a TZDate, so all of its getters and setters
+// work in its own time zone and daylight saving time is handled by it.
+function moveToBoundary(date: Date, edge: 'start' | 'end', unit: ChartCardStartEnd): void {
+  const end = edge === 'end';
+  if (unit === 'minute' || unit === 'hour') {
+    // Plain arithmetic on the time stamp: setters are ambiguous in the hour that is repeated when the clocks go back
+    const unitMs = unit === 'minute' ? 60 * 1000 : 3600 * 1000;
+    const localMs = date.getTime() - date.getTimezoneOffset() * 60 * 1000;
+    const start = date.getTime() - (((localMs % unitMs) + unitMs) % unitMs);
+    date.setTime(end ? start + unitMs - 1 : start);
+    return;
+  }
+  switch (unit) {
+    case 'week':
+    case 'isoWeek': {
+      // 'week' starts on Sunday (like Moment.js with its default locale), 'isoWeek' on Monday
+      const daysSinceStart = unit === 'week' ? date.getDay() : (date.getDay() + 6) % 7;
+      date.setDate(date.getDate() - daysSinceStart + (end ? 6 : 0));
+      break;
+    }
+    case 'month':
+      // day 0 of the next month is the last day of this one
+      date.setMonth(date.getMonth() + (end ? 1 : 0), end ? 0 : 1);
+      break;
+    case 'year':
+      date.setMonth(end ? 11 : 0, end ? 31 : 1);
+      break;
+    default: // 'day'
+      break;
+  }
+  if (end) {
+    date.setHours(23, 59, 59, 999);
+  } else {
+    date.setHours(0, 0, 0, 0);
+  }
+}
+
+// Start or end of the given unit, calculated in the given time zone (browser time zone when none is given)
+export function boundaryOf(edge: 'start' | 'end', unit: ChartCardStartEnd, timezone?: string): Date {
+  const date = timezone ? new TZDate(Date.now(), timezone) : new Date();
+  moveToBoundary(date, edge, unit);
+  return new Date(date.getTime());
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
