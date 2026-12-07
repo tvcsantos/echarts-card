@@ -6,7 +6,6 @@
 > The card now renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) and has been renamed accordingly. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](#echarts-options-example). See [Migrating from apexcharts-card](#migrating-from-apexcharts-card).
 
 [![License](https://img.shields.io/github/license/tvcsantos/echarts-card.svg)](LICENSE)
-[![HACS Supported](https://img.shields.io/badge/HACS-Supported-green.svg)](https://github.com/custom-components/hacs)
 ![Downloads](https://img.shields.io/github/downloads/tvcsantos/echarts-card/total)
 ![GitHub Activity](https://img.shields.io/github/commit-activity/y/tvcsantos/echarts-card.svg?label=commits)
 [![Stable](https://img.shields.io/github/release/tvcsantos/echarts-card.svg)](https://github.com/tvcsantos/echarts-card/releases/latest)
@@ -30,11 +29,13 @@ However, some things might be broken :grin:
 
 ## Table of Content <!-- omit in toc -->
 
+<!-- ha-marketplace:exclude-start -->
 - [Installation](#installation)
-  - [HACS (recommended)](#hacs-recommended)
+  - [Home Assistant Marketplace or HACS](#home-assistant-marketplace-or-hacs)
   - [Manual install](#manual-install)
   - [CLI install](#cli-install)
   - [Add resource reference](#add-resource-reference)
+<!-- ha-marketplace:exclude-end -->
 - [Data processing steps](#data-processing-steps)
 - [Using the card](#using-the-card)
   - [Main Options](#main-options)
@@ -79,12 +80,17 @@ However, some things might be broken :grin:
   - [Use echarts-card with auto-entities](#use-echarts-card-with-auto-entities)
   - [Change the height of the graph](#change-the-height-of-the-graph)
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
-### HACS (recommended)
+### Home Assistant Marketplace or HACS
 
-This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community Store).
-<small>_HACS is a third-party community store and is not included in Home Assistant out of the box._</small>
+Open the card in your Home Assistant instance and install it. If prompted, add it as a custom repository in the **Dashboard** category.
+
+[![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
+
+You can also add `https://github.com/tvcsantos/echarts-card` through **Custom repositories** in the Marketplace or HACS. After installation, reload your dashboard and use `type: custom:echarts-card` in your card configuration.
 
 ### Manual install
 
@@ -120,6 +126,8 @@ Else, if you prefer the graphical editor, use the menu to add the resource:
 2. Navigate to Dashboard --> Edit Dashboard --> Manage resources. Click the '+ Add Resource' icon in bottom-right.
 3. Enter URL `/local/echarts-card.js` and select type "JavaScript Module".
 4. Restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Data processing steps
 
@@ -665,7 +673,7 @@ echarts_config:
 
 ### Migrating from apexcharts-card
 
-1. Install `echarts-card.js` (see [Installation](#installation)). It can be installed alongside `apexcharts-card` while you migrate your dashboards.
+1. Install ECharts Card. It can be installed alongside `apexcharts-card` while you migrate your dashboards.
 2. Replace `type: custom:apexcharts-card` by `type: custom:echarts-card`.
 3. If you use [configuration templates](#configuration-templates), rename `apexcharts_card_templates` to `echarts_card_templates`.
 4. Remove `apex_config` (top level, in `brush` and in `yaxis`): the ApexCharts options don't exist in ECharts, and the card shows an error until it is removed. Use `echarts_config` instead, here are the equivalents of the most common options:
