@@ -11,6 +11,9 @@ export interface ChartCardExternalConfig {
     brush?: boolean;
   };
   hours_12?: boolean;
+  // `null` is also accepted, to remove the format of the templates: it is removed before the validation of the
+  // configuration (see `removeNullTooltipDateFormat()`), so it is not part of the type
+  tooltip_date_format?: ChartCardDateTimeFormat;
   chart_type?: ChartCardChartType;
   update_interval?: string;
   update_delay?: string;
@@ -50,6 +53,27 @@ export interface ChartCardExternalConfig {
   view_index?: number;
   brush?: ChartCardBrushExtConfig;
   yaxis?: ChartCardYAxisExternal[];
+}
+
+/**
+ * `Intl.DateTimeFormat` options, see
+ * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options
+ */
+export interface ChartCardDateTimeFormat {
+  dateStyle?: 'full' | 'long' | 'medium' | 'short';
+  timeStyle?: 'full' | 'long' | 'medium' | 'short';
+  weekday?: 'long' | 'short' | 'narrow';
+  era?: 'long' | 'short' | 'narrow';
+  year?: 'numeric' | '2-digit';
+  month?: 'numeric' | '2-digit' | 'long' | 'short' | 'narrow';
+  day?: 'numeric' | '2-digit';
+  dayPeriod?: 'long' | 'short' | 'narrow';
+  hour?: 'numeric' | '2-digit';
+  minute?: 'numeric' | '2-digit';
+  second?: 'numeric' | '2-digit';
+  fractionalSecondDigits?: 1 | 2 | 3;
+  hour12?: boolean;
+  hourCycle?: 'h11' | 'h12' | 'h23' | 'h24';
 }
 
 export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar';

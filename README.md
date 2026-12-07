@@ -52,6 +52,7 @@ However, some things might be broken :grin:
   - [`func` Options](#func-options)
   - [`chart_type` Options](#chart_type-options)
   - [`span` Options](#span-options)
+  - [`tooltip_date_format` Option](#tooltip_date_format-option)
   - [`transform` Option](#transform-option)
   - [`data_generator` Option](#data_generator-option)
   - [`yaxis` Options. Multi-Y axis](#yaxis-options-multi-y-axis)
@@ -69,6 +70,7 @@ However, some things might be broken :grin:
   - [`color_threshold` experimental feature](#color_threshold-experimental-feature)
   - [`hidden_by_default` experimental feature](#hidden_by_default-experimental-feature)
   - [`brush` experimental feature](#brush-experimental-feature)
+- [Development](#development)
 - [Known issues](#known-issues)
 - [Roadmap](#roadmap)
 - [Examples](#examples-1)
@@ -161,6 +163,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `span` | object | | v1.2.0 | See [span](#span-options) |
 | `show` | object | | v1.0.0 | See [show](#main-show-options) |
 | `hours_12` | boolean | | v1.8.0 | If undefined, it will follow Home-Assistant's user time format. If `true`, it will force time to be displayed in 12h format. If `false` it will force the time to be displayed in 24h format. |
+| `tooltip_date_format` | object | | v3.1.0 | Format of the date in the header of the tooltip. See [tooltip_date_format](#tooltip_date_format-option) |
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph |
 | `layout` | string | | v1.0.0 | See [layouts](#layouts) |
@@ -422,6 +425,64 @@ Eg:
   span:
     end: day
   ```
+
+### `tooltip_date_format` Option
+
+The format of the date displayed in the header of the tooltip of the charts with a time axis: `chart_type` `line` (the default, whatever the `type` of the series) and `scatter`. The other chart types don't use it, but still reject an invalid format (eg. from a template). It takes the options of [`Intl.DateTimeFormat`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options), and the date is written in the language of the card (`locale` or Home-Assistant's language): you choose which parts are displayed, the locale decides their order and punctuation. Only the parts you list are displayed (a locale can add the era of its calendar, eg. `พ.ศ. 2569` for the year in Thai): `fractionalSecondDigits` goes with `second` and `dayPeriod` with `hour`, else they are displayed alone (eg. `123` or `in the morning`) or with the other parts of the date. `era` is the exception: alone, it is displayed with a numeric date (eg. `12/4/2026 AD`). The parts are displayed as listed even when they are ambiguous alone, on purpose (eg. `minute` without `hour` is a bare number, but `minute` and `second` give `05:06`). The combinations which the browsers can't write are rejected, eg. `year` and `day` without `month` (`2026 (day: 4)`) or `hour` and `second` without `minute`. A browser ignores the options it doesn't support (eg. `dateStyle` before Safari 14.1): when none of the listed parts is supported, the default format is used.
+
+| Name | Values |
+| ---- | ------ |
+| `year` | `numeric`, `2-digit` |
+| `month` | `numeric`, `2-digit`, `long`, `short`, `narrow` |
+| `day` | `numeric`, `2-digit` |
+| `weekday` | `long`, `short`, `narrow` |
+| `era` | `long`, `short`, `narrow` |
+| `hour`, `minute`, `second` | `numeric`, `2-digit` |
+| `fractionalSecondDigits` | `1`, `2`, `3`. With `hour` or `minute`, it needs `second` |
+| `dayPeriod` | `long`, `short`, `narrow`. With `hour`, it is only displayed with 12 hours: add `hour12: true` (or an `h11` or `h12` `hourCycle`). With `minute`, `second` or `fractionalSecondDigits`, it needs `hour` |
+| `dateStyle`, `timeStyle` | `full`, `long`, `medium`, `short`. They can't be combined with the other options, except `hour12` and `hourCycle` |
+| `hour12` | `true` or `false` |
+| `hourCycle` | `h11`, `h12`, `h23`, `h24`. With `hour12`, it is kept when it is a cycle of the same kind (eg. `h11` with `hour12: true`), unlike in `Intl.DateTimeFormat` which then ignores it |
+
+A `tooltip_date_format` replaces the one of the [configuration templates](#configuration-templates) before it as a whole: the options are not merged, so a card which only changes the 12h/24h setting of the format of its template has to repeat the whole format. `tooltip_date_format: null` removes the format of the templates to use the default one. The time follows `hours_12` (or Home-Assistant's time format), unless `hour12` or `hourCycle` is set here. With `hour`, `dayPeriod` needs `hour12: true` (or an `h11` or `h12` `hourCycle`) in the format, whatever the 12h/24h setting of the card. With only `hour12` and/or `hourCycle`, the default format below is kept and only its 12h/24h display changes.
+
+The date is the one of the point on the time axis, written like the labels of the axis (same time zone). With [`statistics`](#statistics-options), keep the default `align: middle` when the time isn't displayed: a point aligned to the `start` or `end` of the period sits on its boundary, which can be written as the previous or next day/month depending on time zones.
+
+When `tooltip_date_format` isn't set:
+* if `graph_span` is less than `24h` (and there is no `span.offset`), only the time is displayed: `2:00:00 PM`
+* else the date and the time are displayed: `Dec 4, 2026, 2:00:00 PM`
+
+```yaml
+type: custom:echarts-card
+graph_span: 7d
+# Dec 4, 2:00 PM (en, 12h), 4 de dez., 14:00 (pt, 24h): the time follows hours_12 or Home-Assistant
+tooltip_date_format:
+  month: short
+  day: numeric
+  hour: numeric
+  minute: 2-digit
+series:
+  - entity: sensor.temperature
+    group_by:
+      duration: 1h
+```
+
+```yaml
+type: custom:echarts-card
+graph_span: 12month
+span:
+  end: month
+# December 2026 (en), dezembro de 2026 (pt)
+tooltip_date_format:
+  year: numeric
+  month: long
+series:
+  - entity: sensor.energy
+    type: column
+    statistics:
+      type: change
+      period: month
+```
 
 ### `transform` Option
 
@@ -690,6 +751,7 @@ echarts_config:
 | `yaxis.tickAmount: 4` | `yaxis: [{ echarts_config: { splitNumber: 4 } }]` |
 | `yaxis.labels.formatter` | `yaxis: [{ echarts_config: { axisLabel: { formatter: 'EVAL:...' } } }]` |
 | `tooltip.enabled: false` | `echarts_config: { tooltip: { show: false } }` |
+| `tooltip.x.format: 'dd MMM HH:mm'` | `tooltip_date_format: { day: 2-digit, month: short, hour: 2-digit, minute: 2-digit, hourCycle: h23 }` (main option, see [tooltip_date_format](#tooltip_date_format-option)). The locale decides the order and punctuation (`Dec 04, 14:00` in English, `04 de dez., 14:00` in Portuguese). Without `hourCycle`, the time follows `hours_12` |
 | `annotations.xaxis` / `annotations.yaxis` | `markLine` / `markArea` in the `echarts_config` of a series |
 | `fill.type: gradient` | `areaStyle.color` with `EVAL:new echarts.graphic.LinearGradient(...)` in the `echarts_config` of a series |
 
@@ -971,6 +1033,16 @@ series:
       in_brush: true
       # add this also if you want your series to only show up in the brush
       in_chart: false
+```
+
+## Development
+
+The CI builds the card with Node.js 22. The unit tests need Node.js 22.18 or later (23.6 or later in 23.x), which runs TypeScript files natively: `npm test` checks the version first.
+
+```sh
+npm ci
+npm run build # regenerates src/types-config-ti.ts from src/types-config.ts (commit it too), lints and bundles dist/echarts-card.js
+npm test      # type-checks and runs the unit tests in test/unit
 ```
 
 ## Known issues

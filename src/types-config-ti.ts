@@ -17,6 +17,7 @@ export const ChartCardExternalConfig = t.iface([], {
     "brush": t.opt("boolean"),
   })),
   "hours_12": t.opt("boolean"),
+  "tooltip_date_format": t.opt("ChartCardDateTimeFormat"),
   "chart_type": t.opt("ChartCardChartType"),
   "update_interval": t.opt("string"),
   "update_delay": t.opt("string"),
@@ -49,6 +50,23 @@ export const ChartCardExternalConfig = t.iface([], {
   "view_index": t.opt("number"),
   "brush": t.opt("ChartCardBrushExtConfig"),
   "yaxis": t.opt(t.array("ChartCardYAxisExternal")),
+});
+
+export const ChartCardDateTimeFormat = t.iface([], {
+  "dateStyle": t.opt(t.union(t.lit('full'), t.lit('long'), t.lit('medium'), t.lit('short'))),
+  "timeStyle": t.opt(t.union(t.lit('full'), t.lit('long'), t.lit('medium'), t.lit('short'))),
+  "weekday": t.opt(t.union(t.lit('long'), t.lit('short'), t.lit('narrow'))),
+  "era": t.opt(t.union(t.lit('long'), t.lit('short'), t.lit('narrow'))),
+  "year": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'))),
+  "month": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'), t.lit('long'), t.lit('short'), t.lit('narrow'))),
+  "day": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'))),
+  "dayPeriod": t.opt(t.union(t.lit('long'), t.lit('short'), t.lit('narrow'))),
+  "hour": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'))),
+  "minute": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'))),
+  "second": t.opt(t.union(t.lit('numeric'), t.lit('2-digit'))),
+  "fractionalSecondDigits": t.opt(t.union(t.lit(1), t.lit(2), t.lit(3))),
+  "hour12": t.opt("boolean"),
+  "hourCycle": t.opt(t.union(t.lit('h11'), t.lit('h12'), t.lit('h23'), t.lit('h24'))),
 });
 
 export const ChartCardChartType = t.union(t.lit('line'), t.lit('scatter'), t.lit('pie'), t.lit('donut'), t.lit('radialBar'));
@@ -235,6 +253,7 @@ export const ActionConfig = t.union("ToggleActionConfig", "CallServiceActionConf
 
 const exportedTypeSuite: t.ITypeSuite = {
   ChartCardExternalConfig,
+  ChartCardDateTimeFormat,
   ChartCardChartType,
   ChartCardBrushExtConfig,
   ChartCardSpanExtConfig,
