@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import typescript from 'rollup-plugin-typescript2';
 import commonjs from '@rollup/plugin-commonjs';
 import nodeResolve from '@rollup/plugin-node-resolve';
@@ -9,6 +10,20 @@ import replace from '@rollup/plugin-replace';
 
 // eslint-disable-next-line no-undef
 const dev = process.env.ROLLUP_WATCH;
+
+// Marketplace and HACS download the JavaScript file on its own.
+const bundleNotices = [
+  ['ECharts Card', 'LICENSE'],
+  ['Apache ECharts', 'node_modules/echarts/LICENSE', 'node_modules/echarts/NOTICE'],
+  ['d3.js (included in Apache ECharts)', 'node_modules/echarts/licenses/LICENSE-d3'],
+  ['ZRender', 'node_modules/zrender/LICENSE'],
+  ['tslib', 'node_modules/tslib/LICENSE.txt'],
+]
+  .map(([name, ...paths]) => {
+    const notices = paths.map((path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim());
+    return [name, ...notices].join('\n\n');
+  })
+  .join('\n\n');
 
 const serveopts = {
   contentBase: ['./dist'],
@@ -47,6 +62,7 @@ const plugins = [
     terser({
       format: {
         comments: false,
+        preamble: `/*!\n${bundleNotices.replace(/\*\//g, '* /')}\n*/`,
       },
       mangle: {
         safari10: true,
