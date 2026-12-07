@@ -1,3 +1,10 @@
+## [3.0.1](https://github.com/tvcsantos/echarts-card/compare/v3.0.0...v3.0.1) (2026-12-07)
+
+### Bug Fixes
+
+* package ECharts Card for the Home Assistant Marketplace ([3819ced](https://github.com/tvcsantos/echarts-card/commit/3819ced29f41b739bd6416469e99292f0b9c3a49))
+* retain ECharts license notices in the distributed bundle ([49f964b](https://github.com/tvcsantos/echarts-card/commit/49f964ba5c1481e03fa484c288b493d2b0f6409d))
+
 ## [3.0.0](https://github.com/tvcsantos/echarts-card/compare/v2.2.4...v3.0.0) (2026-12-05)
 
 ### ⚠ BREAKING CHANGES
