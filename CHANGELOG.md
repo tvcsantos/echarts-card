@@ -1,3 +1,9 @@
+## [3.1.0](https://github.com/tvcsantos/echarts-card/compare/v3.0.2...v3.1.0) (2026-12-07)
+
+### Features
+
+* add the tooltip_date_format option for the date in the tooltip ([1c7462b](https://github.com/tvcsantos/echarts-card/commit/1c7462bee1b34576976cefd010b51ae35e15dfe6))
+
 ## [3.0.2](https://github.com/tvcsantos/echarts-card/compare/v3.0.1...v3.0.2) (2026-12-07)
 
 ### Bug Fixes
