@@ -28,9 +28,7 @@ import {
   interpolateColor,
   is12Hour,
   log,
-  mergeConfigTemplates,
   mergeDeep,
-  mergeDeepConfig,
   myFormatNumber,
   offsetData,
   prettyPrintTime,
@@ -58,6 +56,8 @@ import {
 } from './chart-options';
 import GraphEntry from './graphEntry';
 import { createCheckers } from 'ts-interface-checker';
+import { validateTooltipDateFormat } from './tooltip-date-format';
+import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
   ActionsConfig,
   ChartCardColorThreshold,
@@ -151,7 +151,7 @@ class ChartsCard extends LitElement {
 
   private _interval?: number;
 
-  private _intervalTimeout?: NodeJS.Timeout;
+  private _intervalTimeout?: ReturnType<typeof setInterval>;
 
   private _colors: string[] = [];
 
@@ -352,6 +352,7 @@ class ChartsCard extends LitElement {
         configDup = mergeConfigTemplates(getLovelace(), configDup);
       }
       checkNoApexConfig(configDup);
+      removeNullTooltipDateFormat(configDup);
       const { ChartCardExternalConfig } = createCheckers(exportedTypeSuite);
       if (!configDup.experimental?.disable_config_validation) {
         ChartCardExternalConfig.strictCheck(configDup);
@@ -361,6 +362,19 @@ class ChartsCard extends LitElement {
           const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
           configDup.series[index] = mergeDeepConfig(allDup, serie);
         });
+      }
+      // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
+      // when it comes from a template
+      validateTooltipDateFormat(configDup.tooltip_date_format);
+      const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type);
+      // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
+      // Home-Assistant, see `getLang()`)
+      if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
+        try {
+          new Intl.DateTimeFormat(configDup.locale);
+        } catch (e) {
+          throw new Error(`locale: ${(e as Error).message}`);
+        }
       }
       // the card can be configured several times (eg. in the editor): start from the defaults
       this._interval = undefined;

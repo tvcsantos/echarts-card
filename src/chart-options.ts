@@ -23,6 +23,7 @@ import {
   prettyPrintTime,
 } from './utils';
 import GraphEntry from './graphEntry';
+import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format';
 
 /** Height (in px) reserved at the bottom of the chart for the brush */
 export const BRUSH_HEIGHT = 120;
@@ -1086,18 +1087,35 @@ function timeLabelWidth(formatter: (value: number) => string, fontFamily: string
   return Math.max(...samples.map((sample) => context.measureText(formatter(sample)).width));
 }
 
+/** The formatters of the date of the tooltip, by language and options: the chart options are built at each update */
+const tooltipDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function getXTooltipFormatter(config: ChartCardConfig, hass: HomeAssistant | undefined): (value: number) => string {
   const lang = getLang(config, hass);
-  const hours12: any = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
-  const timeOnly = (parse(config.graph_span) || 0) < HOUR_24 && !config.span?.offset;
-  const format = new Intl.DateTimeFormat(lang, {
-    ...(timeOnly ? {} : { year: 'numeric', month: 'short', day: 'numeric' }),
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-    ...hours12,
-  } as any);
-  return (value: number) => format.format(value);
+  const context = {
+    format: config.tooltip_date_format,
+    hours12: is12Hour(config, hass),
+    timeOnly: (parse(config.graph_span) || 0) < HOUR_24 && !config.span?.offset,
+  };
+  const options = tooltipDateFormatOptions(context);
+  // The key holds the time zone of the browser, which can change: a formatter keeps the one it was created with. It
+  // holds `timeOnly` too: the fallback below depends on it. Building it costs about 20µs per update, which is less than
+  // `keepsAComponent()`
+  const key = JSON.stringify([lang, options, context.timeOnly, new Intl.DateTimeFormat().resolvedOptions().timeZone]);
+  let format = tooltipDateFormatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(lang, options);
+    // none of the options of `tooltip_date_format` is supported by the browser: the default format, with its 12h/24h
+    if (!keepsAComponent(options, format)) {
+      const hours = { hour12: context.format?.hour12, hourCycle: context.format?.hourCycle };
+      format = new Intl.DateTimeFormat(lang, tooltipDateFormatOptions({ ...context, format: hours }));
+    }
+    // a few formats in a dashboard, but the configuration can be edited many times
+    if (tooltipDateFormatters.size >= 50) tooltipDateFormatters.clear();
+    tooltipDateFormatters.set(key, format);
+  }
+  const formatter = format;
+  return (value: number) => formatter.format(value);
 }
 
 /* ------------------------------------------------------------------------- */
