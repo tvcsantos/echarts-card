@@ -105,7 +105,7 @@ You can also add `https://github.com/tvcsantos/echarts-card` through **Custom re
 2. Grab `echarts-card.js`:
 
 ```
-$ wget https://github.com/tvcsantos/echarts-card/releases/download/v3.0.0/echarts-card.js
+$ wget https://github.com/tvcsantos/echarts-card/releases/download/v3.0.1/echarts-card.js
 ```
 
 3. Add the resource reference as described below.
@@ -116,7 +116,7 @@ If you configure Lovelace via YAML, add a reference to `echarts-card.js` inside 
 
 ```yaml
 resources:
-  - url: /local/echarts-card.js?v=3.0.0
+  - url: /local/echarts-card.js?v=3.0.1
     type: module
 ```
 
