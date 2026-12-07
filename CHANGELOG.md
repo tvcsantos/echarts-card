@@ -1,3 +1,10 @@
+## [3.0.2](https://github.com/tvcsantos/echarts-card/compare/v3.0.1...v3.0.2) (2026-12-07)
+
+### Bug Fixes
+
+* include the license notices of every bundled package ([165831d](https://github.com/tvcsantos/echarts-card/commit/165831d037cabeb38a6bfd36c63ebb399c502ee1))
+* record the optional picomatch peer in the lockfile for npm 10 ([0bd9dfc](https://github.com/tvcsantos/echarts-card/commit/0bd9dfc91c6277211f36992b3ab5cbb086a92561))
+
 ## [3.0.1](https://github.com/tvcsantos/echarts-card/compare/v3.0.0...v3.0.1) (2026-12-07)
 
 ### Bug Fixes
