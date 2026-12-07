@@ -1,4 +1,7 @@
 import { readFileSync } from 'fs';
+import { createRequire } from 'module';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import typescript from 'rollup-plugin-typescript2';
 import commonjs from '@rollup/plugin-commonjs';
 import nodeResolve from '@rollup/plugin-node-resolve';
@@ -7,23 +10,50 @@ import { terser } from 'rollup-plugin-terser';
 import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
 import replace from '@rollup/plugin-replace';
+import license from 'rollup-plugin-license';
 
 // eslint-disable-next-line no-undef
 const dev = process.env.ROLLUP_WATCH;
 
-// Marketplace and HACS download the JavaScript file on its own.
-const bundleNotices = [
-  ['ECharts Card', 'LICENSE'],
-  ['Apache ECharts', 'node_modules/echarts/LICENSE', 'node_modules/echarts/NOTICE'],
-  ['d3.js (included in Apache ECharts)', 'node_modules/echarts/licenses/LICENSE-d3'],
-  ['ZRender', 'node_modules/zrender/LICENSE'],
-  ['tslib', 'node_modules/tslib/LICENSE.txt'],
-]
-  .map(([name, ...paths]) => {
-    const notices = paths.map((path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim());
-    return [name, ...notices].join('\n\n');
-  })
-  .join('\n\n');
+const require = createRequire(import.meta.url);
+const rootDir = dirname(fileURLToPath(import.meta.url));
+
+const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim();
+
+// License files that ship inside a package but are not picked up as its LICENSE/NOTICE.
+const extraNotices = {
+  echarts: () => [
+    [
+      'd3.js (included in Apache ECharts)',
+      join(dirname(require.resolve('echarts/package.json')), 'licenses/LICENSE-d3'),
+    ],
+  ],
+};
+
+// Public-domain style licenses that do not require their text to be reproduced.
+const noticeFreeLicenses = new Set(['Unlicense', 'CC0-1.0', '0BSD']);
+
+// Marketplace and HACS download the JavaScript file on its own, so it has to carry
+// the notices of every package bundled into it. They are built from the modules that
+// end up in the chunk, after tree-shaking.
+const renderNotices = (dependencies) => {
+  const missing = [];
+  const sections = [...dependencies]
+    .sort((a, b) => (a.self === b.self ? a.name.localeCompare(b.name) : a.self ? -1 : 1))
+    .flatMap((dep) => {
+      const spdx = /^\(.*\)$/.test(dep.license) ? dep.license : `(${dep.license})`;
+      const title = dep.self ? 'ECharts Card' : `${dep.name}@${dep.version} ${spdx}`;
+      const licenseText = dep.self ? readText(join(rootDir, 'LICENSE')) : dep.licenseText && dep.licenseText.trim();
+      if (!licenseText && !noticeFreeLicenses.has(dep.license)) missing.push(`${dep.name}@${dep.version}`);
+      const section = [title, licenseText, dep.noticeText && dep.noticeText.trim()].filter(Boolean).join('\n\n');
+      const extras = (extraNotices[dep.name] || (() => []))().map(([name, path]) => `${name}\n\n${readText(path)}`);
+      return [section, ...extras];
+    });
+  if (missing.length) {
+    throw new Error(`No license text found for bundled packages: ${missing.join(', ')}`);
+  }
+  return `/*!\n${sections.join('\n\n---\n\n').replace(/\*\//g, '* /')}\n*/`;
+};
 
 const serveopts = {
   contentBase: ['./dist'],
@@ -62,10 +92,21 @@ const plugins = [
     terser({
       format: {
         comments: false,
-        preamble: `/*!\n${bundleNotices.replace(/\*\//g, '* /')}\n*/`,
       },
       mangle: {
         safari10: true,
+      },
+    }),
+  // Runs after terser so the notices are not stripped with the other comments.
+  !dev &&
+    license({
+      cwd: rootDir,
+      sourcemap: false,
+      thirdParty: { includeSelf: true, multipleVersions: true },
+      banner: {
+        commentStyle: 'none',
+        content: '<%= data.renderNotices(dependencies) %>',
+        data: { renderNotices },
       },
     }),
 ];
