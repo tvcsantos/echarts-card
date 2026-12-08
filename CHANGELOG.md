@@ -1,3 +1,9 @@
+## [3.1.1-dev.1](https://github.com/tvcsantos/echarts-card/compare/v3.1.0...v3.1.1-dev.1) (2026-12-08)
+
+### Bug Fixes
+
+* draw the first group_by column when a dataZoom is on the time axis ([871f0e6](https://github.com/tvcsantos/echarts-card/commit/871f0e67e629e0be370970e7badb045eda323624)), closes [#5](https://github.com/tvcsantos/echarts-card/issues/5)
+
 ## [3.1.0](https://github.com/tvcsantos/echarts-card/compare/v3.0.2...v3.1.0) (2026-12-07)
 
 ### Features
