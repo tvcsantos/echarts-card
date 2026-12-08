@@ -57,6 +57,7 @@ import {
 import GraphEntry from './graphEntry';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
+import { spanBounds, timeAxisMin } from './time-axis';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
   ActionsConfig,
@@ -1064,7 +1065,7 @@ class ChartsCard extends LitElement {
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
-        const xMin = start.getTime() - this._serverTimeOffset;
+        const xMin = timeAxisMin(end.getTime() - this._serverTimeOffset, this._graphSpan);
         const xMax = this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), false);
         renderData.xMin = xMin;
         renderData.xMax = xMax;
@@ -1467,28 +1468,19 @@ class ChartsCard extends LitElement {
   }
 
   private _getSpanDates(): { start: Date; end: Date } {
-    let end = new Date();
-    let start = new Date(end.getTime() - this._graphSpan + 1);
-    const curMoment = moment();
+    const now = Date.now();
+    const curMoment = moment(now);
     if ((this._hass?.locale as OverrideFrontendLocaleData).time_zone === 'server') {
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       curMoment.tz(this._hass!.config.time_zone);
     }
-    if (this._config?.span?.start) {
-      // Just Span
-      const startM = curMoment.startOf(this._config.span.start);
-      start = startM.toDate();
-      end = new Date(start.getTime() + this._graphSpan);
-    } else if (this._config?.span?.end) {
-      const endM = curMoment.endOf(this._config.span.end);
-      end = new Date(endM.toDate().getTime() + 1);
-      start = new Date(end.getTime() - this._graphSpan + 1);
-    }
-    if (this._offset) {
-      end.setTime(end.getTime() + this._offset);
-      start.setTime(start.getTime() + this._offset);
-    }
-    return { start, end };
+    const span = this._config?.span;
+    const { start, end } = spanBounds(this._graphSpan, now, {
+      startOf: span?.start ? curMoment.startOf(span.start).valueOf() : undefined,
+      endOf: !span?.start && span?.end ? curMoment.endOf(span.end).valueOf() : undefined,
+      offset: this._offset,
+    });
+    return { start: new Date(start), end: new Date(end) };
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
