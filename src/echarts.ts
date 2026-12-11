@@ -1,7 +1,7 @@
 // Tree-shaken Apache ECharts build: only what the card (and the most common
 // `echarts_config` customisations) need.
 import * as echarts from 'echarts/core';
-import { BarChart, CustomChart, GaugeChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
+import { BarChart, CandlestickChart, CustomChart, GaugeChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
 import {
   DataZoomComponent,
   GraphicComponent,
@@ -21,6 +21,8 @@ import { SVGRenderer } from 'echarts/renderers';
 
 echarts.use([
   BarChart,
+  // series type: candlestick
+  CandlestickChart,
   // chart_type: timeline
   CustomChart,
   GaugeChart,

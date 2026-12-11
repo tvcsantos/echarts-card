@@ -9,7 +9,7 @@ import {
   PLAIN_COLOR_TYPES,
   TIMESERIES_TYPES,
 } from './const';
-import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from './types';
+import { CandlePoint, ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from './types';
 import { computeColor } from './color';
 import { ColorThreshold, defaultOpacity, findThresholdIndex } from './color-threshold';
 import {
@@ -69,6 +69,10 @@ export interface ChartRenderData {
   brushSeries: EntityCachePoints[];
   /** the bands of the `rangeArea` series, indexed like `config.series_in_graph` (undefined for other series) */
   ranges?: (RangePoint[] | undefined)[];
+  /** the candles of the `candlestick` series, indexed like `config.series_in_graph` (undefined for other series) */
+  candles?: (CandlePoint[] | undefined)[];
+  /** the candles of the `candlestick` series, indexed like `config.series_in_brush` */
+  brushCandles?: (CandlePoint[] | undefined)[];
   /** the bands of the `rangeArea` series, indexed like `config.series_in_brush` */
   brushRanges?: (RangePoint[] | undefined)[];
   /**
@@ -281,6 +285,36 @@ function formatSerieValue(
   return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
 }
 
+/*
+  The open, high, low and close of a candle, as the config gives them (not inverted), one per row: on one line, the
+  tooltip overflows the chart
+*/
+function candleTooltipRow(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  index: number,
+  color: string,
+  name: string,
+  [o, h, l, c]: [number, number, number, number],
+): string {
+  // `invert` negated each value and swapped the high and the low (see `invertCandles()`)
+  const values = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
+  const rows = ['Open', 'High', 'Low', 'Close']
+    .map(
+      (label, i) =>
+        `<span>${label}</span><strong>${escapeHtml(formatSerieValue(config, hass, serie, index, values[i]))}</strong>`,
+    )
+    .join('');
+  return (
+    `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.6;">` +
+    `<span style="display:inline-block;width:10px;height:10px;margin-top:5px;border-radius:50%;background-color:${color};"></span>` +
+    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}:</span>` +
+    `<span style="margin-left:auto;padding-left:12px;display:inline-grid;grid-template-columns:auto auto;column-gap:6px;">` +
+    `${rows}</span></div>`
+  );
+}
+
 /** The band of a rangeArea series at a point, `min - max`, as the config gives it (not inverted) */
 function formatRange(
   config: ChartCardConfig,
@@ -374,6 +408,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       name: names[index],
       points: data.series[index] || [],
       range: data.ranges?.[index],
+      candles: data.candles?.[index],
       color: data.colors[index],
       xAxisIndex: 0,
       yAxisIndex,
@@ -463,6 +498,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
           name: `brush:${index}`,
           points: data.brushSeries[index] || [],
           range: data.brushRanges?.[index],
+          candles: data.brushCandles?.[index],
           color: data.brushColors[index],
           xAxisIndex: 1,
           yAxisIndex: 0, // fixed below
@@ -533,6 +569,21 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
           if (!band || band[0] === null || band[1] === null) return [];
           return [tooltipRow(data.colors[index], names[index], formatRange(config, hass, serie, index, [band[0], band[1]]))];
         }
+        if (serie.type === 'candlestick') {
+          const candle = nearestPoint(data.candles?.[index], x)?.[1];
+          if (!candle || candle.some((value) => value === null)) return [];
+          return [
+            candleTooltipRow(
+              config,
+              hass,
+              serie,
+              index,
+              data.colors[index],
+              names[index],
+              candle as [number, number, number, number],
+            ),
+          ];
+        }
         const point = nearestPoint(data.series[index], x);
         let value = point?.[1];
         if (value === null || value === undefined) return [];
@@ -543,6 +594,50 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     },
   };
   return option;
+}
+
+// The colors of the candles closing higher than they opened (up) and lower (down), ApexCharts' ones
+export const CANDLE_UP_COLOR = '#00B746';
+export const CANDLE_DOWN_COLOR = '#EF403C';
+
+/*
+  A candlestick series: ECharts' own, on the time axis. A candle is drawn in the up color when it closes higher than
+  it opened, in the down color otherwise; `echarts_config` changes them (`itemStyle.color`, `color0`,
+  `borderColor` and `borderColor0`). The series' color is its color in the legend and the header.
+*/
+function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOptions): any {
+  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  const s: any = {
+    id: opts.id,
+    name: opts.name,
+    type: 'candlestick',
+    xAxisIndex: opts.xAxisIndex,
+    yAxisIndex: opts.yAxisIndex,
+    // ECharts' order: open, close, lowest, highest. A gap has no candle.
+    data: (opts.candles || []).map(([x, [o, h, l, c]]) =>
+      o === null || h === null || l === null || c === null ? [x, '-', '-', '-', '-'] : [x, o, c, l, h],
+    ),
+    encode: { x: 0, y: [1, 2, 3, 4] },
+    color: opts.color,
+    barMaxWidth: 24,
+    itemStyle: {
+      color: CANDLE_UP_COLOR,
+      color0: CANDLE_DOWN_COLOR,
+      borderColor: CANDLE_UP_COLOR,
+      borderColor0: CANDLE_DOWN_COLOR,
+      // the wick of the candles
+      borderWidth: serie.stroke_width !== undefined ? serie.stroke_width : 1,
+      opacity,
+    },
+    emphasis: { focus: 'none' },
+  };
+  if (opts.brush) {
+    s.silent = true;
+    s.tooltip = { show: false };
+  } else if (opts.markPoints && opts.markPoints.length > 0) {
+    s.markPoint = { silent: true, animation: false, symbol: 'circle', symbolSize: 8, data: opts.markPoints };
+  }
+  return serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
 }
 
 /** An empty series that draws the `now` marker, a dashed vertical line */
@@ -610,6 +705,8 @@ interface SerieBuildOptions {
   points: EntityCachePoints;
   /** the band of a `rangeArea` series */
   range?: RangePoint[];
+  /** the candles of a `candlestick` series */
+  candles?: CandlePoint[];
   color: string;
   xAxisIndex: number;
   yAxisIndex: number;
@@ -630,6 +727,7 @@ function buildTimeseriesSerie(
   serie: ChartCardSeriesConfig,
   opts: SerieBuildOptions,
 ): any[] {
+  if (serie.type === 'candlestick' && !config.chart_type) return [buildCandlestickSerie(serie, opts)];
   const type = config.chart_type === 'scatter' ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
   const isArea = serie.type === 'area' || serie.type === 'rangeArea';
   const band = serie.type === 'rangeArea' && type === 'line';
@@ -889,6 +987,8 @@ function buildColorThresholdVisualMap(
     serie.type === 'column' ||
     // the band is stacked on its lower edge: its values are the heights of the band
     serie.type === 'rangeArea' ||
+    // a candle is drawn in the up or the down color
+    serie.type === 'candlestick' ||
     !serie.thresholds ||
     serie.thresholds.length === 0 ||
     minMax?.min === undefined ||

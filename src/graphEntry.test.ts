@@ -136,7 +136,7 @@ describe('GraphEntry._dataBucketer', () => {
     const buckets = bucketize(makeEntry({ start_with_last: true }), [
       [T0 + 1, 1],
       [T0 + HOUR + 1, 2],
-      [T0 + 2 * HOUR, 3], // already on the bucket start: nothing added
+      [T0 + 2 * HOUR, 3], // on the bucket start: still starts from the state before it
       [T0 + 3 * HOUR + 1, 4],
     ]);
     expect(buckets).toEqual([
@@ -147,7 +147,13 @@ describe('GraphEntry._dataBucketer', () => {
           [T0 + HOUR + 1, 2],
         ],
       },
-      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 3]] },
+      {
+        timestamp: T0 + 2 * HOUR,
+        data: [
+          [T0 + 2 * HOUR, 2],
+          [T0 + 2 * HOUR, 3],
+        ],
+      },
       {
         timestamp: T0 + 3 * HOUR,
         data: [
@@ -157,6 +163,35 @@ describe('GraphEntry._dataBucketer', () => {
       },
     ]);
   });
+
+  it('counts a change right on the bucket start with start_with_last (#340)', () => {
+    const e = makeEntry({ func: 'diff', start_with_last: true });
+    const buckets = bucketize(e, [
+      [T0 + 0.5 * HOUR, 0],
+      [T0 + HOUR, 1], // the counter steps exactly on the hour
+      [T0 + 1.5 * HOUR, 6],
+      [T0 + 2 * HOUR, 7],
+      [T0 + 2.5 * HOUR, 10],
+    ]);
+    expect(buckets.slice(0, 2).map((b) => e._diff(b.data))).toEqual([6, 4]);
+  });
+
+  it.each(['zero', 'null', 'last'])(
+    'starts after an empty bucket from the last real state, not the fill value (fill: %s)',
+    (fill) => {
+      const data: EntityCachePoints = [
+        [T0 + 0.5 * HOUR, 2],
+        [T0 + HOUR + 1, 5],
+        // nothing in the second bucket
+        [T0 + 3 * HOUR + 1, 8],
+      ];
+      const diff = makeEntry({ func: 'diff', fill, start_with_last: true });
+      const filled = { zero: 0, null: null, last: 0 }[fill];
+      expect(bucketize(diff, data).map((b) => diff._diff(b.data))).toEqual([3, filled, 3]);
+      const increase = makeEntry({ func: 'increase', fill, start_with_last: true });
+      expect(bucketize(increase, data).map((b) => increase._increase(b.data))[2]).toBe(3);
+    },
+  );
 
   it('assigns points exactly like the previous implementation', () => {
     const rand = mulberry32(42);
@@ -288,11 +323,85 @@ describe('GraphEntry group_by functions', () => {
     ['diff', 3, null, -2],
     // 8 -> 1 and 4 -> 2 are resets
     ['increase', 11, null, 2],
+    // one second each, the last one until the end of the bucket (4s), nulls left out
+    ['time_avg', 4.5, null, 3],
   ])('%s', (func, values, empty, withNulls) => {
     const entry = makeEntry({ func });
-    expect(entry._func(p([3, 8, 1, 6]))).toBe(values);
-    expect(entry._func(p([]))).toBe(empty);
-    expect(entry._func(p([null, 4, null, 2]))).toBe(withNulls);
+    expect(entry._func(p([3, 8, 1, 6]), T0 + 4000)).toBe(values);
+    expect(entry._func(p([]), T0 + 4000)).toBe(empty);
+    expect(entry._func(p([null, 4, null, 2]), T0 + 4000)).toBe(withNulls);
+  });
+});
+
+describe('GraphEntry time_avg', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  it('starts every past bucket with the state it holds, even an empty one, whatever start_with_last', () => {
+    const e = makeEntry({ func: 'time_avg', fill: 'zero' });
+    const buckets = bucketize(e, [
+      [T0 + 0.5 * HOUR, 20],
+      [T0 + 1.25 * HOUR, 30],
+      // nothing in the second bucket
+    ]);
+    expect(buckets).toEqual([
+      {
+        timestamp: T0 + HOUR,
+        data: [
+          [T0 + HOUR, 20],
+          [T0 + 1.25 * HOUR, 30],
+        ],
+      },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 30]] },
+      { timestamp: T0 + 3 * HOUR, data: [[T0 + 3 * HOUR, 30]] },
+    ]);
+  });
+
+  it('only fills the buckets before the first state', () => {
+    const e = makeEntry({ func: 'time_avg', fill: 'zero' });
+    const buckets = bucketize(e, [[T0 + 2.5 * HOUR, 7]]);
+    expect(buckets.map((b) => b.data)).toEqual([[[T0 + HOUR, 0]], [[T0 + 2.5 * HOUR, 7]], [[T0 + 3 * HOUR, 7]]]);
+  });
+
+  it('weights the states by time, and stops the current bucket at now', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0 + 3.5 * HOUR);
+    try {
+      const entry = makeEntry({ func: 'time_avg' });
+      const states = [
+        [T0 + 0.5 * HOUR, '20'],
+        [T0 + 1.25 * HOUR, '30'], // 20 for 15 min, then 30 for 45 min
+        [T0 + 3.25 * HOUR, '50'], // 30 for 15 min, then 50 until now (15 min)
+      ];
+      entry.hass = {
+        states: { 'sensor.test': { state: '50', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+        config: { time_zone: 'UTC' },
+        locale: {},
+        callApi: async () => [
+          states.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t as number), last_updated: iso(t as number) })),
+        ],
+      };
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(entry.history).toEqual([
+        [T0, 20],
+        [T0 + HOUR, 27.5],
+        [T0 + 2 * HOUR, 30],
+        [T0 + 3 * HOUR, 40],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not carry the state into future buckets', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0 + 1.5 * HOUR);
+    try {
+      const e = makeEntry({ func: 'time_avg', fill: 'null' });
+      const buckets = bucketize(e, [[T0 + 0.5 * HOUR, 20]]);
+      expect(buckets).toEqual([{ timestamp: T0 + HOUR, data: [[T0 + HOUR, 20]] }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -594,6 +703,56 @@ describe('GraphEntry rangeArea from statistics', () => {
   });
 });
 
+describe('GraphEntry rangeArea from a data_generator', () => {
+  function generatedEntry(points: unknown[], groupBy: Record<string, unknown> = {}) {
+    const entry = makeEntry(
+      { func: 'raw', ...groupBy },
+      { type: 'rangeArea', data_generator: `return ${JSON.stringify(points)};` },
+    );
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+    };
+    return entry;
+  }
+
+  it('draws the band the generator returns, its third element being the value of the series', async () => {
+    const entry = generatedEntry([
+      [T0, [10, 20], 15],
+      [T0 + HOUR, [12, 25], 18],
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 25]],
+    ]);
+    expect(entry.lastState).toBe(18);
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({ min: [T0, 10], max: [T0 + HOUR, 25] });
+  });
+
+  it('with group_by, a bucket spans from its lowest low to its highest high', async () => {
+    const entry = generatedEntry(
+      [
+        [T0, [10, 20], 15],
+        [T0 + HOUR, [12, 25], 18],
+      ],
+      { func: 'avg', duration: '2h', fill: 'null' },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    const range = entry.range as [number, [number | null, number | null]][];
+    expect(range.find(([x]) => x === T0)).toEqual([T0, [10, 25]]);
+    expect(entry.history.find(([x]: [number]) => x === T0)).toEqual([T0, 16.5]);
+  });
+
+  it('throws when the generator does not return a band', async () => {
+    const entry = generatedEntry([[T0, 15]]);
+    await expect(entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).rejects.toThrow(
+      'data_generator of a rangeArea series must return',
+    );
+  });
+});
+
 describe('GraphEntry.nowValue', () => {
   const withHistory = (data: EntityCachePoints) => {
     const entry = makeEntry({ func: 'raw' });
@@ -765,5 +924,262 @@ describe('GraphEntry updates that overlap', () => {
     await answer(1, 3);
     expect(await second).toBe(true);
     expect(entry.history).toEqual([[T0, 3]]);
+  });
+});
+
+describe('GraphEntry rangeArea from range', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const entityState = { state: '1', attributes: {}, last_updated: '', last_changed: '' };
+
+  // Each entity's raw history, as [timestamp, state, attributes?]
+  function rangeEntry(histories: Record<string, [number, string, Record<string, unknown>?][]>, extra = {}) {
+    const entry = makeEntry(
+      { func: 'raw' },
+      {
+        type: 'rangeArea',
+        range: { low: { entity: 'sensor.min' }, high: { entity: 'sensor.max' } },
+        ...extra,
+      },
+    );
+    const calls: string[] = [];
+    entry.hass = {
+      states: { 'sensor.test': entityState, 'sensor.min': entityState, 'sensor.max': entityState },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async (_method: string, url: string) => {
+        calls.push(url);
+        const entity = new URL(url, 'http://x').searchParams.get('filter_entity_id') || '';
+        return [
+          (histories[entity] || []).map(([t, state, attributes]) => ({
+            state,
+            attributes: attributes || {},
+            last_changed: iso(t),
+            last_updated: iso(t),
+          })),
+        ];
+      },
+    };
+    return { entry, calls };
+  }
+
+  it('draws the band from the history of each edge, interpolated where only the other one changes', async () => {
+    const { entry } = rangeEntry({
+      'sensor.test': [[T0, '15']],
+      'sensor.min': [
+        [T0, '10'],
+        [T0 + 2 * HOUR, '14'],
+      ],
+      'sensor.max': [
+        [T0, '20'],
+        [T0 + HOUR, '22'],
+      ],
+    });
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 22]],
+      [T0 + 2 * HOUR, [14, 22]],
+    ]);
+    expect(entry.history).toEqual([[T0, 15]]);
+  });
+
+  it('reads the attributes of the edges', async () => {
+    const { entry, calls } = rangeEntry(
+      { 'weather.home': [[T0, 'sunny', { templow: 8, temperature: 17 }]] },
+      { entity: 'weather.home', range: { low: { attribute: 'templow' }, high: { attribute: 'temperature' } } },
+    );
+    entry.hass = { ...entry._hass, states: { 'weather.home': entityState } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([[T0, [8, 17]]]);
+    expect(calls.filter((url) => url.includes('weather.home') && !url.includes('no_attributes'))).toHaveLength(2);
+  });
+
+  it('has no value of its own without an entity: the band still sizes the chart', async () => {
+    const { entry, calls } = rangeEntry(
+      {
+        'sensor.min': [[T0, '10']],
+        'sensor.max': [[T0, '20']],
+      },
+      { entity: 'sensor.min', band_only: true },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([[T0, [10, 20]]]);
+    expect(entry.history).toEqual([[T0, null]]);
+    expect(entry.lastState).toBeNull();
+    const minMax = entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0);
+    expect([minMax.min[1], minMax.max[1]]).toEqual([10, 20]);
+    // Only the edges are fetched
+    expect(calls).toHaveLength(2);
+  });
+
+  it('is false without any data', async () => {
+    const { entry } = rangeEntry({});
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(false);
+    expect(entry.range).toEqual([]);
+  });
+});
+
+describe('GraphEntry candlestick', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const MIN = 60 * 1000;
+  const entityState = { state: '1', attributes: {}, last_updated: '', last_changed: '' };
+
+  // A candlestick series over a raw history of [timestamp, state]
+  function historyEntry(states: [number, string][], groupBy: Record<string, unknown> = {}, extra = {}) {
+    const entry = makeEntry({ func: 'last', duration: '1h', fill: 'null', ...groupBy }, { type: 'candlestick', ...extra });
+    entry.hass = {
+      states: { 'sensor.test': entityState },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async () => [
+        states.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t), last_updated: iso(t) })),
+      ],
+    };
+    return entry;
+  }
+
+  const candleAt = (entry: any, x: number) => (entry.candles as [number, unknown][]).find(([t]) => t === x);
+
+  it('makes a candle of each bucket: its first, highest, lowest and last state', async () => {
+    const entry = historyEntry([
+      [T0 + 5 * MIN, '10'],
+      [T0 + 20 * MIN, '20'],
+      [T0 + 40 * MIN, '8'],
+      [T0 + 50 * MIN, '14'],
+      [T0 + HOUR + 10 * MIN, '15'],
+      [T0 + HOUR + 30 * MIN, '12'],
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(candleAt(entry, T0)).toEqual([T0, [10, 20, 8, 14]]);
+    expect(candleAt(entry, T0 + HOUR)).toEqual([T0 + HOUR, [15, 15, 12, 12]]);
+    // The value of the series is the close: header and legend show the last one
+    expect(entry.history.find(([x]: [number]) => x === T0)).toEqual([T0, 14]);
+    expect(entry.lastState).toBe(12);
+    expect(entry.candles.map(([x]: [number]) => x)).toEqual(entry.history.map(([x]: [number]) => x));
+  });
+
+  it('opens a bucket on the state it holds with start_with_last', async () => {
+    const entry = historyEntry(
+      [
+        [T0 + 50 * MIN, '14'],
+        [T0 + HOUR + 10 * MIN, '15'],
+      ],
+      { start_with_last: true },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(candleAt(entry, T0 + HOUR)).toEqual([T0 + HOUR, [14, 15, 14, 15]]);
+  });
+
+  it('fills an empty bucket like any series: a flat candle at the last close with fill: last', async () => {
+    const entry = historyEntry(
+      [
+        [T0 + 10 * MIN, '10'],
+        [T0 + 50 * MIN, '14'],
+        [T0 + 2 * HOUR + 10 * MIN, '15'],
+      ],
+      { fill: 'last' },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(candleAt(entry, T0 + HOUR)).toEqual([T0 + HOUR, [14, 14, 14, 14]]);
+  });
+
+  it('has its extremas on the candles: the lowest low and the highest high', async () => {
+    const entry = historyEntry([
+      [T0 + 5 * MIN, '10'],
+      [T0 + 20 * MIN, '20'],
+      [T0 + 40 * MIN, '8'],
+      [T0 + 50 * MIN, '14'],
+      [T0 + HOUR + 10 * MIN, '12'],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({ min: [T0, 8], max: [T0, 20] });
+  });
+
+  it('has no candles for other series', async () => {
+    const entry = historyEntry([[T0 + 5 * MIN, '10']], {}, { type: 'line' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.candles).toEqual([]);
+  });
+
+  // Hourly statistics as [mean, min, max], grouped in 2h candles
+  function statisticsEntry(rows: [number | null, number | null, number | null][]) {
+    const entry = makeEntry(
+      { func: 'last', duration: '2h', fill: 'null' },
+      { type: 'candlestick', statistics: { type: 'mean', period: 'hour', align: 'start' } },
+    );
+    entry.hass = {
+      states: { 'sensor.test': entityState },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async () => ({
+        'sensor.test': rows.map(([mean, min, max], i) => ({
+          statistic_id: 'sensor.test',
+          start: iso(T0 + i * HOUR),
+          end: iso(T0 + (i + 1) * HOUR),
+          last_reset: null,
+          mean,
+          min,
+          max,
+          sum: null,
+          state: null,
+          change: null,
+        })),
+      }),
+    };
+    return entry;
+  }
+
+  it('from statistics, opens and closes on the first and last mean, from the lowest min to the highest max', async () => {
+    const entry = statisticsEntry([
+      [15, 10, 20],
+      [18, 12, 25],
+      [14, 8, 19],
+      [16, 11, 22],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(candleAt(entry, T0)).toEqual([T0, [15, 25, 10, 18]]);
+    expect(candleAt(entry, T0 + 2 * HOUR)).toEqual([T0 + 2 * HOUR, [14, 22, 8, 16]]);
+    expect(entry.lastState).toBe(16);
+  });
+
+  function generatedEntry(points: unknown[], groupBy: Record<string, unknown> = {}) {
+    const entry = makeEntry(
+      { func: 'raw', ...groupBy },
+      { type: 'candlestick', data_generator: `return ${JSON.stringify(points)};` },
+    );
+    entry.hass = { states: { 'sensor.test': entityState }, config: { time_zone: 'UTC' }, locale: {} };
+    return entry;
+  }
+
+  it('draws the candles a data_generator returns, the close being the value of the series', async () => {
+    const entry = generatedEntry([
+      [T0, [10, 20, 8, 14]],
+      [T0 + HOUR, [14, 18, 9, 11]],
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.candles).toEqual([
+      [T0, [10, 20, 8, 14]],
+      [T0 + HOUR, [14, 18, 9, 11]],
+    ]);
+    expect(entry.lastState).toBe(11);
+  });
+
+  it('groups generated candles with group_by', async () => {
+    const entry = generatedEntry(
+      [
+        [T0, [10, 20, 8, 14]],
+        [T0 + HOUR, [14, 18, 6, 11]],
+      ],
+      { func: 'last', duration: '2h', fill: 'null' },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(candleAt(entry, T0)).toEqual([T0, [10, 20, 6, 11]]);
+  });
+
+  it('throws when the generator does not return candles', async () => {
+    const entry = generatedEntry([[T0, [10, 20]]]);
+    await expect(entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).rejects.toThrow(
+      'data_generator of a candlestick series must return',
+    );
   });
 });

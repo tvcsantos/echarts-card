@@ -11,6 +11,7 @@ import {
   HistoryPoint,
   minmax_type,
   RangePoint,
+  CandlePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
@@ -73,6 +74,7 @@ import {
 } from './statistic-entity';
 import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { invertRange, rangeAreaConfigError } from './range-area';
+import { candlestickConfigError, invertCandles } from './candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
@@ -86,6 +88,7 @@ import {
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
+  ChartCardSeriesShowConfigExt,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import {
@@ -408,7 +411,13 @@ class ChartsCard extends LitElement {
       const entityState = (hass && hass.states[serie.entity]) || undefined;
       if (!entityState) {
         this._entities[index] = entityState;
-      } else if (entityState && this._entities[index] !== entityState) {
+      } else if (
+        this._entities[index] !== entityState ||
+        // The band of a range follows the states of its edges
+        [serie.range?.low?.entity, serie.range?.high?.entity].some(
+          (edge) => edge && previousStates?.[edge] !== hass.states[edge],
+        )
+      ) {
         this._entities[index] = entityState;
         updated = true;
         if (serie.show.in_header === 'raw') {
@@ -588,6 +597,8 @@ class ChartsCard extends LitElement {
     if (timelineError) throw new Error(timelineError);
     const rangeAreaError = rangeAreaConfigError(configDup);
     if (rangeAreaError) throw new Error(rangeAreaError);
+    const candlestickError = candlestickConfigError(configDup);
+    if (candlestickError) throw new Error(candlestickError);
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
@@ -672,11 +683,22 @@ class ChartsCard extends LitElement {
         if (!serie.group_by) {
           serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
         } else {
+          // The close of a candle is the last value of its bucket
+          const candleFunc = serie.type === 'candlestick' && serie.group_by.duration ? 'last' : DEFAULT_FUNC;
           serie.group_by.duration = serie.group_by.duration || DEFAULT_DURATION;
-          serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
+          serie.group_by.func = serie.group_by.func || candleFunc;
           serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
         }
-        serie.show = seriesShowWithDefaults(serie.show);
+        if (!serie.entity && serie.range?.low?.entity) {
+          // No value of its own: the low edge's entity gives its name, unit and actions
+          serie.entity = serie.range.low.entity;
+          serie.band_only = true;
+        }
+        serie.show = seriesShowWithDefaults(
+          serie.band_only
+            ? { in_header: false, legend_value: false, ...(serie.show as ChartCardSeriesShowConfigExt) }
+            : serie.show,
+        );
         validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
 
         if (serie.entity) {
@@ -1338,6 +1360,8 @@ class ChartsCard extends LitElement {
         markPoints: [],
         ranges: [],
         brushRanges: [],
+        candles: [],
+        brushCandles: [],
         seriesYAxisIndex: this._seriesYAxisIndex,
         isVisible: (name) => this._legendSelected[name] !== false,
       };
@@ -1364,15 +1388,38 @@ class ChartsCard extends LitElement {
             if (serie.show.in_chart) {
               renderData.series.push([]);
               renderData.ranges?.push(band);
+              renderData.candles?.push(undefined);
             }
             if (serie.show.in_brush) {
               renderData.brushSeries.push([]);
               renderData.brushRanges?.push(band);
+              renderData.brushCandles?.push(undefined);
             }
             return;
           }
-          if (serie.show.in_chart) renderData.ranges?.push(undefined);
-          if (serie.show.in_brush) renderData.brushRanges?.push(undefined);
+          if (serie.type === 'candlestick') {
+            // A candlestick series draws its candles, its history is the value shown in the header and legend
+            const candles = this._candleData(serie, graph.candles);
+            if (serie.show.in_chart) {
+              renderData.series.push([]);
+              renderData.ranges?.push(undefined);
+              renderData.candles?.push(candles);
+            }
+            if (serie.show.in_brush) {
+              renderData.brushSeries.push([]);
+              renderData.brushRanges?.push(undefined);
+              renderData.brushCandles?.push(candles);
+            }
+            return;
+          }
+          if (serie.show.in_chart) {
+            renderData.ranges?.push(undefined);
+            renderData.candles?.push(undefined);
+          }
+          if (serie.show.in_brush) {
+            renderData.brushRanges?.push(undefined);
+            renderData.brushCandles?.push(undefined);
+          }
           if (graph.history.length === 0) {
             if (serie.show.in_chart) renderData.series.push([]);
             if (serie.show.in_brush) renderData.brushSeries.push([]);
@@ -1588,6 +1635,22 @@ class ChartsCard extends LitElement {
       data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
     }
     return serie.invert ? invertRange(data) : data;
+  }
+
+  /*
+    The candles of a candlestick series as the chart draws them: moved like its history, aligned and inverted. Not
+    extended (`extend_to`): a copy of the last candle would be a candle that never was.
+  */
+  private _candleData(serie: ChartCardSeriesConfig, points: CandlePoint[]): CandlePoint[] {
+    if (points.length === 0) return [];
+    const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
+    let data: CandlePoint[] =
+      offset || this._toChartTime ? offsetData(points, offset, this._toChartTime) : [...points];
+    const groupBy = serie.group_by;
+    if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
+      data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
+    }
+    return serie.invert ? invertCandles(data) : data;
   }
 
   // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
