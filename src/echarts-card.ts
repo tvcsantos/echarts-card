@@ -10,6 +10,7 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  RangePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
@@ -30,7 +31,6 @@ import {
   myFormatNumber,
   offsetData,
   prettyPrintTime,
-  truncateFloat,
   validateInterval,
   validateOffset,
   getLovelace,
@@ -56,7 +56,18 @@ import {
   TimelineRowData,
 } from './chart-options';
 import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
+import { historyState, legendStates, rawState } from './series-state';
 import GraphEntry from './graphEntry';
+import {
+  headerActions,
+  lookUpStatistics,
+  refreshInterval,
+  StatisticEntities,
+  statisticIdsToLookUp,
+  withStatisticEntities,
+} from './statistic-entity';
+import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import { invertRange, rangeAreaConfigError } from './range-area';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
@@ -69,7 +80,6 @@ import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } fr
 import {
   ActionConfig,
   ActionsConfig,
-  ChartCardColorThreshold,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
 } from './types-config';
@@ -95,7 +105,7 @@ import {
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
-import { headerThresholdColor } from './color-threshold';
+import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './color-threshold';
 
 /* eslint no-console: 0 */
 console.info(
@@ -113,6 +123,19 @@ declare global {
 
 // Exposed so that `EVAL:` functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
 if (!('echarts' in globalThis)) Object.assign(globalThis, { echarts });
+
+// The lowest and highest value of the history of a series, without its gaps (empty without values)
+function historyMinMax(graph: GraphEntry | undefined): MinMax {
+  let min = Infinity;
+  let max = -Infinity;
+  // A loop, not Math.min(...array): spreading a large history overflows the call stack
+  for (const [, value] of graph?.history || []) {
+    if (value === null) continue;
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return min <= max ? { min, max } : {};
+}
 
 // The entity an action applies to, when the action sets one
 function actionEntity(action: ActionConfig | undefined): string | undefined {
@@ -169,11 +192,22 @@ class ChartsCard extends LitElement {
   // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
   private _evalPending?: 'redraw' | 'update';
 
+  // The `color_threshold` of each series, by series index, as `parseThresholds` read it
+  private _thresholds: (ParsedThreshold[] | undefined)[] = [];
+
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
   @property({ attribute: false }) private _config?: ChartCardConfig;
 
   private _entities: HassEntity[] = [];
+
+  // The hass Home Assistant gave the card. `_hass` is the same, with the statistic entities added.
+  private _sourceHass?: HomeAssistant;
+
+  // Statistics read without an entity (see statistic-entity.ts), and those being looked up
+  private _statisticEntities: StatisticEntities = {};
+
+  private _statisticLookups = new Set<string>();
 
   private _interval?: number;
 
@@ -193,6 +227,9 @@ class ChartsCard extends LitElement {
   private _offset: Duration | undefined = undefined;
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
+
+  // The value of each series just before or after now, for `legend_value: before_now|after_now`
+  private _legendNow: (number | null | undefined)[] = [];
 
   // chart_type: timeline: the current state of each series shown in the header, with its color
   @property({ attribute: false }) private _headerText: ({ label: string; color: string } | null)[] = [];
@@ -245,6 +282,22 @@ class ChartsCard extends LitElement {
   // selection state of the series in the legend (name => visible)
   @property({ attribute: false }) private _legendSelected: Record<string, boolean> = {};
 
+  // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
+  private _rawConfig?: ChartCardExternalConfig;
+
+  private _rangeSelector?: RangeSelector;
+
+  // The name of the preset shown, and how many steps the arrows moved the chart from now (back when negative)
+  @property({ attribute: false }) private _rangePreset?: string;
+
+  @property({ attribute: false }) private _rangeShift = 0;
+
+  // How far one step of the arrows moves the chart
+  private _rangeStep?: Duration;
+
+  // The chart must load its data again after the update that runs: the arrows moved it meanwhile
+  private _rerunUpdate = false;
+
   public connectedCallback() {
     super.connectedCallback();
     if (this._config && this._hass && !this._loaded) {
@@ -284,13 +337,15 @@ class ChartsCard extends LitElement {
 
   private _restartInterval(): void {
     this._stopInterval();
-    if (this._config?.update_interval && this._interval) {
-      this._intervalTimeout = setInterval(() => this._updateOnInterval(), this._interval);
+    const hasStatisticEntity = !!this._config?.series.some((serie) => this._statisticEntities[serie.entity]);
+    const interval = refreshInterval(this._config?.update_interval ? this._interval : undefined, hasStatisticEntity);
+    if (interval) {
+      this._intervalTimeout = setInterval(() => this._updateOnInterval(), interval);
     }
   }
 
   private _updateOnInterval(): void {
-    if (!this._updating && this._hass) {
+    if (!this._updating && this._hass && !this._rangeEnded()) {
       this._updating = true;
       this._updateData();
     }
@@ -321,8 +376,12 @@ class ChartsCard extends LitElement {
 
   public set hass(hass: HomeAssistant) {
     const previousStates = this._hass?.states;
+    this._sourceHass = hass;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
+    this._lookUpStatistics(hass);
+    hass = withStatisticEntities(hass, this._statisticEntities);
+    this._hass = hass;
 
     this._graphs.map((graph) => {
       if (graph) graph.hass = hass;
@@ -338,10 +397,7 @@ class ChartsCard extends LitElement {
         this._entities[index] = entityState;
         updated = true;
         if (serie.show.in_header === 'raw') {
-          this._headerState[index] = truncateFloat(
-            serie.attribute ? entityState.attributes[serie.attribute] : entityState.state,
-            serie.float_precision,
-          ) as number;
+          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
           rawHeaderStatesUpdated = true;
         }
       }
@@ -361,7 +417,7 @@ class ChartsCard extends LitElement {
       if (!this._updating && !this._config.update_interval) {
         if (!this._dataLoaded) {
           this._firstDataLoad();
-        } else {
+        } else if (!this._rangeEnded()) {
           this._updating = true;
           // give time to HA's recorder component to write the data in the history
           setTimeout(() => {
@@ -374,8 +430,27 @@ class ChartsCard extends LitElement {
       // A bound that is a function or reads an entity changes with the states
       const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
-      this._refreshForEval(bounds || this._evalPending === 'update' ? 'update' : 'redraw');
+      // So does a color_threshold value that reads an entity or is a function
+      const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
+      this._refreshForEval(bounds || thresholds || this._evalPending === 'update' ? 'update' : 'redraw');
     }
+  }
+
+  // Looks up the statistics that series read without an entity, then shows them like entities
+  private _lookUpStatistics(hass: HomeAssistant): void {
+    if (!this._config) return;
+    const ids = statisticIdsToLookUp(this._config.series, hass.states, this._statisticEntities).filter(
+      (id) => !this._statisticLookups.has(id),
+    );
+    if (ids.length === 0) return;
+    ids.forEach((id) => this._statisticLookups.add(id));
+    lookUpStatistics(hass, ids).then((found) => {
+      ids.forEach((id) => this._statisticLookups.delete(id));
+      this._statisticEntities = { ...this._statisticEntities, ...found };
+      if (this.isConnected) this._restartInterval();
+      if (this._sourceHass) this.hass = this._sourceHass;
+      this.requestUpdate();
+    });
   }
 
   // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again, after
@@ -397,6 +472,7 @@ class ChartsCard extends LitElement {
 
   private _destroyCharts() {
     this._evalPending = undefined;
+    this._rerunUpdate = false;
     this._lastRenderData = undefined;
     this._lastSpan = undefined;
     this._rangeHiddenSeries = [];
@@ -444,176 +520,266 @@ class ChartsCard extends LitElement {
       if (!configDup.experimental?.disable_config_validation) {
         ChartCardExternalConfig.strictCheck(configDup);
       }
-      if (configDup.all_series_config) {
-        configDup.series.forEach((serie, index) => {
-          const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-          configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
-        });
-      }
-      const timelineError = timelineConfigError(configDup);
-      if (timelineError) throw new Error(timelineError);
-      // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
-      // when it comes from a template
-      validateTooltipDateFormat(configDup.tooltip_date_format);
-      const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || configDup.chart_type === 'timeline';
-      // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
-      // Home-Assistant, see `getLang()`)
-      if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
-        try {
-          new Intl.DateTimeFormat(configDup.locale);
-        } catch (e) {
-          throw new Error(`locale: ${(e as Error).message}`);
-        }
-      }
-      // the card can be configured several times (eg. in the editor): start from the defaults
-      this._interval = undefined;
-      this._graphSpanDuration = parseDuration(configDup.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span');
-      this._graphSpan = this._graphSpanDuration.ms;
-      this._offset = configDup.span?.offset ? parseOffset(configDup.span.offset, 'span.offset') : undefined;
-      this._brushSelectionSpan = 0;
-      this._seriesOffsetDuration = [];
-      this._seriesOffset = [];
-      this._seriesOffsetEnd = [];
-      this._seriesTimeDelta = [];
-      this._updateDelay = DEFAULT_UPDATE_DELAY;
-      this._headerColors = [];
-      this._headerState = [];
-      this._headerText = [];
-      this._entities = [];
-      if (configDup.update_interval) {
-        this._interval = validateInterval(configDup.update_interval, 'update_interval');
-      }
-      if (configDup.span?.end && configDup.span?.start) {
-        throw new Error(`span: Only one of 'start' or 'end' is allowed.`);
-      }
-      if (configDup.brush?.selection_span) {
-        this._brushSelectionSpan = validateInterval(configDup.brush.selection_span, 'brush.selection_span');
-      }
-      configDup.series.forEach((serie, index) => {
-        if (serie.offset) {
-          this._seriesOffsetDuration[index] = parseOffset(serie.offset, `series[${index}].offset`);
-          this._seriesOffset[index] = this._seriesOffsetDuration[index]?.ms || 0;
-        }
-        if (serie.time_delta) {
-          this._seriesTimeDelta[index] = validateOffset(serie.time_delta, `series[${index}].time_delta`);
-        }
-      });
-      if (configDup.update_delay) {
-        this._updateDelay = validateInterval(configDup.update_delay, `update_delay`);
-      }
-
-      const config = mergeDeep(
-        {
-          graph_span: DEFAULT_GRAPH_SPAN,
-          cache: true,
-          show: { loading: true },
-        },
-        configDup,
-      ) as ChartCardConfig;
-      this._config = config;
-
-      const defColors = this._config?.color_list || DEFAULT_COLORS;
-      this._colors = [];
-      this._brushColors = [];
-      if (this._config) {
-        this._graphs = this._config.series.map((serie, index) => {
-          serie.index = index;
-          serie.ignore_history = !!(
-            this._config?.chart_type &&
-            ['donut', 'pie', 'radialBar'].includes(this._config?.chart_type) &&
-            (!serie.group_by || serie.group_by?.func === 'raw') &&
-            !serie.data_generator &&
-            !serie.statistics &&
-            !serie.offset
-          );
-          this._headerColors[index] = serie.color || defColors[index % defColors.length];
-          serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-          serie.timeline = this._config?.chart_type === 'timeline';
-          // A timeline shows the current state until now, like Home Assistant's history graph
-          serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-          serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
-          if (!serie.group_by) {
-            serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
-          } else {
-            serie.group_by.duration = serie.group_by.duration || DEFAULT_DURATION;
-            serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
-            serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
-          }
-          serie.show = seriesShowWithDefaults(serie.show);
-          validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
-          if (serie.color_threshold && serie.color_threshold.length > 0) {
-            const sorted: ChartCardColorThreshold[] = JSON.parse(JSON.stringify(serie.color_threshold));
-            sorted.sort((a, b) => (a.value < b.value ? -1 : 1));
-            serie.color_threshold = sorted;
-          }
-
-          if (serie.entity) {
-            const editMode = getLovelace()?.editMode;
-            // disable caching for editor
-            const caching = editMode === true ? false : config.cache;
-            const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, this._config?.span);
-            if (this._hass) graphEntry.hass = this._hass;
-            return graphEntry;
-          }
-          return undefined;
-        });
-        this._config.series_in_graph = [];
-        this._config.series_in_brush = [];
-        this._config.series.forEach((serie, index) => {
-          if (serie.show.in_chart) {
-            this._colors.push(this._headerColors[index]);
-            config.series_in_graph.push(serie);
-          }
-          if (this._config?.experimental?.brush && serie.show.in_brush) {
-            this._brushColors.push(this._headerColors[index]);
-            config.series_in_brush.push(serie);
-          }
-        });
-        if (this._config.yaxis && this._config.yaxis.length > 1) {
-          if (
-            this._config.series_in_graph.some((serie) => {
-              return !serie.yaxis_id;
-            })
-          ) {
-            throw new Error(`Multiple yaxis detected: Some series are missing the 'yaxis_id' configuration.`);
-          }
-          if (
-            this._config.yaxis.some((yaxis) => {
-              return !yaxis.id;
-            })
-          ) {
-            throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
-          }
-        }
-        // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
-        const evalHass = liveHass(() => this._hass);
-        this._evalHass = evalHass;
-        this._yAxisConfig = this._generateYAxisConfig(this._config);
-        this._yAxisConfig?.forEach((yaxis) => {
-          const min = parseYAxisBound(yaxis.min, evalHass.hass);
-          const max = parseYAxisBound(yaxis.max, evalHass.hass);
-          [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
-          [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
-        });
-        // Evaluate the `EVAL:` values once, they are reused on every update
-        const evalOptions = <T>(options: T): T => evalConfig(options, evalHass.hass);
-        if (config.echarts_config) config.echarts_config = evalOptions(config.echarts_config);
-        if (config.brush?.echarts_config) config.brush.echarts_config = evalOptions(config.brush.echarts_config);
-        config.yaxis?.forEach((yaxis) => {
-          if (yaxis.echarts_config) yaxis.echarts_config = evalOptions(yaxis.echarts_config);
-        });
-        config.series.forEach((serie) => {
-          if (serie.echarts_config) serie.echarts_config = evalOptions(serie.echarts_config);
-        });
+      this._rawConfig = configDup;
+      this._rangeSelector = configDup.range_selector ? parseRangeSelector(configDup.range_selector) : undefined;
+      this._rangeShift = 0;
+      const selector = this._rangeSelector;
+      if (selector) {
+        // Every preset is applied once, so that a mistake in any of them shows now, not on a click
+        selector.presets.forEach((preset) => this._applyPreset(preset));
+        // Keep the preset shown when the config comes again (dashboard editor, card wrappers), if it still exists
+        const current = selector.presets.find((preset) => preset.name === this._rangePreset);
+        const shown = current ?? selector.presets.find((preset) => preset.name === selector.default);
+        this._rangePreset = shown?.name;
+        if (shown) this._applyPreset(shown);
+      } else {
+        this._rangePreset = undefined;
+        this._applyConfig(configDup);
       }
     } catch (e) {
       throw new Error(`/// echarts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
-    // Rebuild the chart and reload the data with the new config
+    // Statistics without an entity are looked up again: one may have been imported since
+    this._statisticEntities = {};
+    this._statisticLookups.clear();
+    this._rebuild();
+  }
+
+  // Applies a preset of the range_selector to the config
+  private _applyPreset(preset: RangePreset) {
+    if (!this._rawConfig || !this._rangeSelector) return;
+    const config = presetConfig(this._rawConfig, preset, this._rangeSelector.adapt_period);
+    try {
+      this._applyConfig(config);
+    } catch (e) {
+      throw new Error(`range_selector preset '${preset.name}': ${e instanceof Error ? e.message : e}`);
+    }
+    this._rangeStep = this._rangeSelector.navigation?.step ?? this._graphSpanDuration;
+  }
+
+  // Reads a config whose templates are merged: throws on a mistake
+  private _applyConfig(configDup: ChartCardExternalConfig) {
+    if (configDup.all_series_config) {
+      configDup.series.forEach((serie, index) => {
+        const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
+        configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
+      });
+    }
+    const timelineError = timelineConfigError(configDup);
+    if (timelineError) throw new Error(timelineError);
+    const rangeAreaError = rangeAreaConfigError(configDup);
+    if (rangeAreaError) throw new Error(rangeAreaError);
+    // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
+    // when it comes from a template
+    validateTooltipDateFormat(configDup.tooltip_date_format);
+    const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || configDup.chart_type === 'timeline';
+    // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
+    // Home-Assistant, see `getLang()`)
+    if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
+      try {
+        new Intl.DateTimeFormat(configDup.locale);
+      } catch (e) {
+        throw new Error(`locale: ${(e as Error).message}`);
+      }
+    }
+    // the card can be configured several times (eg. in the editor): start from the defaults
+    this._interval = undefined;
+    this._graphSpanDuration = parseDuration(configDup.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span');
+    this._graphSpan = this._graphSpanDuration.ms;
+    this._offset = configDup.span?.offset ? parseOffset(configDup.span.offset, 'span.offset') : undefined;
+    this._brushSelectionSpan = 0;
+    this._seriesOffsetDuration = [];
+    this._seriesOffset = [];
+    this._seriesOffsetEnd = [];
+    this._seriesTimeDelta = [];
+    this._updateDelay = DEFAULT_UPDATE_DELAY;
+    this._headerColors = [];
+    this._headerState = [];
+    this._legendNow = [];
+    this._headerText = [];
+    this._entities = [];
+    if (configDup.update_interval) {
+      this._interval = validateInterval(configDup.update_interval, 'update_interval');
+    }
+    if (configDup.span?.end && configDup.span?.start) {
+      throw new Error(`span: Only one of 'start' or 'end' is allowed.`);
+    }
+    if (configDup.brush?.selection_span) {
+      this._brushSelectionSpan = validateInterval(configDup.brush.selection_span, 'brush.selection_span');
+    }
+    configDup.series.forEach((serie, index) => {
+      if (serie.offset) {
+        this._seriesOffsetDuration[index] = parseOffset(serie.offset, `series[${index}].offset`);
+        this._seriesOffset[index] = this._seriesOffsetDuration[index]?.ms || 0;
+      }
+      if (serie.time_delta) {
+        this._seriesTimeDelta[index] = validateOffset(serie.time_delta, `series[${index}].time_delta`);
+      }
+    });
+    if (configDup.update_delay) {
+      this._updateDelay = validateInterval(configDup.update_delay, `update_delay`);
+    }
+
+    const config = mergeDeep(
+      {
+        graph_span: DEFAULT_GRAPH_SPAN,
+        cache: true,
+        show: { loading: true },
+      },
+      configDup,
+    ) as ChartCardConfig;
+    this._config = config;
+
+    const defColors = this._config?.color_list || DEFAULT_COLORS;
+    this._colors = [];
+    this._brushColors = [];
+    if (this._config) {
+      this._graphs = this._config.series.map((serie, index) => {
+        serie.index = index;
+        serie.ignore_history = !!(
+          this._config?.chart_type &&
+          ['donut', 'pie', 'radialBar'].includes(this._config?.chart_type) &&
+          (!serie.group_by || serie.group_by?.func === 'raw') &&
+          !serie.data_generator &&
+          !serie.statistics &&
+          !serie.offset
+        );
+        this._headerColors[index] = serie.color || defColors[index % defColors.length];
+        serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
+        serie.timeline = this._config?.chart_type === 'timeline';
+        // A timeline shows the current state until now, like Home Assistant's history graph
+        serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
+        serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
+        if (!serie.group_by) {
+          serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
+        } else {
+          serie.group_by.duration = serie.group_by.duration || DEFAULT_DURATION;
+          serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
+          serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
+        }
+        serie.show = seriesShowWithDefaults(serie.show);
+        validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
+
+        if (serie.entity) {
+          const editMode = getLovelace()?.editMode;
+          // disable caching for editor
+          const caching = editMode === true ? false : config.cache;
+          const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, this._config?.span);
+          if (this._hass) graphEntry.hass = this._hass;
+          return graphEntry;
+        }
+        return undefined;
+      });
+      this._config.series_in_graph = [];
+      this._config.series_in_brush = [];
+      this._config.series.forEach((serie, index) => {
+        if (serie.show.in_chart) {
+          this._colors.push(this._headerColors[index]);
+          config.series_in_graph.push(serie);
+        }
+        if (this._config?.experimental?.brush && serie.show.in_brush) {
+          this._brushColors.push(this._headerColors[index]);
+          config.series_in_brush.push(serie);
+        }
+      });
+      if (this._config.yaxis && this._config.yaxis.length > 1) {
+        if (
+          this._config.series_in_graph.some((serie) => {
+            return !serie.yaxis_id;
+          })
+        ) {
+          throw new Error(`Multiple yaxis detected: Some series are missing the 'yaxis_id' configuration.`);
+        }
+        if (
+          this._config.yaxis.some((yaxis) => {
+            return !yaxis.id;
+          })
+        ) {
+          throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
+        }
+      }
+      // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
+      const evalHass = liveHass(() => this._hass);
+      this._evalHass = evalHass;
+      this._yAxisConfig = this._generateYAxisConfig(this._config);
+      this._yAxisConfig?.forEach((yaxis) => {
+        const min = parseYAxisBound(yaxis.min, evalHass.hass);
+        const max = parseYAxisBound(yaxis.max, evalHass.hass);
+        [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
+        [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
+      });
+      // Thresholds get their values on each update of the data (see _resolveThresholds)
+      this._thresholds = config.series.map((serie, index) =>
+        serie.color_threshold?.length
+          ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`)
+          : undefined,
+      );
+      // Evaluate the `EVAL:` values once, they are reused on every update
+      const evalOptions = <T>(options: T): T => evalConfig(options, evalHass.hass);
+      if (config.echarts_config) config.echarts_config = evalOptions(config.echarts_config);
+      if (config.brush?.echarts_config) config.brush.echarts_config = evalOptions(config.brush.echarts_config);
+      config.yaxis?.forEach((yaxis) => {
+        if (yaxis.echarts_config) yaxis.echarts_config = evalOptions(yaxis.echarts_config);
+      });
+      config.series.forEach((serie) => {
+        if (serie.echarts_config) serie.echarts_config = evalOptions(serie.echarts_config);
+      });
+    }
+  }
+
+  // Rebuilds the chart and reloads the data, after a new config
+  private _rebuild() {
     this._reset();
     if (this.isConnected) this._restartInterval();
     // Read the entities of the new config now instead of waiting for the next state change
-    if (this._hass) this.hass = this._hass;
+    if (this._sourceHass) this.hass = this._sourceHass;
+  }
+
+  // A preset of the range_selector was picked. Picking the one shown brings the chart back to now.
+  private _selectRangePreset(name: string) {
+    const preset = this._rangeSelector?.presets.find((p) => p.name === name);
+    if (!preset) return;
+    if (name === this._rangePreset) {
+      if (this._rangeShift !== 0) this._moveRange(-this._rangeShift);
+      return;
+    }
+    try {
+      this._applyPreset(preset);
+    } catch (e) {
+      log(e);
+      return;
+    }
+    this._rangePreset = name;
+    this._rangeShift = 0;
+    this._rebuild();
+  }
+
+  // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
+  private _moveRange(steps: number) {
+    const navigation = this._rangeSelector?.navigation;
+    const shift = this._rangeShift + steps;
+    if (!navigation || shift > navigation.max) return;
+    this._rangeShift = shift;
+    // The brush selection starts again at the end of the new window
+    this._brushRange = undefined;
+    this._brushWindow = undefined;
+    if (this._updating) {
+      this._rerunUpdate = true;
+    } else if (this._chart) {
+      this._updating = true;
+      this._updateData();
+    }
+  }
+
+  // The "now" of the chart: the real now, moved by the arrows of the range_selector
+  private _viewNow(now: number = Date.now()): number {
+    const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone);
+  }
+
+  // The arrows moved the chart to a window that has ended: its data won't change any more
+  private _rangeEnded(): boolean {
+    return this._rangeShift < 0 && this._getSpanDates().end.getTime() <= Date.now();
   }
 
   /*
@@ -654,6 +820,8 @@ class ChartsCard extends LitElement {
 
   protected render(): TemplateResult {
     if (!this._config || !this._hass) return html``;
+    // Until the recorder says whether the statistics without an entity exist
+    if (this._statisticLookups.size > 0) return html``;
     if (this._warning || this._config.series.some((_, index) => this._entities[index] === undefined)) {
       return this._renderWarnings();
     }
@@ -661,9 +829,14 @@ class ChartsCard extends LitElement {
     const spinnerClass: ClassInfo = {
       'lds-ring': this._config.show?.loading && this._updating ? true : false,
     };
+    const headerShown =
+      !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
+    // In the header, next to the title: above the chart when there is no header
+    const rangeInHeader = this._rangeSelector?.position === 'header' && headerShown;
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': this._config.header?.show || true,
+      'range-bottom': this._rangeSelector?.position === 'bottom',
     };
     const haCardClasses: ClassInfo = {
       section: this._config.section_mode || false,
@@ -682,9 +855,8 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${this._config.header?.show && (this._config.header.show_states || !this._config.header.standard_format)
-            ? this._renderHeader()
-            : html``}
+          ${headerShown ? this._renderHeader(rangeInHeader) : html``}
+          ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
             ${this._config.layout === 'minimal' ? this._renderLegend() : html``}
             <div id="graph"></div>
@@ -759,16 +931,106 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  private _renderHeader(): TemplateResult {
+  private _renderHeader(withRange = false): TemplateResult {
     const classes: ClassInfo = {
       floating: this._config?.header?.floating || false,
     };
+    const title =
+      !this._config?.header?.standard_format && this._config?.header?.title ? this._renderTitle() : html``;
     return html`
       <div id="header" class=${classMap(classes)}>
-        ${!this._config?.header?.standard_format && this._config?.header?.title ? this._renderTitle() : html``}
+        ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
         ${this._config?.header?.show_states ? this._renderStates() : html``}
       </div>
     `;
+  }
+
+  // The presets of the range_selector, as buttons or a dropdown, and its arrows
+  private _renderRangeSelector(): TemplateResult {
+    const selector = this._rangeSelector;
+    if (!selector) return html``;
+    const navigation = selector.navigation;
+    const classes: ClassInfo = { [`align-${selector.align}`]: true };
+    return html`
+      <div id="range" class=${classMap(classes)}>
+        ${navigation
+          ? html`<div class="range-nav">
+              <button
+                class="range-arrow"
+                aria-label="Previous period"
+                title="Previous period"
+                @click=${() => this._moveRange(-1)}
+              >
+                <ha-icon icon="mdi:chevron-left"></ha-icon>
+              </button>
+              ${navigation.show_range ? html`<span class="range-label">${this._rangeLabel()}</span>` : html``}
+              <button
+                class="range-arrow"
+                aria-label="Next period"
+                title="Next period"
+                ?disabled=${this._rangeShift >= navigation.max}
+                @click=${() => this._moveRange(1)}
+              >
+                <ha-icon icon="mdi:chevron-right"></ha-icon>
+              </button>
+            </div>`
+          : html``}
+        ${selector.type === 'dropdown'
+          ? html`<select
+              class="range-select"
+              aria-label="Chart period"
+              @change=${(ev: Event) => this._selectRangePreset((ev.target as HTMLSelectElement).value)}
+            >
+              ${selector.presets.map(
+                (preset) =>
+                  html`<option value=${preset.name} ?selected=${preset.name === this._rangePreset}>
+                    ${preset.label}
+                  </option>`,
+              )}
+            </select>`
+          : html`<div class="range-presets" role="group" aria-label="Chart period">
+              ${selector.presets.map((preset) => {
+                const active = preset.name === this._rangePreset;
+                return html`<button
+                  class=${classMap({ 'range-preset': true, active })}
+                  aria-pressed=${active ? 'true' : 'false'}
+                  aria-label=${preset.label}
+                  title=${preset.label}
+                  @click=${() => this._selectRangePreset(preset.name)}
+                >
+                  ${preset.icon ? html`<ha-icon .icon=${preset.icon}></ha-icon>` : preset.label}
+                </button>`;
+              })}
+            </div>`}
+      </div>
+    `;
+  }
+
+  // The text between the arrows: the window the chart shows
+  private _rangeLabel(): string {
+    if (!this._config) return '';
+    const { start, end } = this._getSpanDates();
+    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    const options = {
+      start: start.getTime(),
+      end: end.getTime(),
+      now: Date.now(),
+      shift: this._rangeShift,
+      graphSpan: this._graphSpanDuration,
+      span: this._config.span,
+      lang: getLang(this._config, this._hass),
+      timezone: isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined,
+      hour12: is12Hour(this._config, this._hass),
+      rangeLabel: preset?.range_label,
+      hass: this._hass as HomeAssistant,
+    };
+    try {
+      return rangeLabel(options);
+    } catch (e) {
+      // A mistake in the `range_label` code: show the default text
+      log(e);
+      return rangeLabel({ ...options, rangeLabel: undefined });
+    }
   }
 
   private _renderTitle(): TemplateResult {
@@ -816,25 +1078,24 @@ class ChartsCard extends LitElement {
               : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
                 (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
+            // A statistic without an entity has no more-info to open on a tap
+            const actions = headerActions(serie.header_actions, !!this._statisticEntities[serie.entity]);
             const disabled =
               this._config?.header?.disable_actions ||
-              (serie.header_actions?.tap_action?.action === 'none' &&
-                (!serie.header_actions?.hold_action?.action || serie.header_actions?.hold_action?.action === 'none') &&
-                (!serie.header_actions?.double_tap_action?.action ||
-                  serie.header_actions?.double_tap_action?.action === 'none'));
+              (actions?.tap_action?.action === 'none' &&
+                (!actions?.hold_action?.action || actions?.hold_action?.action === 'none') &&
+                (!actions?.double_tap_action?.action || actions?.double_tap_action?.action === 'none'));
             return html`
               <div
                 id="states__state"
                 class="${disabled ? 'disabled' : 'actions'}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
-                  this._handleAction(ev, serie);
+                  this._handleAction(ev, actions, serie.entity);
                 }}
                 .actionHandler=${actionHandler({
                   hasDoubleClick:
-                    serie.header_actions?.double_tap_action?.action &&
-                    serie.header_actions.double_tap_action.action !== 'none',
-                  hasHold:
-                    serie.header_actions?.hold_action?.action && serie.header_actions?.hold_action.action !== 'none',
+                    actions?.double_tap_action?.action && actions.double_tap_action.action !== 'none',
+                  hasHold: actions?.hold_action?.action && actions?.hold_action.action !== 'none',
                 })}
               >
                 ${timeline
@@ -1026,9 +1287,12 @@ class ChartsCard extends LitElement {
     try {
       const { start, end } = this._getSpanDates();
       const now = new Date();
+      // Moved by the arrows of the range_selector, like the window: for the values "at now" of the header and legend
+      const viewNow = this._viewNow(now.getTime());
       this._lastUpdated = now;
       const editMode = getLovelace()?.editMode;
-      const caching = editMode === true ? false : this._config.cache;
+      // The cache only keeps the history up to now: not for a window the arrows moved
+      const caching = editMode === true || this._rangeShift !== 0 ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
@@ -1050,45 +1314,49 @@ class ChartsCard extends LitElement {
         series: [],
         brushSeries: [],
         values: [],
-        seriesMinMax: this._config.series_in_graph.map((serie) => ({
-          min: this._graphs?.[serie.index]?.min,
-          max: this._graphs?.[serie.index]?.max,
-        })),
-        brushMinMax: this._config.series_in_brush.map((serie) => ({
-          min: this._graphs?.[serie.index]?.min,
-          max: this._graphs?.[serie.index]?.max,
-        })),
+        seriesMinMax: this._config.series_in_graph.map((serie) => historyMinMax(this._graphs?.[serie.index])),
+        brushMinMax: this._config.series_in_brush.map((serie) => historyMinMax(this._graphs?.[serie.index])),
         markPoints: [],
+        ranges: [],
+        brushRanges: [],
         seriesYAxisIndex: this._seriesYAxisIndex,
         isVisible: (name) => this._legendSelected[name] !== false,
       };
+      this._resolveThresholds(start, end);
       if (this._config.chart_type === 'timeline') {
         renderData.timeline = this._timelineSeries(start, end, now, getSeriesNames(this._config, this._hass));
-        renderData.now = this._computeNowAnnotation(new Date(this._chartTime(now.getTime())));
+        renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
         renderData.xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
         renderData.xMax = this._chartTime(end.getTime());
       } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
         this._graphs.forEach((graph, index) => {
-          if (!graph) return;
-          const inHeader = this._config?.series[index].show.in_header;
-          if (inHeader && inHeader !== 'raw') {
-            if (inHeader === 'after_now' || inHeader === 'before_now') {
-              // before_now / after_now
-              this._headerState[index] = graph.nowValue(
-                now.getTime() + (this._seriesOffset[index] ? this._seriesOffset[index] : 0),
-                inHeader === 'before_now',
-              );
-            } else {
-              // not raw
-              this._headerState[index] = graph.lastState;
-            }
-          }
-          if (!this._config?.series[index].show.in_chart && !this._config?.series[index].show.in_brush) {
+          const serie = this._config?.series[index];
+          if (!graph || !serie) return;
+          const seriesNow = viewNow + (this._seriesOffset[index] || 0);
+          const headerState = historyState(serie.show.in_header, graph, seriesNow);
+          if (headerState !== undefined) this._headerState[index] = headerState;
+          this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
+          if (!serie.show.in_chart && !serie.show.in_brush) {
             return;
           }
+          if (serie.type === 'rangeArea') {
+            // A rangeArea series draws its band, its history is the value shown in the header and legend
+            const band = this._rangeAreaData(serie, graph.range, end, now);
+            if (serie.show.in_chart) {
+              renderData.series.push([]);
+              renderData.ranges?.push(band);
+            }
+            if (serie.show.in_brush) {
+              renderData.brushSeries.push([]);
+              renderData.brushRanges?.push(band);
+            }
+            return;
+          }
+          if (serie.show.in_chart) renderData.ranges?.push(undefined);
+          if (serie.show.in_brush) renderData.brushRanges?.push(undefined);
           if (graph.history.length === 0) {
-            if (this._config?.series[index].show.in_chart) renderData.series.push([]);
-            if (this._config?.series[index].show.in_brush) renderData.brushSeries.push([]);
+            if (serie.show.in_chart) renderData.series.push([]);
+            if (serie.show.in_brush) renderData.brushSeries.push([]);
             return;
           }
           let data: EntityCachePoints = [];
@@ -1133,7 +1401,7 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
         renderData.markPoints = this._computeMinMaxPointsAnnotations(start, end, theme);
-        renderData.now = this._computeNowAnnotation(new Date(this._chartTime(now.getTime())));
+        renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
@@ -1172,6 +1440,7 @@ class ChartsCard extends LitElement {
         });
       }
       this._headerState = [...this._headerState];
+      renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       this._lastRenderData = renderData;
       this._lastSpan = { start, end };
       this._draw(renderData);
@@ -1182,7 +1451,12 @@ class ChartsCard extends LitElement {
       // (update_interval, state change) will ever run again.
       if (this._chart === chart) {
         this._updating = false;
-        if (this._evalPending) this._refreshForEval(this._evalPending);
+        if (this._rerunUpdate) {
+          // The arrows moved the chart while this update ran
+          this._rerunUpdate = false;
+          this._updating = true;
+          this._updateData();
+        } else if (this._evalPending) this._refreshForEval(this._evalPending);
       }
     }
   }
@@ -1218,6 +1492,48 @@ class ChartsCard extends LitElement {
 
   private _chartTime(ts: number): number {
     return this._toChartTime ? this._toChartTime(ts) : ts;
+  }
+
+  /* The band of a rangeArea series as the chart draws it: moved like its history, extended, aligned and inverted */
+  private _rangeAreaData(
+    serie: ChartCardSeriesConfig,
+    points: RangePoint[],
+    end: Date,
+    now: Date,
+  ): RangePoint[] {
+    if (points.length === 0) return [];
+    const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
+    let data: RangePoint[] =
+      offset || this._toChartTime ? offsetData(points, offset, this._toChartTime) : [...points];
+    const lastPoint = data[data.length - 1];
+    const extendTo =
+      serie.extend_to === 'end'
+        ? this._chartTime(end.getTime())
+        : serie.extend_to === 'now'
+        ? this._chartTime(now.getTime())
+        : undefined;
+    if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
+    const groupBy = serie.group_by;
+    if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
+      data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
+    }
+    return serie.invert ? invertRange(data) : data;
+  }
+
+  // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
+  // entities and `EVAL:` functions the states of the moment
+  private _resolveThresholds(start: Date, end: Date) {
+    this._config?.series.forEach((serie, index) => {
+      const parsed = this._thresholds[index];
+      if (!parsed) return;
+      const offset = this._seriesOffset[index] || 0;
+      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(start.getTime() + offset, end.getTime() + offset);
+      const [min, max] = [range?.min[1], range?.max[1]];
+      serie.thresholds = resolveThresholds(
+        parsed,
+        typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined,
+      );
+    });
   }
 
   /*
@@ -1377,8 +1693,11 @@ class ChartsCard extends LitElement {
     return points;
   }
 
-  private _computeNowAnnotation(now: Date): ChartRenderData['now'] {
-    if (this._config?.now?.show) {
+  private _computeNowAnnotation(start: Date, end: Date, now: Date): ChartRenderData['now'] {
+    // Once the arrows of the range_selector moved the chart, now shows only when it is in the window
+    const real = Date.now();
+    const nowShown = this._rangeShift === 0 || (real >= start.getTime() && real <= end.getTime());
+    if (this._config?.now?.show && nowShown) {
       return {
         x: now.getTime(),
         color: computeColor(this._config.now.color || 'var(--primary-color)', this),
@@ -1552,8 +1871,8 @@ class ChartsCard extends LitElement {
       if (
         this._config.experimental?.color_threshold &&
         serie.show.header_color_threshold &&
-        serie.color_threshold &&
-        serie.color_threshold.length > 0 &&
+        serie.thresholds &&
+        serie.thresholds.length > 0 &&
         value !== null
       ) {
         color = headerThresholdColor(serie, value, this._headerColors[serie.index], this) || '';
@@ -1606,7 +1925,13 @@ class ChartsCard extends LitElement {
    */
   private _getSpanDates(): { start: Date; end: Date } {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-    const { start, end } = spanDates(Date.now(), this._graphSpanDuration, this._config?.span, this._offset, timezone);
+    const { start, end } = spanDates(
+      this._viewNow(),
+      this._graphSpanDuration,
+      this._config?.span,
+      this._offset,
+      timezone,
+    );
     this._seriesOffsetDuration.forEach((offset, index) => {
       if (!offset) return;
       const window = offsetWindow(start.getTime(), end.getTime(), offset, timezone);
@@ -1616,18 +1941,20 @@ class ChartsCard extends LitElement {
     return { start, end };
   }
 
-  private _handleAction(ev: CustomEvent<ActionHandlerDetail | undefined>, serieConfig: ChartCardSeriesConfig) {
+  private _handleAction(
+    ev: CustomEvent<ActionHandlerDetail | undefined>,
+    actions: ActionsConfig | undefined,
+    entity: string,
+  ) {
     const hass = this._hass;
     if (ev.detail?.action && hass) {
-      const configDup: ActionsConfig = serieConfig.header_actions
-        ? JSON.parse(JSON.stringify(serieConfig.header_actions))
-        : {};
+      const configDup: ActionsConfig = actions ? JSON.parse(JSON.stringify(actions)) : {};
 
       switch (ev.detail.action) {
         case 'tap':
         case 'hold':
         case 'double_tap':
-          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]) || serieConfig.entity;
+          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]) || entity;
           handleAction(this, hass, configDup, ev.detail.action);
           break;
         default:

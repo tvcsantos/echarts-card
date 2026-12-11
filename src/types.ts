@@ -1,3 +1,4 @@
+import type { ColorThreshold } from './color-threshold';
 import {
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
@@ -30,10 +31,12 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   ignore_history: boolean;
   // chart_type: timeline: the series keeps its raw states as text (see states in GraphEntry)
   timeline?: boolean;
+  // color_threshold with the values of the last draw, sorted (see resolveThresholds)
+  thresholds?: ColorThreshold[];
 }
 
 export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt {
-  legend_value: boolean;
+  legend_value: boolean | 'raw' | 'before_now' | 'after_now';
   in_header: boolean | 'raw' | 'before_now' | 'after_now';
   unit: boolean | 'before_value';
   name_in_header: boolean;
@@ -53,6 +56,9 @@ export interface EntityEntryCache {
 export type EntityCachePoints = Array<HistoryPoint>;
 
 export type HistoryPoint = [number, number | null];
+
+/** A point of a rangeArea series: its timestamp and the low and high edges of the band, both null in a gap */
+export type RangePoint = [number, [number | null, number | null]];
 
 export interface Statistics {
   [statisticId: string]: StatisticValue[];
