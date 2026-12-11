@@ -165,7 +165,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `hours_12` | boolean | | v1.8.0 | If undefined, it will follow Home-Assistant's user time format. If `true`, it will force time to be displayed in 12h format. If `false` it will force the time to be displayed in 24h format. |
 | `tooltip_date_format` | object | | v3.1.0 | Format of the date in the header of the tooltip. See [tooltip_date_format](#tooltip_date_format-option) |
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
-| `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph |
+| `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](#group_by-options) on every series |
 | `layout` | string | | v1.0.0 | See [layouts](#layouts) |
 | `header` | object | | v1.0.0 | See [header](#header-options) |
 | `now` | object | | v1.5.0 | See [now](#now-options) |
@@ -197,7 +197,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types. |
 | `unit` | string | | v1.0.0 | Override the unit of the sensor |
-| `float_precision` | number | `1` | v1.2.0 | The precision used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph |
+| `float_precision` | number | `1` | v1.2.0 | The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph |
 | `fill_raw` | string | `'null'` | v1.5.0 | If there is any missing value in the history, `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null`. This is applied before `group_by` options |
 | `group_by` | object | | v1.0.0 | See [group_by](#group_by-options) |
 | `invert` | boolean | `false` | v1.2.0 | Negates the data (`1` -> `-1`). Useful to display opposite values like network in (standard)/out (inverted) |
@@ -232,6 +232,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value on top of the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. |
 | `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
 | `offset_in_name` | boolean | `true` | v1.8.0 | If `true`, it appends the offset information to the name of the series. If `false`, it doesn't |
+| `unit` | boolean or string | `true` | NEXT_VERSION | If `false`, the unit won't be displayed. If set to `before_value`, the unit will be displayed in front of the value. Does nothing when `as_duration` is set |
 
 ### `header_actions` or `title_actions` options
 

@@ -1,6 +1,5 @@
-import 'array-flat-polyfill';
 import { LitElement, html, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
-import { property, customElement, eventOptions } from 'lit/decorators.js';
+import { property, customElement } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
 import {
@@ -11,21 +10,19 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  ActionHandlerDetail,
 } from './types';
 import { handleAction, HomeAssistant } from 'custom-card-helpers';
 import localForage from 'localforage';
 import * as pjson from '../package.json';
+import { computeColor, computeColors } from './color';
 import {
-  computeColor,
-  computeColors,
   computeName,
   computeTextColor,
   computeUom,
-  decompress,
   formatDate,
   getLang,
   getPercentFromValue,
-  interpolateColor,
   is12Hour,
   log,
   mergeDeep,
@@ -37,10 +34,9 @@ import {
   validateOffset,
   getLovelace,
   isUsingServerTimezone,
-  computeTimezoneDiffWithLocal,
+  serverTimeToChartTime,
 } from './utils';
 import echarts, { ECharts } from './echarts';
-import { Ripple } from '@material/mwc-ripple';
 import { stylesCard } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import {
@@ -60,6 +56,7 @@ import { validateTooltipDateFormat } from './tooltip-date-format';
 import { spanBounds, timeAxisMin } from './time-axis';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
+  ActionConfig,
   ActionsConfig,
   ChartCardColorThreshold,
   ChartCardExternalConfig,
@@ -70,6 +67,7 @@ import {
   DEFAULT_FILL_RAW,
   DEFAULT_SHOW_IN_CHART,
   DEFAULT_SHOW_IN_HEADER,
+  DEFAULT_SHOW_UNIT,
   DEFAULT_SHOW_IN_LEGEND,
   DEFAULT_SHOW_LEGEND_VALUE,
   DEFAULT_SHOW_NAME_IN_HEADER,
@@ -90,10 +88,10 @@ import {
   DEFAULT_SERIE_TYPE,
   HOUR_24,
 } from './const';
-import parse from 'parse-duration';
-import tinycolor from '@ctrl/tinycolor';
+import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
+import { headerThresholdColor } from './color-threshold';
 
 /* eslint no-console: 0 */
 console.info(
@@ -102,9 +100,20 @@ console.info(
   'color: white; font-weight: bold; background: dimgray',
 );
 
+declare global {
+  interface Window {
+    // Cards listed in the dashboard's card picker
+    customCards?: { type: string; name: string; preview?: boolean; description?: string }[];
+  }
+}
+
 // Exposed so that `EVAL:` functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-if (!(globalThis as any).echarts) (globalThis as any).echarts = echarts;
+if (!('echarts' in globalThis)) Object.assign(globalThis, { echarts });
+
+// The entity an action applies to, when the action sets one
+function actionEntity(action: ActionConfig | undefined): string | undefined {
+  return action && 'entity' in action ? action.entity : undefined;
+}
 
 localForage.config({
   name: 'echarts-card',
@@ -115,7 +124,12 @@ localForage.config({
 
 localForage
   .iterate((data, key) => {
-    const value: EntityEntryCache = key.endsWith('-raw') ? data : decompress(data);
+    // Entries without the '-raw' suffix were written compressed by old versions of the card: drop them.
+    if (!key.endsWith('-raw')) {
+      localForage.removeItem(key);
+      return;
+    }
+    const value = data as EntityEntryCache;
     if (value.card_version !== pjson.version) {
       localForage.removeItem(key);
     }
@@ -187,7 +201,8 @@ class ChartsCard extends LitElement {
   // index of the yaxis for each serie, indexed like `series_in_graph`
   private _seriesYAxisIndex: number[] = [];
 
-  private _serverTimeOffset = 0;
+  // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
+  private _toChartTime?: (ts: number) => number;
 
   @property({ attribute: false }) _lastUpdated: Date = new Date();
 
@@ -214,19 +229,32 @@ class ChartsCard extends LitElement {
       window.requestAnimationFrame(() => {
         this._updateOnInterval();
       });
-      // Valid because setConfig has been done.
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      this._intervalTimeout = setInterval(() => this._updateOnInterval(), this._interval!);
     }
+    this._restartInterval();
   }
 
   disconnectedCallback() {
+    this._stopInterval();
+    this._updating = false;
+    // ECharts keeps every chart in a global registry until it is disposed, so a chart left alive here keeps the
+    // whole card in memory after HA discards it (dashboard save or navigation). connectedCallback rebuilds it
+    // through _initialLoad().
+    this._destroyCharts();
+    super.disconnectedCallback();
+  }
+
+  private _stopInterval(): void {
     if (this._intervalTimeout) {
       clearInterval(this._intervalTimeout);
+      this._intervalTimeout = undefined;
     }
-    this._resizeObserver?.disconnect();
-    this._updating = false;
-    super.disconnectedCallback();
+  }
+
+  private _restartInterval(): void {
+    this._stopInterval();
+    if (this._config?.update_interval && this._interval) {
+      this._intervalTimeout = setInterval(() => this._updateOnInterval(), this._interval);
+    }
   }
 
   private _updateOnInterval(): void {
@@ -276,10 +304,6 @@ class ChartsCard extends LitElement {
       } else if (entityState && this._entities[index] !== entityState) {
         this._entities[index] = entityState;
         updated = true;
-        if (this._graphs && this._graphs[index]) {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          this._graphs[index]!.hass = this._hass!;
-        }
         if (serie.show.in_header === 'raw') {
           this._headerState[index] = truncateFloat(
             serie.attribute ? entityState.attributes[serie.attribute] : entityState.state,
@@ -315,35 +339,37 @@ class ChartsCard extends LitElement {
     }
   }
 
-  private _reset() {
+  private _destroyCharts() {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = undefined;
     if (this._chart) {
-      this._resizeObserver?.disconnect();
-      this._resizeObserver = undefined;
       this._chart.dispose();
       this._chart = undefined;
       this._loaded = false;
       this._dataLoaded = false;
-      this._updating = false;
-      this._serverTimeOffset = 0;
       this._brushRange = undefined;
       this._brushWindow = undefined;
       this._legendSelected = {};
     }
+  }
+
+  private _reset() {
+    this._updating = false;
+    this._destroyCharts();
     if (this._config && this._hass && !this._loaded) {
       this._initialLoad();
     }
   }
 
   public setConfig(config: ChartCardExternalConfig) {
-    let configDup: ChartCardExternalConfig = JSON.parse(JSON.stringify(config));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((configDup as any).entities) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      configDup.series = (configDup as any).entities;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      delete (configDup as any).entities;
+    // `entities` is the old name of `series`
+    let configDup: ChartCardExternalConfig & { entities?: ChartCardSeriesExternalConfig[] } = JSON.parse(
+      JSON.stringify(config),
+    );
+    if (configDup.entities) {
+      configDup.series = configDup.entities;
+      delete configDup.entities;
     }
-    configDup = configDup as ChartCardExternalConfig;
     try {
       if (configDup.config_templates) {
         configDup.config_templates =
@@ -361,7 +387,7 @@ class ChartsCard extends LitElement {
       if (configDup.all_series_config) {
         configDup.series.forEach((serie, index) => {
           const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-          configDup.series[index] = mergeDeepConfig(allDup, serie);
+          configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
         });
       }
       // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
@@ -386,6 +412,8 @@ class ChartsCard extends LitElement {
       this._seriesTimeDelta = [];
       this._updateDelay = DEFAULT_UPDATE_DELAY;
       this._headerColors = [];
+      this._headerState = [];
+      this._entities = [];
       if (configDup.update_interval) {
         this._interval = validateInterval(configDup.update_interval, 'update_interval');
       }
@@ -413,15 +441,15 @@ class ChartsCard extends LitElement {
         this._updateDelay = validateInterval(configDup.update_delay, `update_delay`);
       }
 
-      this._config = mergeDeep(
+      const config = mergeDeep(
         {
           graph_span: DEFAULT_GRAPH_SPAN,
           cache: true,
-          useCompress: false,
           show: { loading: true },
         },
         configDup,
-      );
+      ) as ChartCardConfig;
+      this._config = config;
 
       const defColors = this._config?.color_list || DEFAULT_COLORS;
       this._colors = [];
@@ -437,12 +465,7 @@ class ChartsCard extends LitElement {
             !serie.statistics &&
             !serie.offset
           );
-          if (!this._headerColors[index]) {
-            this._headerColors[index] = defColors[index % defColors.length];
-          }
-          if (serie.color) {
-            this._headerColors[index] = serie.color;
-          }
+          this._headerColors[index] = serie.color || defColors[index % defColors.length];
           serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
           serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : 'end';
           serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
@@ -458,6 +481,7 @@ class ChartsCard extends LitElement {
               in_legend: DEFAULT_SHOW_IN_LEGEND,
               legend_value: DEFAULT_SHOW_LEGEND_VALUE,
               in_header: DEFAULT_SHOW_IN_HEADER,
+              unit: DEFAULT_SHOW_UNIT,
               in_chart: DEFAULT_SHOW_IN_CHART,
               name_in_header: DEFAULT_SHOW_NAME_IN_HEADER,
               null_in_header: DEFAULT_SHOW_NULL_IN_HEADER,
@@ -475,6 +499,7 @@ class ChartsCard extends LitElement {
                   ? false
                   : DEFAULT_SHOW_IN_HEADER
                 : serie.show.in_header;
+            serie.show.unit = serie.show.unit === undefined ? DEFAULT_SHOW_UNIT : serie.show.unit;
             serie.show.name_in_header =
               serie.show.name_in_header === undefined ? DEFAULT_SHOW_NAME_IN_HEADER : serie.show.name_in_header;
             serie.show.null_in_header =
@@ -494,17 +519,8 @@ class ChartsCard extends LitElement {
           if (serie.entity) {
             const editMode = getLovelace()?.editMode;
             // disable caching for editor
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            const caching = editMode === true ? false : this._config!.cache;
-            const graphEntry = new GraphEntry(
-              index,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              this._graphSpan!,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              caching,
-              serie,
-              this._config?.span,
-            );
+            const caching = editMode === true ? false : config.cache;
+            const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, this._config?.span);
             if (this._hass) graphEntry.hass = this._hass;
             return graphEntry;
           }
@@ -515,13 +531,11 @@ class ChartsCard extends LitElement {
         this._config.series.forEach((serie, index) => {
           if (serie.show.in_chart) {
             this._colors.push(this._headerColors[index]);
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.series_in_graph.push(serie);
+            config.series_in_graph.push(serie);
           }
           if (this._config?.experimental?.brush && serie.show.in_brush) {
             this._brushColors.push(this._headerColors[index]);
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.series_in_brush.push(serie);
+            config.series_in_brush.push(serie);
           }
         });
         if (this._config.yaxis && this._config.yaxis.length > 1) {
@@ -547,33 +561,24 @@ class ChartsCard extends LitElement {
             [yaxis.max, yaxis.max_type] = this._getTypeOfMinMax(yaxis.max);
           });
         }
-        // Evaluate `EVAL:` javascript once, it is reused on every update
-        evalConfig(this._config.echarts_config);
-        evalConfig(this._config.brush?.echarts_config);
-        this._config.yaxis?.forEach((yaxis) => evalConfig(yaxis.echarts_config));
-        this._config.series.forEach((serie) => evalConfig(serie.echarts_config));
-        this._headerColors = this._headerColors.slice(0, this._config?.series.length);
+        // Evaluate the `EVAL:` values once, they are reused on every update
+        if (config.echarts_config) config.echarts_config = evalConfig(config.echarts_config);
+        if (config.brush?.echarts_config) config.brush.echarts_config = evalConfig(config.brush.echarts_config);
+        config.yaxis?.forEach((yaxis) => {
+          if (yaxis.echarts_config) yaxis.echarts_config = evalConfig(yaxis.echarts_config);
+        });
+        config.series.forEach((serie) => {
+          if (serie.echarts_config) serie.echarts_config = evalConfig(serie.echarts_config);
+        });
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (e: any) {
-      throw new Error(`/// echarts-card version ${pjson.version} /// ${e.message}`);
+    } catch (e) {
+      throw new Error(`/// echarts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
-    // The configuration changed on a card already drawn (eg. in the editor): start from a clean chart
-    if (this._chart) {
-      this._entities = [];
-      this._headerState = [];
-      this._reset();
-      if (this._hass) this.hass = this._hass;
-    }
-    // `update_interval` might have changed
-    if (this.isConnected) {
-      if (this._intervalTimeout) clearInterval(this._intervalTimeout);
-      this._intervalTimeout = undefined;
-      if (this._config?.update_interval && this._interval) {
-        const interval = this._interval;
-        this._intervalTimeout = setInterval(() => this._updateOnInterval(), interval);
-      }
-    }
+    // Rebuild the chart and reload the data with the new config
+    this._reset();
+    if (this.isConnected) this._restartInterval();
+    // Read the entities of the new config now instead of waiting for the next state change
+    if (this._hass) this.hass = this._hass;
   }
 
   /* Returns the yaxis configuration and fills `_seriesYAxisIndex` */
@@ -743,7 +748,7 @@ class ChartsCard extends LitElement {
     return html`<div
       id="header__title"
       class="${classes}"
-      @action=${(ev) => {
+      @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
         this._handleTitleAction(ev);
       }}
       .actionHandler=${actionHandler({
@@ -754,30 +759,9 @@ class ChartsCard extends LitElement {
           this._config?.header?.title_actions?.hold_action?.action &&
           this._config?.header?.title_actions?.hold_action.action !== 'none',
       })}
-      @focus="${(ev) => {
-        this.handleRippleFocus(ev, 'title');
-      }}"
-      @blur="${(ev) => {
-        this.handleRippleBlur(ev, 'title');
-      }}"
-      @mousedown="${(ev) => {
-        this.handleRippleActivate(ev, 'title');
-      }}"
-      @mouseup="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
-      @touchstart="${(ev) => {
-        this.handleRippleActivate(ev, 'title');
-      }}"
-      @touchend="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
-      @touchcancel="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
     >
       <span>${this._config?.header?.title}</span>
-      <mwc-ripple unbounded id="ripple-title"></mwc-ripple>
+      ${classes === 'actions' ? html`<ha-ripple></ha-ripple>` : ''}
     </div>`;
   }
 
@@ -790,18 +774,17 @@ class ChartsCard extends LitElement {
             (serie.show.null_in_header || this._headerState?.[index] !== null) &&
             (serie.show.zero_in_header || this._headerState?.[index] !== 0)
           ) {
+            const disabled =
+              this._config?.header?.disable_actions ||
+              (serie.header_actions?.tap_action?.action === 'none' &&
+                (!serie.header_actions?.hold_action?.action || serie.header_actions?.hold_action?.action === 'none') &&
+                (!serie.header_actions?.double_tap_action?.action ||
+                  serie.header_actions?.double_tap_action?.action === 'none'));
             return html`
               <div
                 id="states__state"
-                class="${this._config?.header?.disable_actions ||
-                (serie.header_actions?.tap_action?.action === 'none' &&
-                  (!serie.header_actions?.hold_action?.action ||
-                    serie.header_actions?.hold_action?.action === 'none') &&
-                  (!serie.header_actions?.double_tap_action?.action ||
-                    serie.header_actions?.double_tap_action?.action === 'none'))
-                  ? 'disabled'
-                  : 'actions'}"
-                @action=${(ev) => {
+                class="${disabled ? 'disabled' : 'actions'}"
+                @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
                   this._handleAction(ev, serie);
                 }}
                 .actionHandler=${actionHandler({
@@ -811,29 +794,11 @@ class ChartsCard extends LitElement {
                   hasHold:
                     serie.header_actions?.hold_action?.action && serie.header_actions?.hold_action.action !== 'none',
                 })}
-                @focus="${(ev) => {
-                  this.handleRippleFocus(ev, index);
-                }}"
-                @blur="${(ev) => {
-                  this.handleRippleBlur(ev, index);
-                }}"
-                @mousedown="${(ev) => {
-                  this.handleRippleActivate(ev, index);
-                }}"
-                @mouseup="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
-                @touchstart="${(ev) => {
-                  this.handleRippleActivate(ev, index);
-                }}"
-                @touchend="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
-                @touchcancel="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
               >
                 <div id="state__value">
+                  ${!serie.show.as_duration && serie.show.unit === 'before_value'
+                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+                    : ''}
                   <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
                     >${this._headerState?.[index] === 0
                       ? 0
@@ -841,14 +806,14 @@ class ChartsCard extends LitElement {
                       ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
                       : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
                   >
-                  ${!serie.show.as_duration
+                  ${!serie.show.as_duration && serie.show.unit === true
                     ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
                     : ''}
                 </div>
                 ${serie.show.name_in_header
                   ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
                   : ''}
-                <mwc-ripple unbounded id="ripple-${index}"></mwc-ripple>
+                ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
           } else {
@@ -876,9 +841,8 @@ class ChartsCard extends LitElement {
   private async _initialLoad() {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await this.updateComplete;
-    if (isUsingServerTimezone(this._hass)) {
-      this._serverTimeOffset = computeTimezoneDiffWithLocal(this._hass?.config.time_zone);
-    }
+    // Disconnected while waiting: building the chart now would leak it.
+    if (!this.isConnected) return;
     const graph = this.shadowRoot?.querySelector('#graph') as HTMLElement | null;
     if (!this._chart && graph && this._config) {
       this._loaded = true;
@@ -953,7 +917,7 @@ class ChartsCard extends LitElement {
   private _getTheme(): ChartRenderData['theme'] {
     const style = getComputedStyle(this);
     const resolve = (variable: string, fallback: string) => {
-      const color = tinycolor(style.getPropertyValue(variable).trim());
+      const color = new TinyColor(style.getPropertyValue(variable).trim());
       return color.isValid ? color.toHexString() : fallback;
     };
     return {
@@ -969,15 +933,20 @@ class ChartsCard extends LitElement {
       this._updating = false;
       return;
     }
+    // If the chart is disposed or replaced while this update runs, whoever did it has already reset _updating, and a
+    // new load may own it now: leave it alone then.
     const chart = this._chart;
+    // Set on every update, so that a change of the user's time zone setting is picked up.
+    this._toChartTime = isUsingServerTimezone(this._hass)
+      ? serverTimeToChartTime(this._hass?.config.time_zone)
+      : undefined;
 
-    const { start, end } = this._getSpanDates();
-    const now = new Date();
-    this._lastUpdated = now;
-    const editMode = getLovelace()?.editMode;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const caching = editMode === true ? false : this._config!.cache;
     try {
+      const { start, end } = this._getSpanDates();
+      const now = new Date();
+      this._lastUpdated = now;
+      const editMode = getLovelace()?.editMode;
+      const caching = editMode === true ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
@@ -1034,26 +1003,24 @@ class ChartsCard extends LitElement {
             return;
           }
           let data: EntityCachePoints = [];
-          const offset =
-            this._serverTimeOffset + (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-          if (offset) {
-            data = offsetData(graph.history, offset);
+          const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
+          if (offset || this._toChartTime) {
+            data = offsetData(graph.history, offset, this._toChartTime);
           } else {
             data = [...graph.history];
           }
           if (this._config?.series[index].type !== 'column' && this._config?.series[index].extend_to) {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            const lastPoint = data.slice(-1)[0]!;
+            const lastPoint = data[data.length - 1];
             if (
               this._config?.series[index].extend_to === 'end' &&
-              lastPoint[0] < end.getTime() - this._serverTimeOffset
+              lastPoint[0] < this._chartTime(end.getTime())
             ) {
-              data.push([end.getTime() - this._serverTimeOffset, lastPoint[1]]);
+              data.push([this._chartTime(end.getTime()), lastPoint[1]]);
             } else if (
               this._config?.series[index].extend_to === 'now' &&
-              lastPoint[0] < now.getTime() - this._serverTimeOffset
+              lastPoint[0] < this._chartTime(now.getTime())
             ) {
-              data.push([now.getTime() - this._serverTimeOffset, lastPoint[1]]);
+              data.push([this._chartTime(now.getTime()), lastPoint[1]]);
             }
           }
           const result = this._config?.series[index].invert ? this._invertData(data) : data;
@@ -1061,12 +1028,12 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
         renderData.markPoints = this._computeMinMaxPointsAnnotations(start, end, theme);
-        renderData.now = this._computeNowAnnotation(new Date(now.getTime() - this._serverTimeOffset));
+        renderData.now = this._computeNowAnnotation(new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
-        const xMin = timeAxisMin(end.getTime() - this._serverTimeOffset, this._graphSpan);
-        const xMax = this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), false);
+        const xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpan);
+        const xMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), false);
         renderData.xMin = xMin;
         renderData.xMax = xMax;
         if (this._config.series_in_brush.length) {
@@ -1093,7 +1060,6 @@ class ChartsCard extends LitElement {
             return [];
           }
           if (this._config?.chart_type === 'radialBar') {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             return [getPercentFromValue(data, this._config.series[index].min, this._config.series[index].max)];
           } else {
             return [data];
@@ -1111,8 +1077,15 @@ class ChartsCard extends LitElement {
       this._chart.setOption(option, { replaceMerge: ['visualMap'] });
     } catch (err) {
       log(err);
+    } finally {
+      // Callers set _updating before calling: it must be cleared on every exit path, otherwise no later update
+      // (update_interval, state change) will ever run again.
+      if (this._chart === chart) this._updating = false;
     }
-    this._updating = false;
+  }
+
+  private _chartTime(ts: number): number {
+    return this._toChartTime ? this._toChartTime(ts) : ts;
   }
 
   /*
@@ -1158,7 +1131,7 @@ class ChartsCard extends LitElement {
           this._seriesOffset[serie.index]
             ? new Date(end.getTime() + this._seriesOffset[serie.index]).getTime()
             : end.getTime(),
-          this._serverTimeOffset - (this._seriesTimeDelta[serie.index] || 0),
+          -(this._seriesTimeDelta[serie.index] || 0),
         ) || {
           min: [0, null],
           max: [0, null],
@@ -1217,7 +1190,7 @@ class ChartsCard extends LitElement {
   ) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const points: any[] = [];
-    const coord = [offset ? value[0] - offset : value[0], invert && value[1] ? -value[1] : value[1]];
+    const coord = [this._chartTime(offset ? value[0] - offset : value[0]), invert && value[1] ? -value[1] : value[1]];
     points.push({
       coord,
       symbol: 'circle',
@@ -1238,16 +1211,18 @@ class ChartsCard extends LitElement {
       },
     });
     if (withTime) {
-      let bgColorTime = tinycolor(theme.background);
+      let bgColorTime = new TinyColor(theme.background);
       bgColorTime =
         bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
       const txtColorTime = computeTextColor(bgColorTime.toHexString());
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let options: any = { timeStyle: 'medium' };
+      let options: Intl.DateTimeFormatOptions = { timeStyle: 'medium' };
       if (!sameDay) {
         options.dateStyle = 'medium';
       }
-      options = { ...options, ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }) };
+      const hours12: Intl.DateTimeFormatOptions = is12Hour(this._config, this._hass)
+        ? { hour12: true }
+        : { hourCycle: 'h23' };
+      options = { ...options, ...hours12 };
       const lang = getLang(this._config, this._hass);
       points.push({
         coord,
@@ -1257,7 +1232,7 @@ class ChartsCard extends LitElement {
           show: true,
           position: 'top',
           distance: 26,
-          formatter: `${Intl.DateTimeFormat(lang, options).format(value[0])}`,
+          formatter: `${Intl.DateTimeFormat(lang, options).format(this._chartTime(value[0]))}`,
           color: txtColorTime,
           backgroundColor: bgColorTime.toHexString(),
           borderRadius: 2,
@@ -1294,8 +1269,7 @@ class ChartsCard extends LitElement {
         yaxis.max_type !== minmax_type.FIXED && (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined);
       if (!computeMin && !computeMax) return result;
       const minMax = yaxis.series_id?.map((id) => {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const lMinMax = this._graphs![id]?.minMaxWithTimestampForYAxis(
+        const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
           this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
           this._seriesOffset[id] ? new Date(end.getTime() + this._seriesOffset[id]).getTime() : end.getTime(),
         );
@@ -1335,23 +1309,21 @@ class ChartsCard extends LitElement {
         }
         if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
           if (max % yaxis.align_to !== 0) {
-            max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : (max % yaxis.align_to) - max;
+            max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : max - (max % yaxis.align_to);
           }
         }
       }
       if (min !== null && computeMin) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        result.min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type!);
+        result.min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type);
       }
       if (max !== null && computeMax) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        result.max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type!);
+        result.max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type);
       }
       return result;
     });
   }
 
-  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type: minmax_type): number {
+  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {
     switch (type) {
       case minmax_type.AUTO:
         return value;
@@ -1400,31 +1372,10 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0 &&
         value !== null
       ) {
-        const index = serie.color_threshold.findIndex((thres) => {
-          return thres.value > value;
-        });
-        if (index < 0) {
-          color = computeColor(
-            serie.color_threshold[serie.color_threshold.length - 1].color || this._headerColors[serie.index],
-            this,
-          );
-        } else if (index === 0) {
-          color = computeColor(serie.color_threshold[0].color || this._headerColors[serie.index], this);
-        } else {
-          const prev = serie.color_threshold[index - 1];
-          const next = serie.color_threshold[index];
-          if (serie.type === 'column') {
-            color = computeColor(prev.color || this._headerColors[serie.index], this);
-          } else {
-            const factor = (value - prev.value) / (next.value - prev.value);
-            color = interpolateColor(
-              computeColor(prev.color || this._headerColors[serie.index], this),
-              computeColor(next.color || this._headerColors[serie.index], this),
-              factor,
-            );
-          }
-        }
+        color = headerThresholdColor(serie, value, this._headerColors[serie.index], this) || '';
       } else {
+        // The color is used as-is here: when it is a CSS variable, the browser resolves it itself, and computeColor()
+        // reads those variables from this very element, so the chart and the header always match.
         return this._headerColors && this._headerColors.length > 0 ? `color: ${this._headerColors[serie.index]};` : '';
       }
     }
@@ -1449,8 +1400,7 @@ class ChartsCard extends LitElement {
     }, series?.length > 0);
     if (onlyGroupBy) {
       offsetEnd = series?.reduce((acc, serie) => {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const dur = parse(serie.group_by.duration)!;
+        const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
         if (acc === -1 || dur < acc) {
           return dur;
         }
@@ -1470,9 +1420,9 @@ class ChartsCard extends LitElement {
   private _getSpanDates(): { start: Date; end: Date } {
     const now = Date.now();
     const curMoment = moment(now);
-    if ((this._hass?.locale as OverrideFrontendLocaleData).time_zone === 'server') {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      curMoment.tz(this._hass!.config.time_zone);
+    const hass = this._hass;
+    if (hass && (hass.locale as OverrideFrontendLocaleData).time_zone === 'server') {
+      curMoment.tz(hass.config.time_zone);
     }
     const span = this._config?.span;
     const { start, end } = spanBounds(this._graphSpan, now, {
@@ -1483,9 +1433,9 @@ class ChartsCard extends LitElement {
     return { start: new Date(start), end: new Date(end) };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private _handleAction(ev: any, serieConfig: ChartCardSeriesConfig) {
-    if (ev.detail?.action) {
+  private _handleAction(ev: CustomEvent<ActionHandlerDetail | undefined>, serieConfig: ChartCardSeriesConfig) {
+    const hass = this._hass;
+    if (ev.detail?.action && hass) {
       const configDup: ActionsConfig = serieConfig.header_actions
         ? JSON.parse(JSON.stringify(serieConfig.header_actions))
         : {};
@@ -1494,9 +1444,8 @@ class ChartsCard extends LitElement {
         case 'tap':
         case 'hold':
         case 'double_tap':
-          configDup.entity = configDup[`${ev.detail.action}_action`]?.entity || serieConfig.entity;
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          handleAction(this, this._hass!, configDup, ev.detail.action);
+          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]) || serieConfig.entity;
+          handleAction(this, hass, configDup, ev.detail.action);
           break;
         default:
           break;
@@ -1505,9 +1454,9 @@ class ChartsCard extends LitElement {
     return;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private _handleTitleAction(ev: any) {
-    if (ev.detail?.action) {
+  private _handleTitleAction(ev: CustomEvent<ActionHandlerDetail | undefined>) {
+    const hass = this._hass;
+    if (ev.detail?.action && hass) {
       const configDup: ActionsConfig = this._config?.header?.title_actions
         ? JSON.parse(JSON.stringify(this._config?.header?.title_actions))
         : {};
@@ -1516,37 +1465,14 @@ class ChartsCard extends LitElement {
         case 'tap':
         case 'hold':
         case 'double_tap':
-          configDup.entity = configDup[`${ev.detail.action}_action`]?.entity;
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          handleAction(this, this._hass!, configDup, ev.detail.action);
+          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]);
+          handleAction(this, hass, configDup, ev.detail.action);
           break;
         default:
           break;
       }
     }
     return;
-  }
-
-  // backward compatibility
-  @eventOptions({ passive: true })
-  private handleRippleActivate(evt: Event, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.startPress(evt);
-  }
-
-  private handleRippleDeactivate(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.endPress();
-  }
-
-  private handleRippleFocus(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.startFocus();
-  }
-
-  private handleRippleBlur(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.endFocus();
   }
 
   public getCardSize(): number {
@@ -1569,14 +1495,12 @@ class ChartsCard extends LitElement {
     const entityFilter = (stateObj: HassEntity): boolean => {
       return !isNaN(Number(stateObj.state));
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const _arrayFilter = (array: any[], conditions: Array<(value: any) => boolean>, maxSize: number) => {
+    const _arrayFilter = <T>(array: T[], conditions: Array<(value: T) => boolean>, maxSize: number): T[] => {
       if (!maxSize || maxSize > array.length) {
         maxSize = array.length;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const filteredArray: any[] = [];
+      const filteredArray: T[] = [];
 
       for (let i = 0; i < array.length && filteredArray.length < maxSize; i++) {
         let meetsConditions = true;
@@ -1606,8 +1530,7 @@ class ChartsCard extends LitElement {
       const conditions: Array<(value: string) => boolean> = [];
 
       if (includeDomains?.length) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        conditions.push((eid) => includeDomains!.includes(eid.split('.')[0]));
+        conditions.push((eid) => includeDomains.includes(eid.split('.')[0]));
       }
 
       if (entityFilter) {
@@ -1671,10 +1594,8 @@ return data.reverse();
 }
 
 // Configure the preview in the Lovelace card picker
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(window as any).customCards = (window as any).customCards || [];
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(window as any).customCards.push({
+window.customCards = window.customCards || [];
+window.customCards.push({
   type: 'echarts-card',
   name: 'ECharts Card',
   preview: true,

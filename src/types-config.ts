@@ -39,16 +39,20 @@ export interface ChartCardExternalConfig {
   echarts_config?: any;
   header?: ChartCardHeaderExternalConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  style?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  card_mod?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  view_layout?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  visibility?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  grid_options?: any;
+  style?: unknown;
+  card_mod?: unknown;
+  view_layout?: unknown;
+  visibility?: unknown;
+  grid_options?: unknown;
+  // Keys added to the card's config by Home Assistant or by other integrations/cards, which the
+  // card doesn't use but must not reject
+  disabled?: boolean;
+  uix?: unknown;
+  // Linked Lovelace (https://github.com/daredoes/linked-lovelace-ui)
+  ll_template?: string;
+  ll_context?: unknown;
+  ll_key?: string;
+  ll_priority?: number;
   index?: number;
   view_index?: number;
   brush?: ChartCardBrushExtConfig;
@@ -147,6 +151,7 @@ export interface ChartCardSeriesShowConfigExt {
   in_legend?: boolean;
   legend_value?: boolean;
   in_header?: boolean | 'raw' | 'before_now' | 'after_now';
+  unit?: boolean | 'before_value';
   name_in_header?: boolean;
   null_in_header?: boolean;
   zero_in_header?: boolean;
@@ -209,8 +214,7 @@ export interface ToggleActionConfig extends BaseActionConfig {
 export interface CallServiceActionConfig extends BaseActionConfig {
   action: 'call-service';
   service: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  service_data?: any;
+  service_data?: unknown;
   haptic?: HapticType;
 }
 export interface NavigateActionConfig extends BaseActionConfig {
@@ -235,8 +239,7 @@ export interface NoActionConfig extends BaseActionConfig {
 export interface CustomActionConfig extends BaseActionConfig {
   action: 'fire-dom-event';
   haptic?: HapticType;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  browser_mod?: any;
+  browser_mod?: unknown;
 }
 export interface BaseActionConfig {
   confirmation?: ConfirmationRestrictionConfig;

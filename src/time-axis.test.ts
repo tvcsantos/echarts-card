@@ -1,7 +1,8 @@
-import { describe, it } from 'node:test';
+/// <reference types="node" />
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import * as echarts from 'echarts';
-import { spanBounds, timeAxisMin } from '../../src/time-axis.ts';
+import { spanBounds, timeAxisMin } from './time-axis';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -30,7 +31,9 @@ function drawnBars(option: { xMin: number; xMax: number; series: [number, number
       ...option.extra,
     });
     const drawn = option.series.map(() => 0);
-    for (const match of chart.renderToSVGString().matchAll(/ecmeta_series_index="(\d+)"/g)) {
+    const svg = chart.renderToSVGString();
+    const seriesIndex = /ecmeta_series_index="(\d+)"/g;
+    for (let match = seriesIndex.exec(svg); match; match = seriesIndex.exec(svg)) {
       drawn[Number(match[1])] += 1;
     }
     return drawn;

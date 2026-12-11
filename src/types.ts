@@ -13,7 +13,6 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
   series_in_brush: ChartCardSeriesConfig[];
   graph_span: string;
   cache: boolean;
-  useCompress: boolean;
   yaxis?: ChartCardYAxis[];
 }
 
@@ -32,6 +31,7 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
 export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt {
   legend_value: boolean;
   in_header: boolean | 'raw' | 'before_now' | 'after_now';
+  unit: boolean | 'before_value';
   name_in_header: boolean;
   null_in_header: boolean;
   zero_in_header: boolean;
@@ -73,8 +73,7 @@ export interface HassHistoryEntry {
   last_updated: string;
   state: string;
   last_changed: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  attributes?: any;
+  attributes?: Record<string, unknown>;
 }
 
 export interface HistoryBucket {
