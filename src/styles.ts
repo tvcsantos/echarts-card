@@ -36,6 +36,9 @@ export const stylesCard: CSSResultGroup = css`
     /* A grid item doesn't shrink below its content by default: without this, a chart drawn wider once
        keeps that width and the card cuts off its right side */
     min-width: 0;
+    /* The chart's width must not count in the width of a column sized by its content (sidebar view): the chart
+       would make that column wider, and keep it so after the card gets narrower */
+    contain: inline-size;
   }
   ha-card.section #graph-wrapper {
     min-height: 0;

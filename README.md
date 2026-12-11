@@ -158,7 +158,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | ---- | :--: | :-----: | :---: | ----------- |
 | :white_check_mark: `type` | string | | v1.0.0 | `custom:echarts-card` |
 | :white_check_mark: `series` | array | | v1.0.0 | See [series](#series-options) |
-| `section_mode` | boolean | `false` | v2.2.0 | Set to `true` when the card is used in a section view (sets CSS height to `100%`). See [Sections Views](#sections-views) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | v2.2.0 | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since NEXT_VERSION. See [Sections Views](#sections-views) |
 | `config_templates` | array | | v1.6.0 | Define a configuration once and reuse it multiple times. See [config_templates](#configuration-templates) |
 | `color_list` | array | | v1.6.0 | Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
 | `all_series_config` | object | | v1.6.0 | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](#series-options) and [all_series_config](#all_series_config-options) for an example |
@@ -205,13 +205,13 @@ The card strictly validates all the options available (but not for the `echarts_
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
 | `unit` | string | | v1.0.0 | Override the unit of the sensor |
 | `float_precision` | number | `1` | v1.2.0 | The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph |
-| `fill_raw` | string | `'null'` | v1.5.0 | If there is any missing value in the history, `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null`. This is applied before `group_by` options |
+| `fill_raw` | string | `'null'` | v1.5.0 | If there is any missing value in the history, `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null`. This is applied before `group_by` options. Since NEXT_VERSION, it also applies to `statistics`: a period without statistics (the entity was unavailable all along) is a missing value |
 | `group_by` | object | | v1.0.0 | See [group_by](#group_by-options) |
 | `invert` | boolean | `false` | v1.2.0 | Negates the data (`1` -> `-1`). Useful to display opposite values like network in (standard)/out (inverted) |
 | `transform` | string | | v1.5.0 | Transform your raw data in any way you like. See [transform](#transform-option) |
 | `data_generator` | string | | v1.2.0 | See [data_generator](#data_generator-option) |
 | `statistics` | object | | v2.0.0 | Use HA statistical data (long-term). See [statistics](#statistics-options) |
-| `offset` | string | | v1.3.0 | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](#group_by-options).<br/>With a whole number of days, weeks, months or years, the data is moved by the length of that period just before the start of the graph: with `span: { end: month }`, `-1month` shows last month from the first of this month on (a longer month's last days fall after the end of the graph, and a shorter month stops at its last day), and `-1y` shows last year from the 1st of January. |
+| `offset` | string | | v1.3.0 | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](#group_by-options).<br/>With a whole number of days, weeks, months or years, each point keeps its date: with `-1y`, last year's 1 March is drawn on this year's 1 March, and with `-1month` the 15th of last month on the 15th of this one. A date the graph doesn't have is left out (since NEXT_VERSION): 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly `group_by` buckets always start on the 1st, so they are never left out: 29 February counts in last year's February. |
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
@@ -430,10 +430,26 @@ series:
 | `entity` | string | the series' `entity` | The entity of this edge |
 | `attribute` | string | | Read this attribute of the entity instead of its state. An edge never uses the series' `attribute` |
 | `statistics` | object | the series' `statistics` | Draw this edge from [statistics](#statistics-options). Their `type` is `min` for `low` and `max` for `high` by default. Not with `attribute`: Home Assistant keeps no statistics of attributes |
+| `group_by` | object | the series' `group_by` | Since NEXT_VERSION. Group this edge differently: its `duration`, `func`, `fill` and `start_with_last` replace the series' ones, see [group_by](#group_by-options). `align` is always the series' one |
 
 * The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
 * When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
-* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by`, each bucket goes from the lowest low to the highest high in it.
+* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by: {func: last, duration: 1d}`, the band goes from the last low to the last high of each day, like the line series of the same entities would. Since NEXT_VERSION, for a band from the lowest low to the highest high of each bucket instead, give each edge its own `func`:
+
+  ```yaml
+  - type: rangeArea
+    group_by:
+      duration: 1d
+    range:
+      low:
+        entity: sensor.outside_temperature
+        group_by:
+          func: min
+      high:
+        entity: sensor.outside_temperature
+        group_by:
+          func: max
+  ```
 * An edge can come from statistics and the other one from the history, or both from statistics of different periods.
 * Not with a `data_generator`, which already returns the band.
 
@@ -1212,12 +1228,12 @@ yaxis:
 
 ### Sections Views
 
-When the card is used in a Home Assistant sections view, `section_mode: true` should be set to align with the grid provided by the sections view. If not, then the card will not align with the grid.
-You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard. This only works if `section_mode` is `true`.
+In a Home Assistant sections view, the card aligns with the grid of the section: it takes the full width and 6 rows, and the chart fills that height. Since NEXT_VERSION, this is automatic. Before, it needed `section_mode: true`.
+You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard.
+With `section_mode: false`, the card keeps the height of its content instead, as before NEXT_VERSION.
 
 ```yaml
 type: custom:echarts-card
-section_mode: true
 grid_options:
   rows: 4 # default is 6
   columns: 6 # default is 12
