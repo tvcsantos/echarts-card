@@ -1,9 +1,11 @@
-> [!IMPORTANT]
-> ## `apexcharts-card` is now `echarts-card`
+> [!NOTE]
+> ## `echarts-card`: `apexcharts-card` drawn with Apache ECharts
 >
-> ApexCharts.js, the charting library this card was built on, changed its licence: [the ApexCharts licence](https://apexcharts.com/license/) now requires a paid **OEM / Redistribution licence** to ship it inside a product distributed to others, which is exactly what this card does.
+> This card is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) that renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) instead of ApexCharts.js. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](#echarts-options-example). See [Migrating from apexcharts-card](#migrating-from-apexcharts-card).
 >
-> The card now renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) and has been renamed accordingly. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](#echarts-options-example). See [Migrating from apexcharts-card](#migrating-from-apexcharts-card).
+> It started when the ApexCharts licence required a paid **OEM / Redistribution licence** to ship ApexCharts inside a card like this one, and `apexcharts-card` was archived. ApexCharts has since added an [open-source exception](https://apexcharts.com/license/#open-source) to its licence, so `apexcharts-card` is maintained again ([RomRider/apexcharts-card#1129](https://github.com/RomRider/apexcharts-card/issues/1129)). Both cards now exist side by side: use the one you prefer.
+>
+> Questions and help: [ECharts Card topic on the Home Assistant Community forum](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376).
 
 [![License](https://img.shields.io/github/license/tvcsantos/echarts-card.svg)](LICENSE)
 ![Downloads](https://img.shields.io/github/downloads/tvcsantos/echarts-card/total)
@@ -1195,6 +1197,8 @@ yaxis:
 | `tooltip.x.format: 'dd MMM HH:mm'` | `tooltip_date_format: { day: 2-digit, month: short, hour: 2-digit, minute: 2-digit, hourCycle: h23 }` (main option, see [tooltip_date_format](#tooltip_date_format-option)). The locale decides the order and punctuation (`Dec 04, 14:00` in English, `04 de dez., 14:00` in Portuguese). Without `hourCycle`, the time follows `hours_12` |
 | `annotations.xaxis` / `annotations.yaxis` | `markLine` / `markArea` in the `echarts_config` of a series |
 | `fill.type: gradient` | `areaStyle.color` with `EVAL:new echarts.graphic.LinearGradient(...)` in the `echarts_config` of a series |
+
+If you get stuck while migrating, ask in the [ECharts Card topic](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376) on the Home Assistant Community forum.
 
 ### Sections Views
 
