@@ -28,6 +28,7 @@ export interface ChartCardOptionsExternalConfig {
   height?: number | string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   echarts_config?: any;
+  modern_tooltip?: ChartCardModernTooltipExtConfig;
   header?: ChartCardHeaderExternalConfig;
   brush?: ChartCardBrushExtConfig;
   yaxis?: ChartCardYAxisExternal[];
@@ -38,6 +39,7 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   config_templates?: string[] | string;
   section_mode?: boolean;
   experimental?: {
+    // No longer needed since 3.0.0, still accepted so older configs stay valid
     color_threshold?: boolean;
     disable_config_validation?: boolean;
     hidden_by_default?: boolean;
@@ -62,6 +64,14 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   ll_priority?: number;
   index?: number;
   view_index?: number;
+}
+
+// The tooltip with every series at the time under the mouse
+export interface ChartCardModernTooltipExtConfig {
+  // Unset: on in charts over time; false gives ECharts' own tooltip
+  enabled?: boolean;
+  // The time in its title: a moment format, or EVAL: a function of the time and hass
+  time_format?: string;
 }
 
 // Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time
@@ -154,6 +164,7 @@ export interface ChartCardAllSeriesExternalConfig {
   name?: EntityName;
   type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick';
   stack_group?: string;
+  z_index?: number;
   color?: string;
   opacity?: number;
   curve?: 'smooth' | 'straight' | 'stepline' | 'monotoneCubic';
@@ -218,6 +229,9 @@ export interface ActionsConfig {
   entity?: string;
 }
 
+// What `show.header_stats` can show under the value of a series in the header
+export type HeaderStat = 'min' | 'max' | 'avg' | 'sum' | 'diff';
+
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
   in_legend?: boolean;
@@ -225,8 +239,10 @@ export interface ChartCardSeriesShowConfigExt {
   in_header?: boolean | 'raw' | 'before_now' | 'after_now';
   unit?: boolean | 'before_value';
   name_in_header?: boolean;
+  highlight_on_hover?: boolean;
   null_in_header?: boolean;
   zero_in_header?: boolean;
+  header_stats?: HeaderStat[];
   header_color_threshold?: boolean;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
@@ -253,6 +269,7 @@ export interface ChartCardHeaderExternalConfig {
   show?: boolean;
   floating?: boolean;
   title?: string;
+  icon?: string;
   show_states?: boolean;
   colorize_states?: boolean;
   standard_format?: boolean;

@@ -65,6 +65,10 @@ export const stylesCard: CSSResultGroup = css`
   #legend.top {
     padding: 4px 12px 0px;
   }
+  /* layout: modern: on the left, like the header */
+  #legend.modern {
+    justify-content: flex-start;
+  }
   .legend__item {
     display: inline-flex;
     align-items: center;
@@ -142,6 +146,14 @@ export const stylesCard: CSSResultGroup = css`
 
   #header__title {
     position: relative;
+  }
+  #header__title > ha-icon {
+    --mdc-icon-size: 20px;
+    margin-right: 6px;
+    vertical-align: top;
+    /* centres the icon on the capitals rather than on the line box */
+    position: relative;
+    top: -1px;
   }
 
   /* range_selector: no flex gap, which older browsers lack (margins instead) */
@@ -307,6 +319,29 @@ export const stylesCard: CSSResultGroup = css`
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* show.header_stats: a small line under the name */
+  #state__stats {
+    display: flex;
+    column-gap: 8px;
+    font-size: 0.75em;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+  }
+
+  /* layout: modern, when the header is the legend: a dot of the series' color before its name */
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  /* A series hidden in the chart */
+  #states__state.hidden {
+    opacity: 0.4;
   }
 
   #last_updated {

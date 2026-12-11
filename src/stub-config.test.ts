@@ -12,7 +12,7 @@ const hass = {
   },
 } as unknown as HomeAssistant;
 
-const header = { show: true, title: 'ECharts-Card', show_states: true, colorize_states: true };
+const header = { title: 'ECharts-Card' };
 
 describe('stubConfig, the card the card picker adds', () => {
   it("charts the history of the first two numeric sensors, the dashboard's first", () => {

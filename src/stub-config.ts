@@ -13,7 +13,7 @@ export function stubConfig(hass: HomeAssistant, entities: string[], entitiesFall
   if (first) series.push({ entity: first });
   if (second) series.push({ entity: second, type: 'column' });
   return {
-    header: { show: true, title: 'ECharts-Card', show_states: true, colorize_states: true },
+    header: { title: 'ECharts-Card' },
     series,
   };
 }

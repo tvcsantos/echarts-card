@@ -26,6 +26,15 @@ import GraphEntry from './graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format';
 import { evalString } from './eval-hass';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from './timeline';
+import {
+  MODERN_AREA_OPACITY,
+  MODERN_BAR_RADIUS,
+  MODERN_GRID_OPACITY,
+  MODERN_LABEL_FONT_SIZE,
+  MODERN_LABEL_OPACITY,
+  MODERN_STROKE_WIDTH,
+} from './layouts/modern';
+import { spansDays, timeTooltipOn, tooltipTimeFormatter } from './time-tooltip';
 
 /** Height (in px) reserved at the bottom of the chart for the brush */
 export const BRUSH_HEIGHT = 120;
@@ -378,8 +387,9 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     },
   ];
 
+  const modern = config.layout === 'modern';
   const axisLineColor = alpha(theme.text, 0.3);
-  const splitLineColor = alpha(theme.text, 0.12);
+  const splitLineColor = alpha(theme.text, modern ? MODERN_GRID_OPACITY : 0.12);
 
   const xAxes: any[] = [
     {
@@ -387,9 +397,9 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       gridIndex: 0,
       min: data.xMin,
       max: data.xMax,
-      axisLabel: { show: !minimal, color: theme.text, hideOverlap: true, formatter: timeFormatter },
-      axisLine: { show: !minimal, lineStyle: { color: axisLineColor } },
-      axisTick: { show: !minimal, lineStyle: { color: axisLineColor } },
+      axisLabel: { show: !minimal, ...axisLabelStyle(config, theme), hideOverlap: true, formatter: timeFormatter },
+      axisLine: { show: !minimal && !modern, lineStyle: { color: axisLineColor } },
+      axisTick: { show: !minimal && !modern, lineStyle: { color: axisLineColor } },
       splitLine: { show: false },
     },
   ];
@@ -540,7 +550,10 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   // Annotations (now marker)
   if (data.now) series.push(nowMarkerSeries(data.now));
 
-  const xFormatter = getXTooltipFormatter(config, hass);
+  // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
+  const xFormatter =
+    tooltipTimeFormatter(config, hass) ??
+    getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
   option.grid = grids;
   option.xAxis = xAxes;
   option.yAxis = yAxes;
@@ -555,7 +568,8 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       type: 'line',
       lineStyle: { color: alpha(theme.text, 0.4), type: 'dashed' },
     },
-    formatter: (params: any) => {
+    // `modern_tooltip.enabled: false`: ECharts' own tooltip, for the series having a point at the hovered time
+    formatter: !timeTooltipOn(config) ? undefined : (params: any) => {
       const list = (Array.isArray(params) ? params : [params]).filter(
         (p) => typeof p.seriesId === 'string' && p.seriesId.startsWith('main-'),
       );
@@ -631,6 +645,7 @@ function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOpt
     },
     emphasis: { focus: 'none' },
   };
+  if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
   if (opts.brush) {
     s.silent = true;
     s.tooltip = { show: false };
@@ -731,7 +746,14 @@ function buildTimeseriesSerie(
   const type = config.chart_type === 'scatter' ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
   const isArea = serie.type === 'area' || serie.type === 'rangeArea';
   const band = serie.type === 'rangeArea' && type === 'line';
-  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  const modern = config.layout === 'modern';
+  // The modern layout fades areas out from their opacity at the top: from a higher one than the classic flat fill
+  const opacity =
+    serie.opacity !== undefined
+      ? serie.opacity
+      : modern && serie.type === 'area'
+        ? MODERN_AREA_OPACITY
+        : defaultOpacity(serie.type);
   // The edges of the band, from the lowest one: an inverted band has its low edge above its high one
   const edges = (opts.range || []).map(([x, [lo, hi]]): [number, number | null, number | null] =>
     lo === null || hi === null ? [x, null, null] : [x, Math.min(lo, hi), Math.max(lo, hi)],
@@ -749,7 +771,13 @@ function buildTimeseriesSerie(
 
   if (type === 'line') {
     const strokeWidth =
-      serie.stroke_width !== undefined ? serie.stroke_width : [undefined, 'line', 'area'].includes(serie.type) ? 5 : 0;
+      serie.stroke_width !== undefined
+        ? serie.stroke_width
+        : [undefined, 'line', 'area'].includes(serie.type)
+          ? modern
+            ? MODERN_STROKE_WIDTH
+            : 5
+          : 0;
     s.showSymbol = false;
     s.symbol = 'circle';
     s.symbolSize = 6;
@@ -776,13 +804,26 @@ function buildTimeseriesSerie(
     };
     if (isArea) {
       s.areaStyle = { opacity };
+      // An area of the modern layout fades out towards the bottom, in its own color. Not with color_threshold, whose
+      // visualMap colors it, nor a band, stacked on its lower edge
+      if (modern && serie.type === 'area' && !serie.thresholds?.length) {
+        s.areaStyle = { opacity: 1, color: fadingFill(opts.color, opacity, opts.resolveColor) };
+      }
     }
   } else if (type === 'bar') {
     s.itemStyle = { opacity };
+    // Rounded at their end in the modern layout, unless stacked: only the top of a stack would be
+    if (modern && !s.stack && !config.stacked) {
+      s.itemStyle.borderRadius = serie.invert
+        ? [0, 0, MODERN_BAR_RADIUS, MODERN_BAR_RADIUS]
+        : [MODERN_BAR_RADIUS, MODERN_BAR_RADIUS, 0, 0];
+    }
   } else {
     s.symbolSize = 8;
     s.itemStyle = { opacity };
   }
+  // `z_index`: a series with a higher one is drawn in front of the others, whatever its type (ECharts' default z is 2)
+  if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
 
   if (band) {
     s.stack = `band-${opts.id}`;
@@ -792,7 +833,6 @@ function buildTimeseriesSerie(
 
   // color_threshold on plain color series: each point gets the color of its threshold
   if (
-    config.experimental?.color_threshold &&
     (PLAIN_COLOR_TYPES.includes(config.chart_type as string) || serie.type === 'column') &&
     serie.thresholds &&
     serie.thresholds.length > 0
@@ -873,6 +913,7 @@ function buildTimeseriesSerie(
     smoothMonotone: s.smoothMonotone,
     step: s.step,
     lineStyle: { ...s.lineStyle },
+    z: result.z,
     silent: true,
     tooltip: { show: false },
     emphasis: { disabled: true },
@@ -889,6 +930,9 @@ function buildYAxes(
   axisLineColor: string,
   splitLineColor: string,
 ): any[] {
+  // The modern layout's grid lines are solid and faint
+  const modern = config.layout === 'modern';
+  const splitLineType = modern ? 'solid' : 'dashed';
   const labelFormatter = (decimals: number) => (value: number) => myFormatNumber(value, hass?.locale, decimals) || '';
   // ticks closer than the displayed precision would show the same label several times
   const minInterval = (decimals: number) => Math.pow(10, -decimals);
@@ -900,9 +944,13 @@ function buildYAxes(
         show: !minimal,
         scale: !hasColumn,
         minInterval: minInterval(DEFAULT_FLOAT_PRECISION),
-        axisLabel: { color: data.theme.text, hideOverlap: true, formatter: labelFormatter(DEFAULT_FLOAT_PRECISION) },
+        axisLabel: {
+          ...axisLabelStyle(config, data.theme),
+          hideOverlap: true,
+          formatter: labelFormatter(DEFAULT_FLOAT_PRECISION),
+        },
         axisLine: { show: false },
-        splitLine: { show: !minimal, lineStyle: { type: 'dashed', color: splitLineColor } },
+        splitLine: { show: !minimal, lineStyle: { type: splitLineType, color: splitLineColor } },
       },
     ];
   }
@@ -926,12 +974,12 @@ function buildYAxes(
       max: minMax?.max ?? null,
       minInterval: minInterval(decimals),
       axisLabel: {
-        color: data.theme.text,
+        ...axisLabelStyle(config, data.theme),
         hideOverlap: true,
         formatter: labelFormatter(decimals),
       },
-      axisLine: { show: (config.yaxis?.length || 0) > 1, lineStyle: { color: axisLineColor } },
-      splitLine: { show: !minimal && index === 0, lineStyle: { type: 'dashed', color: splitLineColor } },
+      axisLine: { show: !modern && (config.yaxis?.length || 0) > 1, lineStyle: { color: axisLineColor } },
+      splitLine: { show: !minimal && index === 0, lineStyle: { type: splitLineType, color: splitLineColor } },
     };
     if (yaxis.echarts_config) {
       return mergeEChartsConfig(axis, yaxis.echarts_config);
@@ -982,7 +1030,6 @@ function buildColorThresholdVisualMap(
   resolveColor?: (color: string) => string,
 ): any | undefined {
   if (
-    !config.experimental?.color_threshold ||
     PLAIN_COLOR_TYPES.includes(config.chart_type as string) ||
     serie.type === 'column' ||
     // the band is stacked on its lower edge: its values are the heights of the band
@@ -1113,7 +1160,7 @@ function buildPieOption(
           name: names[index],
           value: data.values[index],
           itemStyle: {
-            color: plainColor(config, serie, data.colors[index], data.values[index], data.resolveColor),
+            color: plainColor(serie, data.colors[index], data.values[index], data.resolveColor),
           },
         };
         // a pie is a single ECharts series: the options of a serie apply to its item
@@ -1185,7 +1232,7 @@ function buildRadialBarOption(config: ChartCardConfig, hass: HomeAssistant | und
           cat === ringIndex(index)
             ? {
                 value: Math.max(0, Math.min(100, value || 0)),
-                itemStyle: { color: plainColor(config, serie, data.colors[index], value, data.resolveColor) },
+                itemStyle: { color: plainColor(serie, data.colors[index], value, data.resolveColor) },
               }
             : '-',
         ),
@@ -1238,13 +1285,12 @@ function buildRadialBarOption(config: ChartCardConfig, hass: HomeAssistant | und
 }
 
 function plainColor(
-  config: ChartCardConfig,
   serie: ChartCardSeriesConfig,
   color: string,
   value: number,
   resolveColor?: (color: string) => string,
 ): string {
-  if (config.experimental?.color_threshold && serie.thresholds && serie.thresholds.length > 0) {
+  if (serie.thresholds && serie.thresholds.length > 0) {
     return thresholdStepColor(serie.thresholds, value, color, resolveColor);
   }
   return color;
@@ -1299,12 +1345,17 @@ function timeLabelWidth(formatter: (value: number) => string, fontFamily: string
 /** The formatters of the date of the tooltip, by language and options: the chart options are built at each update */
 const tooltipDateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function getXTooltipFormatter(config: ChartCardConfig, hass: HomeAssistant | undefined): (value: number) => string {
+// `withDay`: the date shows too, when the chart covers more than one day
+function getXTooltipFormatter(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  withDay = false,
+): (value: number) => string {
   const lang = getLang(config, hass);
   const context = {
     format: config.tooltip_date_format,
     hours12: is12Hour(config, hass),
-    timeOnly: (parse(config.graph_span) || 0) < HOUR_24 && !config.span?.offset,
+    timeOnly: !withDay && (parse(config.graph_span) || 0) < HOUR_24 && !config.span?.offset,
   };
   const options = tooltipDateFormatOptions(context);
   // The key holds the time zone of the browser, which can change: a formatter keeps the one it was created with. It
@@ -1484,6 +1535,29 @@ function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number,
   }
   if (lo > 0 && Math.abs(points[lo - 1][0] - x) <= Math.abs(points[lo][0] - x)) return points[lo - 1];
   return points[lo];
+}
+
+// The labels of the axes: smaller and muted in the modern layout
+function axisLabelStyle(config: ChartCardConfig, theme: ChartTheme): { color: string; fontSize?: number } {
+  return config.layout === 'modern'
+    ? { color: alpha(theme.text, MODERN_LABEL_OPACITY), fontSize: MODERN_LABEL_FONT_SIZE }
+    : { color: theme.text };
+}
+
+// A vertical gradient from `color` at `opacity` at the top of the area to transparent at its bottom
+function fadingFill(color: string, opacity: number, resolveColor?: (color: string) => string): any {
+  const base = resolveColor ? resolveColor(color) : color;
+  return {
+    type: 'linear',
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: alpha(base, opacity) },
+      { offset: 1, color: alpha(base, 0) },
+    ],
+  };
 }
 
 function alpha(color: string, value: number): string {

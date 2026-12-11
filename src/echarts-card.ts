@@ -28,7 +28,6 @@ import {
   getPercentFromValue,
   is12Hour,
   log,
-  mergeDeep,
   myFormatNumber,
   offsetData,
   prettyPrintTime,
@@ -82,6 +81,10 @@ import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } f
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
+import { withCardDefaults } from './card-defaults';
+import { headerIsLegend } from './layouts/modern';
+import { gestureAction, TOGGLE_SERIES } from './series-toggle';
+import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
@@ -304,6 +307,9 @@ class ChartsCard extends LitElement {
   // selection state of the series in the legend (name => visible)
   @property({ attribute: false }) private _legendSelected: Record<string, boolean> = {};
 
+  // `show.header_stats` of each series, in the order it asks for them, computed at each update
+  private _headerStats: (number | null)[][] = [];
+
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
 
@@ -397,14 +403,13 @@ class ChartsCard extends LitElement {
     this._dataLoaded = true;
     this._updating = true;
     this._updateData().then(() => {
-      if (this._config?.experimental?.hidden_by_default) {
-        const names = getSeriesNames(this._config, this._hass);
-        this._config.series_in_graph.forEach((serie, index) => {
-          if (serie.show.hidden_by_default) {
-            this._chart?.dispatchAction({ type: 'legendUnSelect', name: names[index] });
-          }
-        });
-      }
+      if (!this._config) return;
+      const names = getSeriesNames(this._config, this._hass);
+      this._config.series_in_graph.forEach((serie, index) => {
+        if (serie.show.hidden_by_default) {
+          this._chart?.dispatchAction({ type: 'legendUnSelect', name: names[index] });
+        }
+      });
     });
   }
 
@@ -669,14 +674,8 @@ class ChartsCard extends LitElement {
       this._updateDelay = validateInterval(configDup.update_delay, `update_delay`);
     }
 
-    const config = mergeDeep(
-      {
-        graph_span: DEFAULT_GRAPH_SPAN,
-        cache: true,
-        show: { loading: true },
-      },
-      configDup,
-    ) as ChartCardConfig;
+    // The defaults of 4.0.0: the modern layout, and the header with the colored states (see card-defaults.ts)
+    const config = withCardDefaults(configDup);
     // In a sections view, the card fills its cell unless `section_mode: false`
     config.section_mode = sectionMode(configDup.section_mode, this._layout);
     this._config = config;
@@ -739,7 +738,7 @@ class ChartsCard extends LitElement {
           this._colors.push(this._headerColors[index]);
           config.series_in_graph.push(serie);
         }
-        if (this._config?.experimental?.brush && serie.show.in_brush) {
+        if (serie.show.in_brush) {
           this._brushColors.push(this._headerColors[index]);
           config.series_in_brush.push(serie);
         }
@@ -902,7 +901,10 @@ class ChartsCard extends LitElement {
     };
     const haCardClasses: ClassInfo = {
       section: this._config.section_mode || false,
+      modern: this._config.layout === 'modern',
     };
+    // The modern layout puts the legend at the top, like the minimal one; none when the header is the legend
+    const legendOnTop = this._config.layout === 'minimal' || this._config.layout === 'modern';
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
 
@@ -920,9 +922,9 @@ class ChartsCard extends LitElement {
           ${headerShown ? this._renderHeader(rangeInHeader) : html``}
           ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
-            ${this._config.layout === 'minimal' ? this._renderLegend() : html``}
+            ${legendOnTop ? this._renderLegend() : html``}
             <div id="graph"></div>
-            ${this._config.layout !== 'minimal' ? this._renderLegend() : html``}
+            ${!legendOnTop ? this._renderLegend() : html``}
           </div>
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()}
@@ -931,8 +933,11 @@ class ChartsCard extends LitElement {
   }
 
   private _renderLegend(): TemplateResult {
-    if (!this._legendItems.length) return html``;
-    const classes: ClassInfo = { top: this._config?.layout === 'minimal' };
+    if (!this._legendItems.length || (this._config && headerIsLegend(this._config))) return html``;
+    const classes: ClassInfo = {
+      top: this._config?.layout === 'minimal' || this._config?.layout === 'modern',
+      modern: this._config?.layout === 'modern',
+    };
     return html`
       <div id="legend" class=${classMap(classes)}>
         ${this._legendItems.map((item) => {
@@ -998,7 +1003,9 @@ class ChartsCard extends LitElement {
       floating: this._config?.header?.floating || false,
     };
     const title =
-      !this._config?.header?.standard_format && this._config?.header?.title ? this._renderTitle() : html``;
+      !this._config?.header?.standard_format && (this._config?.header?.title || this._config?.header?.icon)
+        ? this._renderTitle()
+        : html``;
     return html`
       <div id="header" class=${classMap(classes)}>
         ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
@@ -1118,7 +1125,9 @@ class ChartsCard extends LitElement {
         hasHold: hasAction(this._config?.header?.title_actions?.hold_action),
       })}
     >
-      <span>${this._config?.header?.title}</span>
+      ${this._config?.header?.icon ? html`<ha-icon .icon=${this._config.header.icon}></ha-icon>` : ''}<span
+        >${this._config?.header?.title ?? ''}</span
+      >
       ${classes === 'actions' ? html`<ha-ripple></ha-ripple>` : ''}
     </div>`;
   }
@@ -1136,8 +1145,16 @@ class ChartsCard extends LitElement {
               : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
                 (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
-            // A statistic without an entity has no more-info to open on a tap
-            const actions = headerActions(serie.header_actions, !!this._statisticEntities[serie.entity]);
+            // A statistic without an entity has no more-info to open on a tap. With layout: modern, the header is the
+            // legend: a tap hides or shows the series
+            const actions = headerActions(
+              serie.header_actions,
+              !!this._statisticEntities[serie.entity],
+              this._config?.layout === 'modern',
+            );
+            const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === index) ?? -1;
+            const chartName = inChart >= 0 ? this._chartSeriesName(inChart) : undefined;
+            const hidden = chartName !== undefined && this._legendSelected[chartName] === false;
             const disabled =
               this._config?.header?.disable_actions ||
               (actions?.tap_action?.action === 'none' &&
@@ -1146,10 +1163,17 @@ class ChartsCard extends LitElement {
             return html`
               <div
                 id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}"
+                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
-                  this._handleAction(ev, actions, serie.entity);
+                  this._handleAction(ev, actions, serie.entity, chartName);
                 }}
+                @mouseenter=${() =>
+                  chartName !== undefined &&
+                  !hidden &&
+                  serie.show.highlight_on_hover &&
+                  this._config?.layout === 'modern' &&
+                  this._highlightSeries(chartName, true)}
+                @mouseleave=${() => chartName !== undefined && this._highlightSeries(chartName, false)}
                 .actionHandler=${actionHandler({
                   hasDoubleClick: hasAction(actions?.double_tap_action),
                   hasHold: hasAction(actions?.hold_action),
@@ -1179,8 +1203,13 @@ class ChartsCard extends LitElement {
                         : ''}
                     </div>`}
                 ${serie.show.name_in_header
-                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._hass, this._entities[index])}</div>`
+                  ? html`<div id="state__name">
+                      ${this._config && headerIsLegend(this._config)
+                        ? html`<span class="legend-dot" style="background: ${this._headerColors[index]}"></span>`
+                        : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
+                    </div>`
                   : ''}
+                ${this._renderHeaderStats(serie, index)}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
@@ -1190,6 +1219,32 @@ class ChartsCard extends LitElement {
         })}
       </div>
     `;
+  }
+
+  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
+  private _renderHeaderStats(serie: ChartCardSeriesConfig, index: number): TemplateResult | string {
+    const stats = serie.show.header_stats;
+    const values = this._headerStats[index];
+    if (!stats?.length || !values?.length) return '';
+    return html`<div id="state__stats">
+      ${stats.map(
+        (stat, i) =>
+          html`<span title="${HEADER_STAT_NAMES[stat]}"
+            >${HEADER_STAT_SYMBOLS[stat]}
+            ${values[i] === null
+              ? NO_VALUE
+              : serie.show.as_duration
+                ? prettyPrintTime(values[i], serie.show.as_duration)
+                : this._computeLastState(values[i], index)}</span
+          >`,
+      )}
+    </div>`;
+  }
+
+  // The name of a series of the chart, by its position in `series_in_graph`, as the chart and its legend know it
+  private _chartSeriesName(inChart: number): string | undefined {
+    if (!this._config) return undefined;
+    return getSeriesNames(this._config, this._hass)[inChart];
   }
 
   private _renderLastUpdated(): TemplateResult {
@@ -1511,6 +1566,11 @@ class ChartsCard extends LitElement {
           }
         });
       }
+      this._headerStats = this._config.series.map((serie, index) => {
+        const graph = this._graphs?.[index];
+        if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
+        return headerStats(graph.history, ...this._seriesWindow(index, start, end), serie.show.header_stats);
+      });
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       this._lastRenderData = renderData;
@@ -2021,7 +2081,6 @@ class ChartsCard extends LitElement {
     let color = '';
     if (this._config?.header?.colorize_states) {
       if (
-        this._config.experimental?.color_threshold &&
         serie.show.header_color_threshold &&
         serie.thresholds &&
         serie.thresholds.length > 0 &&
@@ -2097,9 +2156,15 @@ class ChartsCard extends LitElement {
     ev: CustomEvent<ActionHandlerDetail | undefined>,
     actions: ActionsConfig | undefined,
     entity: string,
+    chartName?: string,
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
+    // `toggle-series`, the card's own action: hides the series in the chart, or shows it again
+    if (gestureAction(actions, action)?.action === TOGGLE_SERIES) {
+      if (chartName !== undefined) this._toggleSeries(chartName);
+      return;
+    }
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
   }
 

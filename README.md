@@ -50,6 +50,7 @@ However, some things might be broken :grin:
   - [Main `show` Options](#main-show-options)
   - [`header` Options](#header-options)
   - [`now` Options](#now-options)
+  - [`modern_tooltip` Options](#modern_tooltip-options)
   - [`group_by` Options](#group_by-options)
   - [`func` Options](#func-options)
   - [`chart_type` Options](#chart_type-options)
@@ -72,14 +73,13 @@ However, some things might be broken :grin:
   - [Configuration Templates](#configuration-templates)
     - [General](#general)
     - [`all_series_config` options](#all_series_config-options)
+- [More features](#more-features)
+  - [`color_threshold` feature](#color_threshold-feature)
+  - [`hidden_by_default` feature](#hidden_by_default-feature)
+  - [`brush` feature](#brush-feature)
 - [Experimental features](#experimental-features)
   - [Configuration options](#configuration-options)
-  - [`color_threshold` experimental feature](#color_threshold-experimental-feature)
-  - [`hidden_by_default` experimental feature](#hidden_by_default-experimental-feature)
-  - [`brush` experimental feature](#brush-experimental-feature)
 - [Development](#development)
-- [Known issues](#known-issues)
-- [Roadmap](#roadmap)
 - [Examples](#examples-1)
   - [Simple graph](#simple-graph)
   - [Multiple Types of Graphs](#multiple-types-of-graphs)
@@ -174,7 +174,8 @@ The card strictly validates all the options available (but not for the `echarts_
 | `tooltip_date_format` | object | | v3.1.0 | Format of the date in the header of the tooltip. See [tooltip_date_format](#tooltip_date_format-option) |
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](#group_by-options) on every series. With `yaxis`, an automatic `min`/`max` makes room for the whole stack |
-| `layout` | string | | v1.0.0 | See [layouts](#layouts) |
+| `layout` | string | `modern` | v1.0.0 | See [layouts](#layouts). The default was the `classic` look before NEXT_VERSION |
+| `modern_tooltip` | object | | NEXT_VERSION | See [modern_tooltip](#modern_tooltip-options) |
 | `header` | object | | v1.0.0 | See [header](#header-options) |
 | `now` | object | | v1.5.0 | See [now](#now-options) |
 | ~~`y_axis_precision`~~ | ~~number~~ | ~~`1`~~ | ~~v1.2.0~~ | **DEPRECATED since v1.10.0** ~~The float precision used to display numbers on the Y axis. Only works if `yaxis` is undefined.~~ |
@@ -184,7 +185,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `height` | number or string | | v3.0.0 | Height of the chart (header and legend excluded). A number is in pixels, a string can be any CSS length (eg. `250px`, `20vh`). By default the height follows the width of the card (ratio of 1.618). Ignored when `section_mode` is `true`. |
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-features) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale used to format dates. Eg: `en`, or `fr`. |
-| `brush` | object | | v1.8.0 | See [brush](#brush-experimental-feature) |
+| `brush` | object | | v1.8.0 | See [brush](#brush-feature) |
 
 
 
@@ -196,6 +197,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
 | `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
+| `z_index` | number | `0` | NEXT_VERSION | Which series is drawn in front of the others: a higher `z_index` in front of a lower one, whatever their `type`. Without it, the series are drawn in the order of `series`, the last one in front. Series with the same `z_index` keep that order. Eg. `z_index: 1` on an area draws it in front of the columns |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
@@ -216,7 +218,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since NEXT_VERSION, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
+| `color_threshold` | object | | v1.6.0 | See [color_threshold](#color_threshold-feature). Since NEXT_VERSION, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-feature) |
 | `state_map` | object | | NEXT_VERSION | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
@@ -224,6 +226,8 @@ The card strictly validates all the options available (but not for the `echarts_
 | `echarts_config` | object | | v3.0.0 | Any [ECharts series option](https://echarts.apache.org/en/option.html#series-line), merged into the options generated for this series. Eg. `lineStyle: { type: dotted }`. With `pie` and `donut`, it is merged into the [data item](https://echarts.apache.org/en/option.html#series-pie.data) of the series instead (eg. `itemStyle`, `label`) |
 
 #### Series names
+
+The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. With `modern_tooltip.enabled: false`, it shows ECharts' own tooltip instead (see [modern_tooltip](#modern_tooltip-options)).
 
 Since NEXT_VERSION, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
 
@@ -283,14 +287,16 @@ A `name` in a series replaces the one from `all_series_config`.
 | `as_duration` | string | | v1.3.0 | Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `year`.<br/>Eg: if the state is `345` and `as_duration` is set to `minute` then it would display `5h 45m` |
 | `in_header` | boolean or string | `true` | v1.4.0 | If `show_states` is enabled, this would show/hide this specific series in the header. If set to `raw` (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using `data_generator`): `before_now` would display the value just before the current time and `after_now` would display the value just after the current time (Introduced in v1.8.0) |
 | `name_in_header` | boolean | `true` | v1.8.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series under its state in the header |
+| `highlight_on_hover` | boolean | `true` | NEXT_VERSION | Only with the [`modern` layout](#layouts) and `in_header` enabled. Hovering the series in the header fades the other series of the chart. If `false`, hovering it doesn't |
 | `null_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is null |
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
-| `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and `color_threshold` experimental mode is enabled, it will colorize the header's state based on the threshold (ignoring opacity). |
+| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in this order: `min` (↓), `avg` (⌀), `max` (↑), `sum` (Σ) and `diff` (Δ, the last value minus the first). They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. `avg` is the mean of those points. Eg. `header_stats: [min, avg, max]` |
+| `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and the series has a `color_threshold`, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
-| `hidden_by_default` | boolean | `false` | v1.6.0 | See [experimental](#hidden_by_default-experimental-feature) |
+| `hidden_by_default` | boolean | `false` | v1.6.0 | See [hidden_by_default](#hidden_by_default-feature) |
 | `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since NEXT_VERSION, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
-| `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
+| `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-feature) |
 | `offset_in_name` | boolean | `true` | v1.8.0 | If `true`, it appends the offset information to the name of the series. If `false`, it doesn't |
 | `unit` | boolean or string | `true` | NEXT_VERSION | If `false`, the unit won't be displayed. If set to `before_value`, the unit will be displayed in front of the value. Does nothing when `as_duration` is set |
 
@@ -308,6 +314,20 @@ A `name` in a series replaces the one from `all_series_config`.
 Since NEXT_VERSION, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
+
+Since NEXT_VERSION, the card has one action of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](#layouts), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+
+```yaml
+type: custom:echarts-card
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.indoor_temperature
+    header_actions:
+      tap_action:
+        action: toggle-series
+```
 
 Example:
 ```yaml
@@ -536,12 +556,13 @@ series:
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `show` | boolean | `false` | v1.0.0 | Show or hide the header |
+| `show` | boolean | `true` | v1.0.0 | Show or hide the header. `false` by default before NEXT_VERSION |
 | `title` | string | | v1.1.0 | The title of the chart you want to display |
+| `icon` | string | | NEXT_VERSION | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
-| `show_states` | boolean | `false` | v1.1.0 | Show or hide the states in the header |
-| `colorize_states` | boolean | `false` | v1.1.0 | Colorize the states based on the color of the series |
+| `show_states` | boolean | `true` | v1.1.0 | Show or hide the states in the header. `false` by default before NEXT_VERSION |
+| `colorize_states` | boolean | `true` | v1.1.0 | Colorize the states based on the color of the series. `false` by default before NEXT_VERSION |
 | `standard_format` | boolean | `false` | v1.8.0 | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | v1.10.0 | If `true`, disable all header actions |
 
@@ -556,6 +577,23 @@ The position of the marker will only update when the card updates (state change 
 | `label` | string | | v1.5.0 | Text to display on the label. No label if not defined |
 
 ![now_marker](docs/now-marker.png)
+
+### `modern_tooltip` Options
+
+The tooltip of a chart over time shows every series at the time under the mouse (see [series](#series-options)), each at its point the nearest to that time.
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| `enabled` | boolean | `true` | NEXT_VERSION | `false` shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both |
+| `time_format` | string | | NEXT_VERSION | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format` |
+
+```yaml
+type: custom:echarts-card
+modern_tooltip:
+  time_format: ddd D MMM, HH:mm
+series:
+  - entity: sensor.temperature
+```
 
 ### `group_by` Options
 
@@ -1117,7 +1155,7 @@ Hundreds of options are available and it is not possible to describe them all he
 * objects are merged recursively
 * arrays are merged item by item: `series: [{}, { label: { show: true } }]` only changes the 2nd series (use `{}` or an empty item to skip one)
 * an object given where the card generates an array applies to every item: `yAxis: { splitNumber: 3 }` changes all the y-axis, `series: { symbol: 'diamond' }` changes all the series
-* when the [brush](#brush-experimental-feature) is enabled, the `dataZoom` given in `echarts_config` are added after the one of the brush (change the brush with `brush.echarts_config`)
+* when the [brush](#brush-feature) is enabled, the `dataZoom` given in `echarts_config` are added after the one of the brush (change the brush with `brush.echarts_config`)
 
 For the line, area, column and scatter charts, the series generated by the card come in this order: the series displayed in the chart (in the order of your configuration, without the ones with `in_chart: false`), then the series of the brush, then the `now` marker. A `pie` or a `donut` is a single series with one item per entity, and a `radialBar` starts with the grey track, followed by one series per entity. It is usually simpler to use the `echarts_config` of the series, the `yaxis` or the `brush` instead.
 
@@ -1218,9 +1256,15 @@ grid_options:
 
 ### Layouts
 
-For now, only `minimal` is supported: It will remove the grid, and the axis, and display the legend at the top. But you can use the `echarts_config` to do whatever you want.
+A layout changes the look of the chart. You can still change anything with `echarts_config`.
 
-* `minimal`
+* `modern` (since NEXT_VERSION, the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](#_action-options)), and hovering it fades the other series (see [`highlight_on_hover`](#series-show-options)). A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+
+  ![modern](docs/modern.png)
+
+* `classic`: the look of the card before NEXT_VERSION: thicker lines, flat areas, dashed grid lines, an axis line with ticks under the chart and the legend at the bottom. Any other name than `modern` and `minimal` gives it too.
+
+* `minimal`: removes the grid and the axes, and shows the legend at the top.
 
   ![minimal](docs/minimal.png)
 
@@ -1352,27 +1396,15 @@ Generates the same result as repeating the configuration in each series:
       unit: Mb/s
 ```
 
-## Experimental features
+## More features
 
-:warning: You enter the danger zone :warning:
+Before NEXT_VERSION, these needed an `experimental` flag. They now work without it, and the flag is ignored.
 
-### Configuration options
+### `color_threshold` feature
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `color_threshold` | boolean | `false` | v1.6.0 | Will enable the color threshold feature. See [color_threshold](#color_threshold-experimental-feature) |
-| `disable_config_validation` | boolean | `false` | v1.6.0 | If `true`, will disable the config validation. Useful if you have cards adding parameters to this one. Use at your own risk. |
-| `hidden_by_default` | boolean | `false` | v1.6.0 | Will allow you to use the `hidden_by_default` option. See [hidden_by_default](#hidden_by_default-experimental-feature) |
-| `brush` | boolean | `false` | v1.8.0 | Will display a brush which allows you to select a portion of time to display on the main chart. See [brush](#brush-experimental-feature) |
+When a series of the card has a `color_threshold`, it might override the colors (`lineStyle.color`, `areaStyle.color`, `itemStyle.color`) you set through `echarts_config` for that series.
 
-### `color_threshold` experimental feature
-
-`color_threshold` is an experimental feature for now since enabling it will break some other default features.
-
-If enabled, it might:
-* override the colors (`lineStyle.color`, `areaStyle.color`, `itemStyle.color`) you set through `echarts_config` for the series using it
-
-Now that you are warned, it works with:
+It works with:
 * `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
 * `series`'s `type`: `column`, `area`, `line`
 
@@ -1411,8 +1443,6 @@ A threshold whose value can't be found (no data yet, an entity that isn't a numb
 And this is how to use it:
 ```yaml
 type: custom:echarts-card
-experimental:
-  color_threshold: true
 series:
   - entity: sensor.temperature
     color_threshold:
@@ -1445,7 +1475,7 @@ series:
 
 ![color_threshold](docs/color_threshold.png)
 
-### `hidden_by_default` experimental feature
+### `hidden_by_default` feature
 
 Hidden series are not taken into account to scale the y-axis, except for the bounds of a [`yaxis`](#yaxis-options-multi-y-axis) computed by the card (soft or absolute `min`/`max` and `align_to`), which take all the series of the axis into account.
 
@@ -1454,8 +1484,6 @@ This option is useful if you want to hide a series from the chart by default whe
 This is how to use it:
 ```yaml
 type: custom:echarts-card
-experimental:
-  hidden_by_default: true
 series:
   - entity: sensor.temperature
     show:
@@ -1463,7 +1491,7 @@ series:
   - entity: sensor.temperature_office
 ```
 
-### `brush` experimental feature
+### `brush` feature
 
 `brush` will allow you to display a small chart on the bottom of the card to select a time frame to display on the main chart.
 
@@ -1479,9 +1507,6 @@ Things to know:
 Here is how to use it (this represents the chart above):
 ```yaml
 type: custom:echarts-card
-experimental:
-  color_threshold: true
-  brush: true # This is required
 graph_span: 2h # This will represent the span of the brush
 brush:
   # selection_span: optional
@@ -1517,33 +1542,25 @@ series:
       in_chart: false
 ```
 
+## Experimental features
+
+:warning: You enter the danger zone :warning:
+
+### Configuration options
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| `disable_config_validation` | boolean | `false` | v1.6.0 | If `true`, will disable the config validation. Useful if you have cards adding parameters to this one. Use at your own risk. |
+
 ## Development
 
-The CI builds the card with Node.js 22. The unit tests need Node.js 22.18 or later (23.6 or later in 23.x), which runs TypeScript files natively: `npm test` checks the version first.
+The CI builds the card with Node.js 22.
 
 ```sh
 npm ci
-npm run build # regenerates src/types-config-ti.ts from src/types-config.ts (commit it too), lints and bundles dist/echarts-card.js
-npm test      # type-checks and runs the unit tests in test/unit
+npm run build # generates src/types-config-ti.ts from src/types-config.ts, lints and bundles dist/echarts-card.js
+npm test      # runs the unit tests (src/*.test.ts) with Vitest
 ```
-
-## Known issues
-
-* Bars will span left and right of the data point. Not so great if you use `func` to aggregate your data: use [`group_by.align`](#group_by-options) to draw them over their own period.
-
-## Roadmap
-
-Not ordered by priority:
-
-* [X] ~~Support more types of charts (pie, radial, polar area at least)~~
-* [X] ~~Support for `binary_sensors`~~
-* [X] ~~Support for aggregating data with exact boundaries (ex: aggregating data with `1h` could aggregate from `2:00:00am` to `2:59:59am` then `3:00:00am` to `3:59:59` exactly, etc...)~~
-* [X] ~~Display the graph from the start of the day, week, month, ... with support for "up to now" or until the "end of the period"~~
-* [ ] Support for any number of Y-axis
-* [ ] Support for logarithmic
-* [X] ~~Support for state mapping for non-numerical state sensors~~
-* [X] ~~Support for simple color threshold (easier to understand/write than the ones provided natively by the charting library)~~
-* [X] ~~Support for graph configuration templates à la [`button-card`](https://github.com/custom-cards/button-card/blob/master/README.md#configuration-templates)~~
 
 ## Examples
 
