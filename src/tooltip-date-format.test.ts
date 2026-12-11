@@ -1,11 +1,12 @@
-import { describe, it } from 'node:test';
+/// <reference types="node" />
+import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   keepsAComponent,
   tooltipDateFormatOptions,
   validateTooltipDateFormat,
   type TooltipDateFormatContext,
-} from '../../src/tooltip-date-format.ts';
+} from './tooltip-date-format';
 
 // The exact checks are on the options given to `Intl.DateTimeFormat`. The text it writes depends on the version of
 // the locale data (CLDR) of the JavaScript engine: it is only checked loosely, to show what the options give.
@@ -278,20 +279,30 @@ describe('validateTooltipDateFormat', () => {
     assert.ok(accepted > 500, `${accepted} accepted`);
   });
 
-  it('accepts the options which the browser ignores, the default format is then used', (t) => {
+  it('accepts the options which the browser ignores, the default format is then used', () => {
     // a browser without `dayPeriod` and `fractionalSecondDigits` (eg. Safari before 14.1)
     const DateTimeFormat = Intl.DateTimeFormat;
     // a function, not an arrow function: it is called with `new`
-    t.mock.method(Intl, 'DateTimeFormat', function (lang: string, options: Intl.DateTimeFormatOptions = {}) {
+    const mock = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
+      lang?: string | string[],
+      options: Intl.DateTimeFormatOptions = {},
+    ) {
       const supported: Record<string, unknown> = { ...options };
       delete supported.dayPeriod;
       delete supported.fractionalSecondDigits;
       return new DateTimeFormat(lang, supported);
-    });
-    for (const format of [{ dayPeriod: 'long' }, { fractionalSecondDigits: 3 }]) {
-      assert.doesNotThrow(() => validateTooltipDateFormat(format), JSON.stringify(format));
+    } as unknown as typeof Intl.DateTimeFormat);
+    try {
+      for (const format of [{ dayPeriod: 'long' }, { fractionalSecondDigits: 3 }]) {
+        assert.doesNotThrow(() => validateTooltipDateFormat(format), JSON.stringify(format));
+      }
+      assert.throws(
+        () => validateTooltipDateFormat({ year: 'numeric', day: 'numeric' }),
+        /can't be displayed together/,
+      );
+    } finally {
+      mock.mockRestore();
     }
-    assert.throws(() => validateTooltipDateFormat({ year: 'numeric', day: 'numeric' }), /can't be displayed together/);
   });
 
   it('rejects what is not an object', () => {

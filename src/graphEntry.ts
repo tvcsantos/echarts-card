@@ -10,12 +10,11 @@ import {
   Statistics,
   StatisticValue,
 } from './types';
-import { compress, decompress, log } from './utils';
+import { log, validateInterval } from './utils';
 import localForage from 'localforage';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
-import parse from 'parse-duration';
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
@@ -36,8 +35,6 @@ export default class GraphEntry {
   // private _hoursToShow: number;
 
   private _graphSpan: number;
-
-  private _useCompress = false;
 
   private _index: number;
 
@@ -79,9 +76,7 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._realEnd = new Date();
     this._realStart = new Date();
-    // Valid because tested during init;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    this._groupByDurationMs = parse(this._config.group_by.duration)!;
+    this._groupByDurationMs = validateInterval(config.group_by.duration, `series[${index}].group_by.duration`);
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
   }
 
@@ -127,12 +122,21 @@ export default class GraphEntry {
 
   get min(): number | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    return Math.min(...this._computedHistory.flatMap((item) => (item[1] === null ? [] : [item[1]])));
+    // A loop, not Math.min(...array): spreading a large history overflows the call stack
+    let min = Infinity;
+    for (const item of this._computedHistory) {
+      if (item[1] !== null && item[1] < min) min = item[1];
+    }
+    return min;
   }
 
   get max(): number | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    return Math.max(...this._computedHistory.flatMap((item) => (item[1] === null ? [] : [item[1]])));
+    let max = -Infinity;
+    for (const item of this._computedHistory) {
+      if (item[1] !== null && item[1] > max) max = item[1];
+    }
+    return max;
   }
 
   public minMaxWithTimestamp(
@@ -172,32 +176,37 @@ export default class GraphEntry {
     return this.minMaxWithTimestamp(lastTimestampBeforeStart, end, 0);
   }
 
-  private async _getCache(key: string, compressed: boolean): Promise<EntityEntryCache | undefined> {
-    const data: EntityEntryCache | undefined | null = await localForage.getItem(
-      `${key}_${this._md5Config}${compressed ? '' : '-raw'}`,
-    );
-    return data ? (compressed ? decompress(data) : data) : undefined;
+  private async _getCache(key: string): Promise<EntityEntryCache | undefined> {
+    const data: EntityEntryCache | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
+    return data ?? undefined;
   }
 
-  private async _setCache(
-    key: string,
-    data: EntityEntryCache,
-    compressed: boolean,
-  ): Promise<string | EntityEntryCache> {
-    return compressed
-      ? localForage.setItem(`${key}_${this._md5Config}`, compress(data))
-      : localForage.setItem(`${key}_${this._md5Config}-raw`, data);
+  private async _setCache(key: string, data: EntityEntryCache): Promise<EntityEntryCache> {
+    return localForage.setItem(`${key}_${this._md5Config}-raw`, data);
   }
 
   public async _updateHistory(start: Date, end: Date): Promise<boolean> {
+    if (!this._entityState || this._updating) return false;
+    this._updating = true;
+    try {
+      return await this._fetchAndComputeHistory(start, end);
+    } finally {
+      // Always clear the flag, even if a fetch failed (network drop, HA
+      // restart...). Otherwise this series would never update again.
+      this._updating = false;
+    }
+  }
+
+  private async _fetchAndComputeHistory(start: Date, end: Date): Promise<boolean> {
+    // Already checked in _updateHistory(), but TS doesn't carry the narrowing
+    // across methods, so _entityState needs to be checked again here.
+    if (!this._entityState) return false;
     let startHistory = new Date(start);
     if (this._config.group_by.func !== 'raw') {
       const range = end.getTime() - start.getTime();
       const nbBuckets = Math.floor(range / this._groupByDurationMs) + (range % this._groupByDurationMs > 0 ? 1 : 0);
       startHistory = new Date(end.getTime() - (nbBuckets + 1) * this._groupByDurationMs);
     }
-    if (!this._entityState || this._updating) return false;
-    this._updating = true;
 
     if (this._config.ignore_history) {
       let currentState: null | number | string = null;
@@ -212,7 +221,6 @@ export default class GraphEntry {
       let stateParsed: number | null = parseFloat(currentState as string);
       stateParsed = !Number.isNaN(stateParsed) ? stateParsed : null;
       this._computedHistory = [[new Date(this._entityState.last_updated).getTime(), stateParsed]];
-      this._updating = false;
       return true;
     }
 
@@ -226,7 +234,7 @@ export default class GraphEntry {
 
       let skipInitialState = false;
 
-      history = this._cache ? await this._getCache(this._entityID, this._useCompress) : undefined;
+      history = this._cache ? await this._getCache(this._entityID) : undefined;
 
       if (history && history.span === this._graphSpan) {
         const currDataIndex = history.data.findIndex(
@@ -246,17 +254,11 @@ export default class GraphEntry {
       } else {
         history = undefined;
       }
-      const usableCache = !!(
-        history &&
-        history.data &&
-        history.data.length !== 0 &&
-        history.data[history.data.length - 1]
-      );
+      const lastCachedPoint = history?.data?.[history.data.length - 1];
 
       // if data in cache, get data from last data's time + 1ms
-      const fetchStart = usableCache
-        ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          new Date(history!.data[history!.data.length - 1][0] + 1)
+      const fetchStart = lastCachedPoint
+        ? new Date(lastCachedPoint[0] + 1)
         : new Date(startHistory.getTime() + (this._config.group_by.func !== 'raw' ? 0 : -1));
       const fetchEnd = end;
 
@@ -360,7 +362,7 @@ export default class GraphEntry {
         }
 
         if (this._cache) {
-          await this._setCache(this._entityID, history, this._useCompress).catch((err) => {
+          await this._setCache(this._entityID, history).catch((err) => {
             log(err);
             localForage.clear();
           });
@@ -369,7 +371,6 @@ export default class GraphEntry {
     }
 
     if (!history || history.data.length === 0) {
-      this._updating = false;
       this._computedHistory = undefined;
       return false;
     }
@@ -384,7 +385,6 @@ export default class GraphEntry {
     } else {
       this._computedHistory = history.data;
     }
-    this._updating = false;
     return true;
   }
 
@@ -434,7 +434,6 @@ export default class GraphEntry {
   }
 
   private async _generateData(start: Date, end: Date): Promise<EntityEntryCache> {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     let data;
     try {
@@ -447,15 +446,10 @@ export default class GraphEntry {
         `'use strict'; ${this._config.data_generator}`,
       );
       data = await datafn(this._entityState, start, end, this._hass, moment);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (e: any) {
-      const funcTrimmed =
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        this._config.data_generator!.length <= 100
-          ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config.data_generator!.trim()
-          : // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            `${this._config.data_generator!.trim().substring(0, 98)}...`;
+    } catch (e) {
+      const generator = this._config.data_generator || '';
+      const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;
+      if (!(e instanceof Error)) throw new Error(`${e} in '${funcTrimmed}'`);
       e.message = `${e.name}: ${e.message} in '${funcTrimmed}'`;
       e.name = 'Error';
       throw e;
@@ -493,16 +487,19 @@ export default class GraphEntry {
     ranges.forEach((range, index) => {
       buckets[index] = { timestamp: range.valueOf(), data: [] };
     });
+    // Each entry goes into the last bucket starting at or before it. Entries before the first
+    // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
+    // so a binary search keeps this fast with many points and small group_by durations.
     history?.data.forEach((entry) => {
-      buckets.some((bucket, index) => {
-        if (bucket.timestamp > entry[0] && index > 0) {
-          if (entry[0] >= buckets[index - 1].timestamp) {
-            buckets[index - 1].data.push(entry);
-            return true;
-          }
-        }
-        return false;
-      });
+      let lo = 0;
+      let hi = buckets.length;
+      // first index whose timestamp is > entry[0]
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (buckets[mid].timestamp > entry[0]) hi = mid;
+        else lo = mid + 1;
+      }
+      if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
     });
     let lastNonNullBucketValue: number | null = null;
     const now = new Date().getTime();
@@ -554,11 +551,10 @@ export default class GraphEntry {
     return items.reduce((sum, entry, index) => {
       let val = 0;
       if (entry && entry[1] === null) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        val = items[lastIndex][1]!;
+        // `null` when the first items are null: adds nothing, as `sum + null` did
+        val = items[lastIndex][1] ?? 0;
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        val = entry[1]!;
+        val = entry[1] ?? 0;
         lastIndex = index;
       }
       return sum + val;
@@ -602,14 +598,12 @@ export default class GraphEntry {
   }
 
   private _median(items: EntityCachePoints) {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const itemsDup = this._filterNulls([...items]).sort((a, b) => a[1]! - b[1]!);
+    const itemsDup = this._filterNulls([...items]).sort((a, b) => a[1] - b[1]);
     if (itemsDup.length === 0) return null;
     if (itemsDup.length === 1) return itemsDup[0][1];
     const mid = Math.floor((itemsDup.length - 1) / 2);
     if (itemsDup.length % 2 === 1) return itemsDup[mid][1];
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    return (itemsDup[mid][1]! + itemsDup[mid + 1][1]!) / 2;
+    return (itemsDup[mid][1] + itemsDup[mid + 1][1]) / 2;
   }
 
   private _delta(items: EntityCachePoints): number | null {
@@ -628,7 +622,7 @@ export default class GraphEntry {
     return last - first;
   }
 
-  private _filterNulls(items: EntityCachePoints): EntityCachePoints {
-    return items.filter((item) => item[1] !== null);
+  private _filterNulls(items: EntityCachePoints): [number, number][] {
+    return items.filter((item): item is [number, number] => item[1] !== null);
   }
 }

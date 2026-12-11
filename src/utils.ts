@@ -1,40 +1,27 @@
 import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
-import { compress as lzStringCompress, decompress as lzStringDecompress } from 'lz-string';
 import { ChartCardConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
 import { ChartCardPrettyTime, ChartCardSeriesExternalConfig } from './types-config';
 import { DEFAULT_FLOAT_PRECISION, DEFAULT_MAX, DEFAULT_MIN, moment, NO_VALUE } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
-import { OverrideFrontendLocaleData } from './types-ha';
-
-export function compress(data: unknown): string {
-  return lzStringCompress(JSON.stringify(data));
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function decompress(data: unknown | undefined): any | undefined {
-  if (data !== undefined && typeof data === 'string') {
-    const dec = lzStringDecompress(data);
-    return dec && JSON.parse(dec);
-  }
-  return data;
-}
+import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
 
 export function log(message: unknown): void {
-  // eslint-disable-next-line no-console
   console.warn('echarts-card: ', message);
 }
 
 /**
  * Performs a deep merge of `source` into `target`.
  * Mutates `target` only but not its objects and arrays.
+ * Arrays are not merged: an array in `source` replaces the value in `target`,
+ * like ApexCharts does with its own options.
  *
  * @author inspired by [jhildenbiddle](https://stackoverflow.com/a/48218209).
  */
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-explicit-any
-export function mergeDeep(target: any, source: any): any {
-  const isObject = (obj) => obj && typeof obj === 'object';
+export function mergeDeep(target: unknown, source: unknown): unknown {
+  const isObject = (obj: unknown): obj is Record<string, unknown> =>
+    !!obj && typeof obj === 'object' && !Array.isArray(obj);
 
   if (!isObject(target) || !isObject(source)) {
     return source;
@@ -44,8 +31,8 @@ export function mergeDeep(target: any, source: any): any {
     const targetValue = target[key];
     const sourceValue = source[key];
 
-    if (Array.isArray(targetValue) && Array.isArray(sourceValue)) {
-      target[key] = targetValue.concat(sourceValue);
+    if (Array.isArray(sourceValue)) {
+      target[key] = [...sourceValue];
     } else if (isObject(targetValue) && isObject(sourceValue)) {
       target[key] = mergeDeep(Object.assign({}, targetValue), sourceValue);
     } else {
@@ -87,26 +74,6 @@ export function computeUom(
   return '';
 }
 
-export function computeColors(colors: string[] | undefined, element?: Element): string[] {
-  if (!colors) return [];
-  return colors.map((color) => {
-    return computeColor(color, element);
-  });
-}
-
-/* `element` is where the CSS variables are read from (the card, so that view themes are honored) */
-export function computeColor(color: string, element: Element = document.documentElement): string {
-  if (color[0] === '#') {
-    return new TinyColor(color).toHexString();
-  } else if (color.substring(0, 3) === 'var') {
-    return new TinyColor(
-      window.getComputedStyle(element).getPropertyValue(color.substring(4).slice(0, -1)).trim(),
-    ).toHexString();
-  } else {
-    return new TinyColor(color).toHexString();
-  }
-}
-
 export function computeTextColor(backgroundColor: string): string {
   const colorObj = new TinyColor(backgroundColor);
   if (colorObj.isValid && colorObj.isLight()) {
@@ -131,7 +98,14 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
-export function offsetData(data: EntityCachePoints, offset: number | undefined): EntityCachePoints {
+export function offsetData(
+  data: EntityCachePoints,
+  offset: number | undefined,
+  toChartTime?: (ts: number) => number,
+): EntityCachePoints {
+  if (toChartTime) {
+    return data.map((entry) => [toChartTime(entry[0] - (offset || 0)), entry[1]]);
+  }
   if (offset) {
     return data.map((entry) => {
       return [entry[0] - offset, entry[1]];
@@ -151,27 +125,30 @@ export function getPercentFromValue(value: number, min: number | undefined, max:
   return ((value - lMin) * 100) / (lMax - lMin);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getLovelace(): any | null {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let root: any = document.querySelector('home-assistant');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('home-assistant-main');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('app-drawer-layout partial-panel-resolver, ha-drawer partial-panel-resolver');
-  root = (root && root.shadowRoot) || root;
-  root = root && root.querySelector('ha-panel-lovelace');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('hui-root');
-  if (root) {
-    const ll = root.lovelace;
-    ll.current_view = root.___curView;
-    return ll;
-  }
-  return null;
+// The parts of Home Assistant's dashboard object that the card reads
+export interface Lovelace {
+  config: { echarts_card_templates?: Record<string, unknown>; apexcharts_card_templates?: Record<string, unknown> };
+  editMode?: boolean;
+}
+
+export function getLovelace(): Lovelace | null {
+  let root: Element | ShadowRoot | null | undefined = document.querySelector('home-assistant');
+  root = root?.shadowRoot;
+  root = root?.querySelector('home-assistant-main');
+  root = root?.shadowRoot;
+  root = root?.querySelector('app-drawer-layout partial-panel-resolver, ha-drawer partial-panel-resolver');
+  root = (root instanceof Element && root.shadowRoot) || root;
+  root = root?.querySelector('ha-panel-lovelace');
+  root = root?.shadowRoot;
+  const huiRoot = root?.querySelector('hui-root') as (Element & { lovelace?: Lovelace }) | null | undefined;
+  return huiRoot?.lovelace || null;
 }
 
 export function interpolateColor(a: string, b: string, factor: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) {
+    // Both colors must be plain hex values to be interpolated (see computeColor()).
+    return a;
+  }
   const ah = +a.replace('#', '0x');
   const ar = ah >> 16;
   const ag = (ah >> 8) & 0xff;
@@ -195,8 +172,7 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
   if (config?.hours_12 !== undefined) {
     return config.hours_12;
   } else {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hassLocale = (hass as any)?.locale;
+    const hassLocale = hass?.locale as OverrideFrontendLocaleData | undefined;
     if (hassLocale?.time_format) {
       if (hassLocale.time_format === 'language') {
         return is12HourFromLocale(hassLocale.language);
@@ -206,7 +182,6 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
         return hassLocale.time_format === '12';
       }
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return is12HourFromLocale(getLang(config, hass));
     }
   }
@@ -218,8 +193,7 @@ export function formatDate(
   value: Date,
   withDate = true,
 ): string {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const hours12 = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
+  const hours12: Intl.DateTimeFormatOptions = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
   const lang = getLang(config, hass);
   if (withDate) {
     return new Intl.DateTimeFormat(lang, {
@@ -230,16 +204,14 @@ export function formatDate(
       minute: 'numeric',
       second: 'numeric',
       ...hours12,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any).format(value);
+    }).format(value);
   } else {
     return new Intl.DateTimeFormat(lang, {
       hour: 'numeric',
       minute: 'numeric',
       second: 'numeric',
       ...hours12,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any).format(value);
+    }).format(value);
   }
 }
 
@@ -255,14 +227,23 @@ export function truncateFloat(
   if (lValue === undefined) return null;
   if (typeof lValue === 'string') {
     lValue = parseFloat(lValue);
-    if (Number.isNaN(lValue)) {
-      return lValue;
-    }
   }
+  // Non-numeric states (unavailable, unknown, ...) have no value to show
+  if (typeof lValue === 'number' && !Number.isFinite(lValue)) return null;
   if (lValue !== null && typeof lValue === 'number' && !Number.isInteger(lValue)) {
     lValue = (lValue as number).toFixed(precision === undefined ? DEFAULT_FLOAT_PRECISION : precision);
   }
   return lValue;
+}
+
+/**
+ * custom-card-helpers doesn't know Home Assistant's "1'234'567.89" number format and
+ * falls back to the language's format for it. Home Assistant formats it as Swiss
+ * German (de-CH), so pass that locale instead.
+ */
+function withQuoteDecimal(localeOptions: FrontendLocaleData | undefined): FrontendLocaleData | undefined {
+  if ((localeOptions?.number_format as string | undefined) !== NumberFormat.quote_decimal) return localeOptions;
+  return { ...localeOptions, number_format: 'language', language: 'de-CH' } as FrontendLocaleData;
 }
 
 export function myFormatNumber(
@@ -278,14 +259,30 @@ export function myFormatNumber(
       return num as string;
     }
   }
-  return formatNumber(lValue, localeOptions, {
+  return formatNumber(lValue, withQuoteDecimal(localeOptions), {
+    minimumFractionDigits: precision === undefined ? 0 : precision,
     maximumFractionDigits: precision === undefined ? DEFAULT_FLOAT_PRECISION : precision,
   });
 }
 
-export function computeTimezoneDiffWithLocal(timezone: string | undefined): number {
-  if (!timezone) return 0;
-  return (moment().utcOffset() - moment().tz(timezone).utcOffset()) * 60 * 1000;
+/**
+ * Returns a function moving a timestamp so that the chart, which draws in the browser's
+ * time zone, shows the wall-clock time `timezone` had at that instant. Both zones' offsets
+ * are taken at each timestamp, so points on either side of a DST change (of either zone)
+ * are placed right. Returns undefined when there is nothing to convert.
+ */
+export function serverTimeToChartTime(timezone: string | undefined): ((ts: number) => number) | undefined {
+  const zone = timezone ? moment.tz.zone(timezone) : null;
+  if (!zone) return undefined;
+  // zone.utcOffset() and Date.getTimezoneOffset() are both in minutes west of UTC.
+  return (ts: number): number => {
+    // The server's wall-clock time, written as if it were UTC.
+    const serverWall = ts - zone.utcOffset(ts) * 60000;
+    // The instant showing that wall-clock time locally: try the local offset at ts, then
+    // correct it once in case a local DST change lies in between.
+    const guess = serverWall + new Date(ts).getTimezoneOffset() * 60000;
+    return serverWall + new Date(guess).getTimezoneOffset() * 60000;
+  };
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {

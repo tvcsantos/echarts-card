@@ -1,14 +1,13 @@
-import { describe, it } from 'node:test';
+/// <reference types="node" />
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { mergeConfigTemplates, removeNullTooltipDateFormat } from '../../src/config-templates.ts';
-import type { ChartCardExternalConfig } from '../../src/types-config.ts';
+import { mergeConfigTemplates, removeNullTooltipDateFormat } from './config-templates';
+import type { ChartCardExternalConfig } from './types-config';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function lovelace(templates: Record<string, any>) {
   return { config: { echarts_card_templates: templates } };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function card(config: Record<string, any>): ChartCardExternalConfig {
   return { type: 'custom:echarts-card', series: [{ entity: 'sensor.x' }], ...config } as ChartCardExternalConfig;
 }

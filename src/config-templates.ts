@@ -10,7 +10,7 @@ import type { ChartCardExternalConfig } from './types-config';
  * templates which use this configuration, to detect cycles.
  */
 export function mergeConfigTemplates(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ll: any,
   config: ChartCardExternalConfig,
   using: string[] = [],
@@ -54,7 +54,7 @@ function mergeTemplateConfig(target: any, source: any): any {
   return result;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mergeDeepConfig(target: any, source: any): any {
   const isObject = (obj) => obj && typeof obj === 'object';
 

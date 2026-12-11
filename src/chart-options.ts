@@ -12,8 +12,9 @@ import {
 } from './const';
 import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints } from './types';
 import { ChartCardColorThreshold } from './types-config';
+import { computeColor } from './color';
+import { findThresholdIndex } from './color-threshold';
 import {
-  computeColor,
   computeName,
   computeTextColor,
   computeUom,
@@ -220,12 +221,18 @@ function legendValue(
       ? '%'
       : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
   if (value === undefined || value === null) {
-    return `${NO_VALUE} ${uom}`.trim();
+    return withUnit(serie, NO_VALUE, uom);
   }
   if (serie.show.as_duration) {
     return prettyPrintTime(value, serie.show.as_duration);
   }
-  return `${myFormatNumber(value, hass?.locale, serie.float_precision)} ${uom}`.trim();
+  return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
+}
+
+/** A value with its unit, as `show.unit` places it: after the value (true), before it, or not at all (false) */
+function withUnit(serie: ChartCardSeriesConfig, value: string, uom: string): string {
+  if (serie.show.unit === false) return value;
+  return (serie.show.unit === 'before_value' ? `${uom} ${value}` : `${value} ${uom}`).trim();
 }
 
 function formatSerieValue(
@@ -243,7 +250,7 @@ function formatSerieValue(
     uomOverride !== undefined
       ? uomOverride
       : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
-  return `${myFormatNumber(value, hass?.locale, serie.float_precision)} ${uom}`.trim();
+  return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
 }
 
 function tooltipRow(color: string, name: string, value: string): string {
@@ -608,7 +615,7 @@ function buildTimeseriesSerie(
   }
 
   if (config.stacked) {
-    s.stack = type === 'bar' ? `bar-${serie.stack_group || ''}` : type;
+    s.stack = stackName(serie, type);
   }
 
   // color_threshold on plain color series: each point gets the color of its threshold
@@ -746,7 +753,7 @@ function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Ma
     return [];
   }
   const stackKey = (serie: ChartCardSeriesConfig) =>
-    !config.stacked ? `serie-${serie.index}` : serie.type === 'column' ? `bar-${serie.stack_group || ''}` : 'line';
+    !config.stacked ? `serie-${serie.index}` : stackName(serie, serie.type === 'column' ? 'bar' : 'line');
   const byStack: Record<string, Map<number, number>> = {};
   config.series_in_graph.forEach((serie, index) => {
     const key = stackKey(serie);
@@ -757,6 +764,12 @@ function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Ma
     });
   });
   return config.series_in_graph.map((serie) => byStack[stackKey(serie)]);
+}
+
+/** Each type of series stacks on its own: columns (by `stack_group`) with columns, areas with areas, lines with lines */
+function stackName(serie: ChartCardSeriesConfig, type: string): string {
+  if (type === 'bar') return `bar-${serie.stack_group || ''}`;
+  return serie.type === 'area' ? 'area' : type;
 }
 
 function strokeDash(dash: number | number[] | undefined): string | number[] {
@@ -848,18 +861,18 @@ export function thresholdGradientColor(
   return result.setAlpha(op).toRgbString();
 }
 
-/** Color of the highest threshold strictly below the value */
+/**
+ * Color of the threshold that applies to the value: the highest one lower than or equal to it (a threshold applies
+ * from its value upward). Below the first threshold, the color of the first one.
+ */
 export function thresholdStepColor(
   thresholds: ChartCardColorThreshold[],
   value: number,
   defColor: string,
   resolveColor: (color: string) => string = computeColor,
 ): string {
-  let result = thresholds[0].color || defColor;
-  thresholds.forEach((thres) => {
-    if (value > thres.value) result = thres.color || defColor;
-  });
-  return resolveColor(result);
+  const index = Math.max(findThresholdIndex(thresholds, value), 0);
+  return resolveColor(thresholds[index].color || defColor);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1195,17 +1208,30 @@ export function mergeEChartsConfig(target: any, source: any): any {
   return source;
 }
 
-/** Replaces every string starting with `EVAL:` by the evaluated javascript */
-export function evalConfig(config: any): any {
-  const eval2 = eval;
-  if (config === null || typeof config !== 'object') return config;
-  Object.keys(config).forEach((key) => {
-    const value = config[key];
-    if (typeof value === 'string' && value.trim().startsWith('EVAL:')) {
-      config[key] = eval2(`(${value.trim().slice(5)})`);
-    } else if (value !== null && typeof value === 'object') {
-      config[key] = evalConfig(value);
-    }
+/**
+ * Returns a copy of an `echarts_config` with its `EVAL:` strings replaced by their result. The card calls it once per
+ * config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are taken as they are and
+ * never walked into.
+ * A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the card's or
+ * ECharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is kept, so that the other
+ * values keep their position (and a `null` item leaves the generated one as it is, see `mergeEChartsConfig()`).
+ */
+export function evalConfig<T>(config: T): T {
+  return evalValue(config) as T;
+}
+
+function evalValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed.startsWith('EVAL:')) return value;
+    const eval2 = eval;
+    return eval2(`(${trimmed.slice(5)})`);
+  }
+  if (Array.isArray(value)) return value.map((item) => evalValue(item));
+  if (!isPlainObject(value)) return value;
+  const result: Record<string, unknown> = {};
+  Object.entries(value).forEach(([key, item]) => {
+    if (item !== null) result[key] = evalValue(item);
   });
-  return config;
+  return result;
 }
