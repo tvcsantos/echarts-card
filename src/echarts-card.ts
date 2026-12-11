@@ -15,7 +15,7 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { handleAction, HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from 'custom-card-helpers';
 import localForage from 'localforage';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
@@ -61,7 +61,7 @@ import { historyState, legendStates, rawState } from './series-state';
 import { nextUpdate } from './next-update';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
 import { getEntitySuggestion } from './entity-suggestion';
-import { actionConfig } from './actions';
+import { fireEvent } from './fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
 import GraphEntry from './graphEntry';
 import {
@@ -88,6 +88,7 @@ import { validateTooltipDateFormat } from './tooltip-date-format';
 import { timeAxisMin } from './time-axis';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
+  ActionConfig,
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
@@ -125,6 +126,10 @@ console.info(
 );
 
 declare global {
+  // Home Assistant performs the actions of the cards that fire it
+  interface HASSDomEvents {
+    'hass-action': { config: ActionsConfig; action: 'tap' | 'hold' | 'double_tap' };
+  }
   interface Window {
     // Cards listed in the dashboard's card picker
     customCards?: {
@@ -139,6 +144,11 @@ declare global {
 
 // Exposed so that `EVAL:` functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
 if (!('echarts' in globalThis)) Object.assign(globalThis, { echarts });
+
+// Whether a tap, hold or double tap does something
+function hasAction(action: ActionConfig | undefined): boolean {
+  return !!action?.action && action.action !== 'none';
+}
 
 // The lowest and highest value of the history of a series, without its gaps (empty without values)
 function historyMinMax(graph: GraphEntry | undefined): MinMax {
@@ -1104,12 +1114,8 @@ class ChartsCard extends LitElement {
         this._handleTitleAction(ev);
       }}
       .actionHandler=${actionHandler({
-        hasDoubleClick:
-          this._config?.header?.title_actions?.double_tap_action?.action &&
-          this._config?.header?.title_actions.double_tap_action.action !== 'none',
-        hasHold:
-          this._config?.header?.title_actions?.hold_action?.action &&
-          this._config?.header?.title_actions?.hold_action.action !== 'none',
+        hasDoubleClick: hasAction(this._config?.header?.title_actions?.double_tap_action),
+        hasHold: hasAction(this._config?.header?.title_actions?.hold_action),
       })}
     >
       <span>${this._config?.header?.title}</span>
@@ -1145,9 +1151,8 @@ class ChartsCard extends LitElement {
                   this._handleAction(ev, actions, serie.entity);
                 }}
                 .actionHandler=${actionHandler({
-                  hasDoubleClick:
-                    actions?.double_tap_action?.action && actions.double_tap_action.action !== 'none',
-                  hasHold: actions?.hold_action?.action && actions?.hold_action.action !== 'none',
+                  hasDoubleClick: hasAction(actions?.double_tap_action),
+                  hasHold: hasAction(actions?.hold_action),
                 })}
               >
                 ${timeline
@@ -2095,14 +2100,13 @@ class ChartsCard extends LitElement {
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    handleAction(this, this._hass, actionConfig(actions, action, entity, this._hass.user?.id), action);
+    fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
   }
 
   private _handleTitleAction(ev: CustomEvent<ActionHandlerDetail | undefined>) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    const config = actionConfig(this._config?.header?.title_actions, action, undefined, this._hass.user?.id);
-    handleAction(this, this._hass, config, action);
+    fireEvent(this, 'hass-action', { config: { ...this._config?.header?.title_actions }, action });
   }
 
   public getCardSize(): number {
