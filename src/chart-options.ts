@@ -3,17 +3,15 @@ import { HomeAssistant } from 'custom-card-helpers';
 import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
 import {
-  DEFAULT_AREA_OPACITY,
   DEFAULT_FLOAT_PRECISION,
   HOUR_24,
   NO_VALUE,
   PLAIN_COLOR_TYPES,
   TIMESERIES_TYPES,
 } from './const';
-import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints } from './types';
-import { ChartCardColorThreshold } from './types-config';
+import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from './types';
 import { computeColor } from './color';
-import { findThresholdIndex } from './color-threshold';
+import { ColorThreshold, defaultOpacity, findThresholdIndex } from './color-threshold';
 import {
   computeName,
   computeTextColor,
@@ -69,6 +67,15 @@ export interface ChartRenderData {
   series: EntityCachePoints[];
   /** timeseries data, indexed like `config.series_in_brush` */
   brushSeries: EntityCachePoints[];
+  /** the bands of the `rangeArea` series, indexed like `config.series_in_graph` (undefined for other series) */
+  ranges?: (RangePoint[] | undefined)[];
+  /** the bands of the `rangeArea` series, indexed like `config.series_in_brush` */
+  brushRanges?: (RangePoint[] | undefined)[];
+  /**
+   * the value the legend shows, indexed like `config.series`, when it doesn't come from the chart's data
+   * (`legend_value: raw|before_now|after_now`, and `rangeArea` series), see `legendStates()`
+   */
+  legendStates?: (number | null | undefined)[];
   /** single values for pie/donut/radialBar, indexed like `config.series_in_graph` */
   values: number[];
   /** min/max of the original (not inverted) data, indexed like `config.series_in_graph` */
@@ -223,16 +230,24 @@ function legendValue(
   index: number,
 ): string {
   const serie = config.series_in_graph[index];
+  const uom =
+    config.chart_type === 'radialBar'
+      ? '%'
+      : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
+  // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true` for a
+  // rangeArea series, whose chart data is only its band. That value was never inverted.
+  const state = data.legendStates?.[serie.index];
+  if (state !== undefined) {
+    if (state === null) return withUnit(serie, NO_VALUE, uom);
+    if (serie.show.as_duration) return prettyPrintTime(state, serie.show.as_duration);
+    return withUnit(serie, myFormatNumber(state, hass?.locale, serie.float_precision) || '', uom);
+  }
   let value: number | string | null | undefined = TIMESERIES_TYPES.includes(config.chart_type)
     ? data.series[index]?.slice(-1)[0]?.[1]
     : data.values[index];
   if (serie.invert && TIMESERIES_TYPES.includes(config.chart_type) && value) {
     value = -value;
   }
-  const uom =
-    config.chart_type === 'radialBar'
-      ? '%'
-      : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
   if (value === undefined || value === null) {
     return withUnit(serie, NO_VALUE, uom);
   }
@@ -264,6 +279,25 @@ function formatSerieValue(
       ? uomOverride
       : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
   return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
+}
+
+/** The band of a rangeArea series at a point, `min - max`, as the config gives it (not inverted) */
+function formatRange(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  index: number,
+  [lo, hi]: [number, number],
+): string {
+  // `invert` negated each edge (see `invertRange()`)
+  const [min, max] = serie.invert ? [-lo, -hi] : [lo, hi];
+  if (serie.show.as_duration) {
+    return `${prettyPrintTime(min, serie.show.as_duration)} - ${prettyPrintTime(max, serie.show.as_duration)}`;
+  }
+  const minText = myFormatNumber(min, hass?.locale, serie.float_precision) || '';
+  return serie.show.unit === 'before_value'
+    ? `${formatSerieValue(config, hass, serie, index, min)} - ${myFormatNumber(max, hass?.locale, serie.float_precision)}`
+    : `${minText} - ${formatSerieValue(config, hass, serie, index, max)}`;
 }
 
 function tooltipRow(color: string, name: string, value: string): string {
@@ -335,10 +369,11 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   const totals = computeStackTotals(config, data);
   config.series_in_graph.forEach((serie, index) => {
     const yAxisIndex = data.seriesYAxisIndex[index] || 0;
-    const s = buildTimeseriesSerie(config, hass, serie, {
+    const built = buildTimeseriesSerie(config, hass, serie, {
       id: `main-${index}`,
       name: names[index],
       points: data.series[index] || [],
+      range: data.ranges?.[index],
       color: data.colors[index],
       xAxisIndex: 0,
       yAxisIndex,
@@ -355,10 +390,11 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       data.seriesMinMax[index],
       data.resolveColor,
     );
+    // the series that shows the values comes last (a band is drawn on top of its lower edge)
+    series.push(...built);
     if (visualMap) {
-      visualMaps.push({ ...visualMap, seriesIndex: series.length });
+      visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
     }
-    series.push(s);
   });
 
   let dataZoom: any[] | undefined = undefined;
@@ -426,6 +462,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
           id: `brush-${index}`,
           name: `brush:${index}`,
           points: data.brushSeries[index] || [],
+          range: data.brushRanges?.[index],
           color: data.brushColors[index],
           xAxisIndex: 1,
           yAxisIndex: 0, // fixed below
@@ -441,8 +478,13 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     const brushYAxisIndex = yAxes.length;
     yAxes.push(merged.yAxis);
     dataZoom = [merged.dataZoom];
-    merged.series.forEach((s: any, index: number) => {
-      s.yAxisIndex = brushYAxisIndex;
+    merged.series.forEach((built: any, index: number) => {
+      // `brush.echarts_config` can replace a series by a single object
+      const list: any[] = Array.isArray(built) ? built : [built];
+      list.forEach((s) => {
+        s.yAxisIndex = brushYAxisIndex;
+      });
+      series.push(...list);
       const serie = config.series_in_brush[index];
       const visualMap = serie
         ? buildColorThresholdVisualMap(
@@ -454,9 +496,8 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
           )
         : undefined;
       if (visualMap) {
-        visualMaps.push({ ...visualMap, seriesIndex: series.length });
+        visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
       }
-      series.push(s);
     });
   }
 
@@ -487,6 +528,11 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
       const rows = config.series_in_graph.flatMap((serie, index) => {
         if (data.isVisible && !data.isVisible(names[index])) return [];
+        if (serie.type === 'rangeArea') {
+          const band = nearestPoint(data.ranges?.[index], x)?.[1];
+          if (!band || band[0] === null || band[1] === null) return [];
+          return [tooltipRow(data.colors[index], names[index], formatRange(config, hass, serie, index, [band[0], band[1]]))];
+        }
         const point = nearestPoint(data.series[index], x);
         let value = point?.[1];
         if (value === null || value === undefined) return [];
@@ -562,6 +608,8 @@ interface SerieBuildOptions {
   id: string;
   name: string;
   points: EntityCachePoints;
+  /** the band of a `rangeArea` series */
+  range?: RangePoint[];
   color: string;
   xAxisIndex: number;
   yAxisIndex: number;
@@ -572,22 +620,31 @@ interface SerieBuildOptions {
   resolveColor?: (color: string) => string;
 }
 
+/*
+  The ECharts series of a series of the card. A `rangeArea` series is a band: its lower edge, and on top of it,
+  stacked, the height of the band, filled. Both have the series' name, so the legend shows and hides them together.
+*/
 function buildTimeseriesSerie(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   serie: ChartCardSeriesConfig,
   opts: SerieBuildOptions,
-): any {
+): any[] {
   const type = config.chart_type === 'scatter' ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
-  const isArea = serie.type === 'area';
-  const opacity = serie.opacity !== undefined ? serie.opacity : isArea ? DEFAULT_AREA_OPACITY : 1;
+  const isArea = serie.type === 'area' || serie.type === 'rangeArea';
+  const band = serie.type === 'rangeArea' && type === 'line';
+  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  // The edges of the band, from the lowest one: an inverted band has its low edge above its high one
+  const edges = (opts.range || []).map(([x, [lo, hi]]): [number, number | null, number | null] =>
+    lo === null || hi === null ? [x, null, null] : [x, Math.min(lo, hi), Math.max(lo, hi)],
+  );
   const s: any = {
     id: opts.id,
     name: opts.name,
     type,
     xAxisIndex: opts.xAxisIndex,
     yAxisIndex: opts.yAxisIndex,
-    data: opts.points,
+    data: band ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo]) : opts.points,
     color: opts.color,
     emphasis: { focus: 'none' },
   };
@@ -629,7 +686,9 @@ function buildTimeseriesSerie(
     s.itemStyle = { opacity };
   }
 
-  if (config.stacked) {
+  if (band) {
+    s.stack = `band-${opts.id}`;
+  } else if (config.stacked) {
     s.stack = stackName(serie, type);
   }
 
@@ -637,10 +696,10 @@ function buildTimeseriesSerie(
   if (
     config.experimental?.color_threshold &&
     (PLAIN_COLOR_TYPES.includes(config.chart_type as string) || serie.type === 'column') &&
-    serie.color_threshold &&
-    serie.color_threshold.length > 0
+    serie.thresholds &&
+    serie.thresholds.length > 0
   ) {
-    const thresholds = serie.color_threshold;
+    const thresholds = serie.thresholds;
     const defColor = opts.color;
     s.itemStyle = {
       ...(s.itemStyle || {}),
@@ -656,7 +715,7 @@ function buildTimeseriesSerie(
     s.tooltip = { show: false };
     s.lineStyle && (s.lineStyle.width = Math.min(s.lineStyle.width, 2));
   } else {
-    if (serie.show.datalabels) {
+    if (serie.show.datalabels && !band) {
       const totals = opts.totals;
       s.label = {
         show: true,
@@ -698,10 +757,29 @@ function buildTimeseriesSerie(
     }
   }
 
-  if (serie.echarts_config) {
-    return mergeEChartsConfig(s, serie.echarts_config);
-  }
-  return s;
+  const result = serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+  if (!band) return [result];
+  // The lower edge of the band, under it: drawn like the band's top edge, never in the tooltip
+  const lower: any = {
+    id: `${opts.id}-low`,
+    name: opts.name,
+    type: 'line',
+    xAxisIndex: opts.xAxisIndex,
+    yAxisIndex: result.yAxisIndex,
+    stack: s.stack,
+    data: edges.map(([x, lo]) => [x, lo]),
+    color: opts.color,
+    showSymbol: false,
+    connectNulls: false,
+    smooth: s.smooth,
+    smoothMonotone: s.smoothMonotone,
+    step: s.step,
+    lineStyle: { ...s.lineStyle },
+    silent: true,
+    tooltip: { show: false },
+    emphasis: { disabled: true },
+  };
+  return [lower, result];
 }
 
 function buildYAxes(
@@ -809,8 +887,10 @@ function buildColorThresholdVisualMap(
     !config.experimental?.color_threshold ||
     PLAIN_COLOR_TYPES.includes(config.chart_type as string) ||
     serie.type === 'column' ||
-    !serie.color_threshold ||
-    serie.color_threshold.length === 0 ||
+    // the band is stacked on its lower edge: its values are the heights of the band
+    serie.type === 'rangeArea' ||
+    !serie.thresholds ||
+    serie.thresholds.length === 0 ||
     minMax?.min === undefined ||
     minMax?.max === undefined ||
     minMax.min === null ||
@@ -818,13 +898,13 @@ function buildColorThresholdVisualMap(
   ) {
     return undefined;
   }
-  const defaultOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
+  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
   // data is inverted, but thresholds are expressed on the original value
   const lo = serie.invert ? -minMax.max : minMax.min;
   const hi = serie.invert ? -minMax.min : minMax.max;
-  const thresholds = serie.color_threshold;
+  const thresholds = serie.thresholds;
   const colorAt = (displayed: number) =>
-    thresholdGradientColor(thresholds, serie.invert ? -displayed : displayed, defColor, defaultOpacity, resolveColor);
+    thresholdGradientColor(thresholds, serie.invert ? -displayed : displayed, defColor, opacity, resolveColor);
   if (hi <= lo) {
     return {
       type: 'piecewise',
@@ -850,14 +930,14 @@ function buildColorThresholdVisualMap(
 
 /** Color (with opacity) of a value, interpolated between the 2 surrounding thresholds */
 export function thresholdGradientColor(
-  thresholds: ChartCardColorThreshold[],
+  thresholds: ColorThreshold[],
   value: number,
   defColor: string,
   defaultOpacity: number,
   resolveColor: (color: string) => string = computeColor,
 ): string {
-  const color = (thres: ChartCardColorThreshold) => new TinyColor(resolveColor(thres.color || defColor));
-  const opacity = (thres: ChartCardColorThreshold) => (thres.opacity === undefined ? defaultOpacity : thres.opacity);
+  const color = (thres: ColorThreshold) => new TinyColor(resolveColor(thres.color || defColor));
+  const opacity = (thres: ColorThreshold) => (thres.opacity === undefined ? defaultOpacity : thres.opacity);
   const index = thresholds.findIndex((thres) => thres.value > value);
   let result: TinyColor;
   let op: number;
@@ -882,7 +962,7 @@ export function thresholdGradientColor(
  * from its value upward). Below the first threshold, the color of the first one.
  */
 export function thresholdStepColor(
-  thresholds: ChartCardColorThreshold[],
+  thresholds: ColorThreshold[],
   value: number,
   defColor: string,
   resolveColor: (color: string) => string = computeColor,
@@ -1064,8 +1144,8 @@ function plainColor(
   value: number,
   resolveColor?: (color: string) => string,
 ): string {
-  if (config.experimental?.color_threshold && serie.color_threshold && serie.color_threshold.length > 0) {
-    return thresholdStepColor(serie.color_threshold, value, color, resolveColor);
+  if (config.experimental?.color_threshold && serie.thresholds && serie.thresholds.length > 0) {
+    return thresholdStepColor(serie.thresholds, value, color, resolveColor);
   }
   return color;
 }
@@ -1293,7 +1373,7 @@ export function timelineHeight(config: ChartCardConfig): number {
 /* ------------------------------------------------------------------------- */
 
 /** Point of the (sorted) data closest to `x` */
-function nearestPoint(points: EntityCachePoints | undefined, x: number): EntityCachePoints[number] | undefined {
+function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number, T] | undefined {
   if (!points || !points.length) return undefined;
   let lo = 0;
   let hi = points.length - 1;
