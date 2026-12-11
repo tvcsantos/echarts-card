@@ -207,6 +207,51 @@ describe('GraphEntry._dataBucketer', () => {
   });
 });
 
+describe('GraphEntry._dataBucketer with calendar durations', () => {
+  const TZ = 'Europe/Paris';
+  const paris = (iso: string): number => moment.tz(iso, TZ).valueOf();
+
+  function serverTzEntry(groupBy: Record<string, unknown>): any {
+    const entry = makeEntry(groupBy);
+    entry.hass = { states: {}, locale: { time_zone: 'server' }, config: { time_zone: TZ } };
+    return entry;
+  }
+
+  it('groups by calendar month in the server time zone', () => {
+    const entry = serverTzEntry({ func: 'sum', duration: '1month', fill: 'zero' });
+    const data: EntityCachePoints = [
+      [paris('2026-01-31 23:59'), 1],
+      [paris('2026-02-01 00:00'), 10],
+      [paris('2026-02-28 23:59'), 20],
+      [paris('2026-03-01 00:00'), 100],
+      [paris('2026-03-31 23:59'), 200],
+    ];
+    const range = moment.range(new Date(paris('2025-12-01 00:00')), new Date(paris('2026-04-01 00:00')));
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
+      '2026-01-01 00:00',
+      '2026-02-01 00:00',
+      '2026-03-01 00:00',
+    ]);
+    expect(buckets.map((b) => entry._sum(b.data))).toEqual([1, 30, 300]);
+  });
+
+  it('groups by calendar day across a DST change', () => {
+    const entry = serverTzEntry({ func: 'sum', duration: '1d', fill: 'zero' });
+    const data: EntityCachePoints = [
+      [paris('2026-03-29 23:30'), 1],
+      [paris('2026-03-30 00:30'), 2],
+    ];
+    const range = moment.range(new Date(paris('2026-03-28 00:00')), new Date(paris('2026-03-31 00:00')));
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
+      '2026-03-29 00:00',
+      '2026-03-30 00:00',
+    ]);
+    expect(buckets.map((b) => entry._sum(b.data))).toEqual([1, 2]);
+  });
+});
+
 describe('GraphEntry min / max', () => {
   it('ignores nulls', () => {
     const entry = makeEntry();
@@ -262,5 +307,93 @@ describe('GraphEntry data_generator errors', () => {
     await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(
       `TypeError: boom in 'throw new TypeError("boom");'`,
     );
+  });
+});
+
+describe('GraphEntry timeline states', () => {
+  function timelineEntry(extra: Record<string, unknown> = {}, history: unknown[] = []) {
+    const entry = makeEntry({ func: 'raw' }, { timeline: true, ...extra });
+    const calls: string[] = [];
+    entry.hass = {
+      states: { 'sensor.test': { state: 'on', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async (_method: string, url: string) => {
+        calls.push(url);
+        return [history];
+      },
+    };
+    return { entry, calls };
+  }
+
+  const iso = (t: number) => new Date(t).toISOString();
+
+  it('keeps the states as strings, at their last change', async () => {
+    const { entry } = timelineEntry({}, [
+      { state: 'off', last_changed: iso(T0), last_updated: iso(T0 + 1) },
+      { state: 'on', last_changed: iso(T0 + HOUR), last_updated: iso(T0 + HOUR + 1) },
+      { state: 'unavailable', last_changed: iso(T0 + 2 * HOUR), last_updated: iso(T0 + 2 * HOUR) },
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.states).toEqual([
+      [T0, 'off'],
+      [T0 + HOUR, 'on'],
+      [T0 + 2 * HOUR, 'unavailable'],
+    ]);
+    // The numeric history is not used by timeline series
+    expect(entry.history).toEqual([]);
+  });
+
+  it('fetches the raw history of the displayed range, with the initial state', async () => {
+    const { entry, calls } = timelineEntry({}, [{ state: 'off', last_changed: iso(T0), last_updated: iso(T0) }]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(`history/period/${iso(T0)}?`);
+    expect(calls[0]).toContain(`&end_time=${iso(T0 + 4 * HOUR)}`);
+    expect(calls[0]).not.toContain('skip_initial_state');
+  });
+
+  it('reads the attribute at its last update, null when it is missing', async () => {
+    const { entry } = timelineEntry({ attribute: 'hvac_action' }, [
+      { state: 'heat', attributes: { hvac_action: 'idle' }, last_changed: iso(T0), last_updated: iso(T0) },
+      { state: 'heat', attributes: { hvac_action: 'heating' }, last_changed: iso(T0), last_updated: iso(T0 + HOUR) },
+      { state: 'heat', attributes: {}, last_changed: iso(T0), last_updated: iso(T0 + 2 * HOUR) },
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.states).toEqual([
+      [T0, 'idle'],
+      [T0 + HOUR, 'heating'],
+      [T0 + 2 * HOUR, null],
+    ]);
+  });
+
+  it('applies the transform, which may return any value or null', async () => {
+    const { entry } = timelineEntry({ transform: "return x === 'on' ? 'off' : x === 'off' ? 'on' : null;" }, [
+      { state: 'on', last_changed: iso(T0), last_updated: iso(T0) },
+      { state: 'off', last_changed: iso(T0 + HOUR), last_updated: iso(T0 + HOUR) },
+      { state: 'unavailable', last_changed: iso(T0 + 2 * HOUR), last_updated: iso(T0 + 2 * HOUR) },
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.states).toEqual([
+      [T0, 'off'],
+      [T0 + HOUR, 'on'],
+      [T0 + 2 * HOUR, null],
+    ]);
+  });
+
+  it('is false and empty without history', async () => {
+    const { entry } = timelineEntry({}, []);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(false);
+    expect(entry.states).toEqual([]);
+  });
+
+  it('gives the current state as text', async () => {
+    const { entry } = timelineEntry({}, [
+      { state: 'off', last_changed: iso(T0), last_updated: iso(T0) },
+      { state: 'on', last_changed: iso(T0 + HOUR), last_updated: iso(T0 + HOUR) },
+    ]);
+    expect(entry.lastStateText).toBeNull();
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.lastStateText).toBe('on');
   });
 });

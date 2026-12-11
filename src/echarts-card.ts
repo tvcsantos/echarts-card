@@ -10,6 +10,7 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  YAxisBound,
   ActionHandlerDetail,
 } from './types';
 import { handleAction, HomeAssistant } from 'custom-card-helpers';
@@ -35,6 +36,7 @@ import {
   getLovelace,
   isUsingServerTimezone,
   serverTimeToChartTime,
+  seriesShowWithDefaults,
 } from './utils';
 import echarts, { ECharts } from './echarts';
 import { stylesCard } from './styles';
@@ -49,11 +51,20 @@ import {
   getSeriesNames,
   LegendItem,
   MinMax,
+  stackName,
+  timelineHeight,
+  TimelineRowData,
 } from './chart-options';
+import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
+import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
+import { columnBucketDuration, padColumnBuckets } from './column-buckets';
+import { alignBuckets, groupedChartEnd } from './bucket-align';
+import { Duration, offsetWindow, parseDuration, parseOffset } from './duration';
+import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
-import { spanBounds, timeAxisMin } from './time-axis';
+import { timeAxisMin } from './time-axis';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
   ActionConfig,
@@ -64,21 +75,15 @@ import {
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import {
-  DEFAULT_FILL_RAW,
-  DEFAULT_SHOW_IN_CHART,
-  DEFAULT_SHOW_IN_HEADER,
-  DEFAULT_SHOW_UNIT,
-  DEFAULT_SHOW_IN_LEGEND,
-  DEFAULT_SHOW_LEGEND_VALUE,
-  DEFAULT_SHOW_NAME_IN_HEADER,
-  DEFAULT_SHOW_NULL_IN_HEADER,
-  DEFAULT_SHOW_ZERO_IN_HEADER,
-  DEFAULT_SHOW_OFFSET_IN_NAME,
-  DEFAULT_UPDATE_DELAY,
-  moment,
-  NO_VALUE,
-  TIMESERIES_TYPES,
-} from './const';
+  stateLabel,
+  StateColors,
+  timelineConfigError,
+  timelineRowEnd,
+  timelineSeries,
+  TimelineRow,
+  toSegments,
+} from './timeline';
+import { DEFAULT_FILL_RAW, DEFAULT_UPDATE_DELAY, NO_VALUE, TIMESERIES_TYPES } from './const';
 import {
   DEFAULT_COLORS,
   DEFAULT_DURATION,
@@ -90,7 +95,6 @@ import {
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
-import { OverrideFrontendLocaleData } from './types-ha';
 import { headerThresholdColor } from './color-threshold';
 
 /* eslint no-console: 0 */
@@ -158,6 +162,13 @@ class ChartsCard extends LitElement {
 
   @property({ type: Boolean }) private _updating = false;
 
+  // The `hass` of the `EVAL:` code, and the entities it read
+  private _evalHass?: TrackedHass;
+
+  // What one of those entities changing during an update left to do after it: draw the chart again, or update
+  // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
+  private _evalPending?: 'redraw' | 'update';
+
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
   @property({ attribute: false }) private _config?: ChartCardConfig;
@@ -176,13 +187,25 @@ class ChartsCard extends LitElement {
 
   private _graphSpan: number = HOUR_24;
 
-  private _offset = 0;
+  // graph_span, which can follow the calendar (`1month`); _graphSpan is its fixed length
+  private _graphSpanDuration: Duration = { ms: HOUR_24 };
+
+  private _offset: Duration | undefined = undefined;
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
 
+  // chart_type: timeline: the current state of each series shown in the header, with its color
+  @property({ attribute: false }) private _headerText: ({ label: string; color: string } | null)[] = [];
+
   private _dataLoaded = false;
 
+  // Series `offset`s from the config, and how far each one moves the current span, in ms (set by _getSpanDates)
+  private _seriesOffsetDuration: (Duration | undefined)[] = [];
+
   private _seriesOffset: number[] = [];
+
+  // Where each series with a calendar `offset` stops fetching (set by _getSpanDates), see offsetWindow
+  private _seriesOffsetEnd: (number | undefined)[] = [];
 
   private _seriesTimeDelta: number[] = [];
 
@@ -200,6 +223,15 @@ class ChartsCard extends LitElement {
 
   // index of the yaxis for each serie, indexed like `series_in_graph`
   private _seriesYAxisIndex: number[] = [];
+
+  // The series (positions in `series_in_graph`) that were hidden from the legend when the y-axes' automatic range
+  // was last computed
+  private _rangeHiddenSeries: number[] = [];
+
+  // What the last update drew, and the span it covered: the chart is drawn again from them (see _redraw)
+  private _lastRenderData?: ChartRenderData;
+
+  private _lastSpan?: { start: Date; end: Date };
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -288,6 +320,7 @@ class ChartsCard extends LitElement {
   }
 
   public set hass(hass: HomeAssistant) {
+    const previousStates = this._hass?.states;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
 
@@ -337,9 +370,36 @@ class ChartsCard extends LitElement {
         }
       }
     }
+    if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
+      // A bound that is a function or reads an entity changes with the states
+      const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
+      const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
+      this._refreshForEval(bounds || this._evalPending === 'update' ? 'update' : 'redraw');
+    }
+  }
+
+  // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again, after
+  // an update of the data when a y-axis `min` or `max` depends on the states. Not during an update: after it.
+  private _refreshForEval(refresh: 'redraw' | 'update') {
+    if (!this._chart) return;
+    if (this._updating) {
+      this._evalPending = refresh;
+      return;
+    }
+    this._evalPending = undefined;
+    if (refresh === 'update') {
+      this._updating = true;
+      this._updateData();
+      return;
+    }
+    this._redraw();
   }
 
   private _destroyCharts() {
+    this._evalPending = undefined;
+    this._lastRenderData = undefined;
+    this._lastSpan = undefined;
+    this._rangeHiddenSeries = [];
     this._resizeObserver?.disconnect();
     this._resizeObserver = undefined;
     if (this._chart) {
@@ -390,10 +450,12 @@ class ChartsCard extends LitElement {
           configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
         });
       }
+      const timelineError = timelineConfigError(configDup);
+      if (timelineError) throw new Error(timelineError);
       // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
       // when it comes from a template
       validateTooltipDateFormat(configDup.tooltip_date_format);
-      const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type);
+      const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || configDup.chart_type === 'timeline';
       // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
       // Home-Assistant, see `getLang()`)
       if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
@@ -405,23 +467,21 @@ class ChartsCard extends LitElement {
       }
       // the card can be configured several times (eg. in the editor): start from the defaults
       this._interval = undefined;
-      this._graphSpan = HOUR_24;
-      this._offset = 0;
+      this._graphSpanDuration = parseDuration(configDup.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span');
+      this._graphSpan = this._graphSpanDuration.ms;
+      this._offset = configDup.span?.offset ? parseOffset(configDup.span.offset, 'span.offset') : undefined;
       this._brushSelectionSpan = 0;
+      this._seriesOffsetDuration = [];
       this._seriesOffset = [];
+      this._seriesOffsetEnd = [];
       this._seriesTimeDelta = [];
       this._updateDelay = DEFAULT_UPDATE_DELAY;
       this._headerColors = [];
       this._headerState = [];
+      this._headerText = [];
       this._entities = [];
       if (configDup.update_interval) {
         this._interval = validateInterval(configDup.update_interval, 'update_interval');
-      }
-      if (configDup.graph_span) {
-        this._graphSpan = validateInterval(configDup.graph_span, 'graph_span');
-      }
-      if (configDup.span?.offset) {
-        this._offset = validateOffset(configDup.span.offset, 'span.offset');
       }
       if (configDup.span?.end && configDup.span?.start) {
         throw new Error(`span: Only one of 'start' or 'end' is allowed.`);
@@ -431,7 +491,8 @@ class ChartsCard extends LitElement {
       }
       configDup.series.forEach((serie, index) => {
         if (serie.offset) {
-          this._seriesOffset[index] = validateOffset(serie.offset, `series[${index}].offset`);
+          this._seriesOffsetDuration[index] = parseOffset(serie.offset, `series[${index}].offset`);
+          this._seriesOffset[index] = this._seriesOffsetDuration[index]?.ms || 0;
         }
         if (serie.time_delta) {
           this._seriesTimeDelta[index] = validateOffset(serie.time_delta, `series[${index}].time_delta`);
@@ -467,7 +528,9 @@ class ChartsCard extends LitElement {
           );
           this._headerColors[index] = serie.color || defColors[index % defColors.length];
           serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-          serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : 'end';
+          serie.timeline = this._config?.chart_type === 'timeline';
+          // A timeline shows the current state until now, like Home Assistant's history graph
+          serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
           serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
           if (!serie.group_by) {
             serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
@@ -476,39 +539,7 @@ class ChartsCard extends LitElement {
             serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
             serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
           }
-          if (!serie.show) {
-            serie.show = {
-              in_legend: DEFAULT_SHOW_IN_LEGEND,
-              legend_value: DEFAULT_SHOW_LEGEND_VALUE,
-              in_header: DEFAULT_SHOW_IN_HEADER,
-              unit: DEFAULT_SHOW_UNIT,
-              in_chart: DEFAULT_SHOW_IN_CHART,
-              name_in_header: DEFAULT_SHOW_NAME_IN_HEADER,
-              null_in_header: DEFAULT_SHOW_NULL_IN_HEADER,
-              zero_in_header: DEFAULT_SHOW_ZERO_IN_HEADER,
-              offset_in_name: DEFAULT_SHOW_OFFSET_IN_NAME,
-            };
-          } else {
-            serie.show.in_legend = serie.show.in_legend === undefined ? DEFAULT_SHOW_IN_LEGEND : serie.show.in_legend;
-            serie.show.legend_value =
-              serie.show.legend_value === undefined ? DEFAULT_SHOW_LEGEND_VALUE : serie.show.legend_value;
-            serie.show.in_chart = serie.show.in_chart === undefined ? DEFAULT_SHOW_IN_CHART : serie.show.in_chart;
-            serie.show.in_header =
-              serie.show.in_header === undefined
-                ? !serie.show.in_chart && serie.show.in_brush
-                  ? false
-                  : DEFAULT_SHOW_IN_HEADER
-                : serie.show.in_header;
-            serie.show.unit = serie.show.unit === undefined ? DEFAULT_SHOW_UNIT : serie.show.unit;
-            serie.show.name_in_header =
-              serie.show.name_in_header === undefined ? DEFAULT_SHOW_NAME_IN_HEADER : serie.show.name_in_header;
-            serie.show.null_in_header =
-              serie.show.null_in_header === undefined ? DEFAULT_SHOW_NULL_IN_HEADER : serie.show.null_in_header;
-            serie.show.zero_in_header =
-              serie.show.zero_in_header === undefined ? DEFAULT_SHOW_ZERO_IN_HEADER : serie.show.zero_in_header;
-            serie.show.offset_in_name =
-              serie.show.offset_in_name === undefined ? DEFAULT_SHOW_OFFSET_IN_NAME : serie.show.offset_in_name;
-          }
+          serie.show = seriesShowWithDefaults(serie.show);
           validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
           if (serie.color_threshold && serie.color_threshold.length > 0) {
             const sorted: ChartCardColorThreshold[] = JSON.parse(JSON.stringify(serie.color_threshold));
@@ -554,21 +585,25 @@ class ChartsCard extends LitElement {
             throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
           }
         }
+        // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
+        const evalHass = liveHass(() => this._hass);
+        this._evalHass = evalHass;
         this._yAxisConfig = this._generateYAxisConfig(this._config);
-        if (this._yAxisConfig) {
-          this._yAxisConfig.forEach((yaxis) => {
-            [yaxis.min, yaxis.min_type] = this._getTypeOfMinMax(yaxis.min);
-            [yaxis.max, yaxis.max_type] = this._getTypeOfMinMax(yaxis.max);
-          });
-        }
+        this._yAxisConfig?.forEach((yaxis) => {
+          const min = parseYAxisBound(yaxis.min, evalHass.hass);
+          const max = parseYAxisBound(yaxis.max, evalHass.hass);
+          [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
+          [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
+        });
         // Evaluate the `EVAL:` values once, they are reused on every update
-        if (config.echarts_config) config.echarts_config = evalConfig(config.echarts_config);
-        if (config.brush?.echarts_config) config.brush.echarts_config = evalConfig(config.brush.echarts_config);
+        const evalOptions = <T>(options: T): T => evalConfig(options, evalHass.hass);
+        if (config.echarts_config) config.echarts_config = evalOptions(config.echarts_config);
+        if (config.brush?.echarts_config) config.brush.echarts_config = evalOptions(config.brush.echarts_config);
         config.yaxis?.forEach((yaxis) => {
-          if (yaxis.echarts_config) yaxis.echarts_config = evalConfig(yaxis.echarts_config);
+          if (yaxis.echarts_config) yaxis.echarts_config = evalOptions(yaxis.echarts_config);
         });
         config.series.forEach((serie) => {
-          if (serie.echarts_config) serie.echarts_config = evalConfig(serie.echarts_config);
+          if (serie.echarts_config) serie.echarts_config = evalOptions(serie.echarts_config);
         });
       }
     } catch (e) {
@@ -581,7 +616,10 @@ class ChartsCard extends LitElement {
     if (this._hass) this.hass = this._hass;
   }
 
-  /* Returns the yaxis configuration and fills `_seriesYAxisIndex` */
+  /*
+    Returns the yaxis configuration and fills `_seriesYAxisIndex`. The `series_id` of each yaxis lists the positions in
+    `series_in_graph` of the series drawn against it (see `axisSeries()`).
+  */
   private _generateYAxisConfig(config: ChartCardConfig): ChartCardYAxis[] | undefined {
     this._seriesYAxisIndex = [];
     if (!config.yaxis) return undefined;
@@ -590,7 +628,7 @@ class ChartsCard extends LitElement {
       const { echarts_config, ...rest } = yaxis;
       return JSON.parse(JSON.stringify(rest));
     });
-    this._seriesYAxisIndex = config.series_in_graph.map((serie) => {
+    this._seriesYAxisIndex = config.series_in_graph.map((serie, serieIndex) => {
       let idx = -1;
       if (config.yaxis?.length !== 1) {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -604,7 +642,7 @@ class ChartsCard extends LitElement {
         throw new Error(`yaxis_id: ${serie.yaxis_id} doesn't exist.`);
       }
       const yaxis = yAxisConfig[idx];
-      yaxis.series_id = [...(yaxis.series_id || []), serie.index];
+      yaxis.series_id = [...(yaxis.series_id || []), serieIndex];
       return idx;
     });
     return yAxisConfig;
@@ -769,10 +807,14 @@ class ChartsCard extends LitElement {
     return html`
       <div id="header__states">
         ${this._config?.series.map((serie, index) => {
+          const timeline = this._config?.chart_type === 'timeline';
+          const text = this._headerText[index];
           if (
             serie.show.in_header &&
-            (serie.show.null_in_header || this._headerState?.[index] !== null) &&
-            (serie.show.zero_in_header || this._headerState?.[index] !== 0)
+            (timeline
+              ? serie.show.null_in_header || !!text
+              : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
+                (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
             const disabled =
               this._config?.header?.disable_actions ||
@@ -795,21 +837,29 @@ class ChartsCard extends LitElement {
                     serie.header_actions?.hold_action?.action && serie.header_actions?.hold_action.action !== 'none',
                 })}
               >
-                <div id="state__value">
-                  ${!serie.show.as_duration && serie.show.unit === 'before_value'
-                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                    : ''}
-                  <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-                    >${this._headerState?.[index] === 0
-                      ? 0
-                      : serie.show.as_duration
-                      ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
-                      : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
-                  >
-                  ${!serie.show.as_duration && serie.show.unit === true
-                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                    : ''}
-                </div>
+                ${timeline
+                  ? html`<div id="state__value">
+                      <span
+                        id="state"
+                        style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
+                        >${text?.label ?? NO_VALUE}</span
+                      >
+                    </div>`
+                  : html`<div id="state__value">
+                      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+                        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+                        : ''}
+                      <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
+                        >${this._headerState?.[index] === 0
+                          ? 0
+                          : serie.show.as_duration
+                          ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
+                          : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
+                      >
+                      ${!serie.show.as_duration && serie.show.unit === true
+                        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+                        : ''}
+                    </div>`}
                 ${serie.show.name_in_header
                   ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
                   : ''}
@@ -851,7 +901,9 @@ class ChartsCard extends LitElement {
       this._chart.on('datazoom', () => this._onBrushZoom());
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const onSelection = (params: any) => {
-        if (params?.selected) this._legendSelected = { ...params.selected };
+        if (!params?.selected) return;
+        this._legendSelected = { ...params.selected };
+        this._onLegendSelection();
       };
       this._chart.on('legendselectchanged', onSelection);
       this._chart.on('legendselected', onSelection);
@@ -876,6 +928,34 @@ class ChartsCard extends LitElement {
     this._resizeObserver.observe(graph);
   }
 
+  /*
+    The y-axes' automatic range only counts the series shown: compute it again when a series is hidden or shown from
+    the legend (also when `hidden_by_default` hides one).
+  */
+  private _onLegendSelection() {
+    const chart = this._chart;
+    if (!chart || !this._yAxisConfig || !this._lastRenderData) return;
+    const hidden = this._hiddenSeries();
+    if (
+      hidden.length === this._rangeHiddenSeries.length &&
+      hidden.every((index, i) => index === this._rangeHiddenSeries[i])
+    ) {
+      return;
+    }
+    // Not from within ECharts' own event: let it finish its action first
+    setTimeout(() => {
+      if (chart === this._chart) this._redraw();
+    });
+  }
+
+  /* The positions in `series_in_graph` of the series hidden from the legend */
+  private _hiddenSeries(): number[] {
+    if (!this._config) return [];
+    return getSeriesNames(this._config, this._hass).flatMap((name, index) =>
+      this._legendSelected[name] === false ? [index] : [],
+    );
+  }
+
   /* Sets the height of the chart container (the width always follows the card) */
   private _applyHeight(graph: HTMLElement) {
     if (!this._config) return;
@@ -891,6 +971,8 @@ class ChartsCard extends LitElement {
           ? `${this._config.height}px`
           : this._config.height;
       height = brushHeight ? `calc(${configured} + ${brushHeight}px)` : configured;
+    } else if (this._config.chart_type === 'timeline') {
+      height = `${timelineHeight(this._config)}px`;
     } else {
       const width = graph.clientWidth;
       if (!width) return;
@@ -951,7 +1033,9 @@ class ChartsCard extends LitElement {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
           this._seriesOffset[index] ? new Date(start.getTime() + this._seriesOffset[index]) : start,
-          this._seriesOffset[index] ? new Date(end.getTime() + this._seriesOffset[index]) : end,
+          this._seriesOffset[index]
+            ? new Date(this._seriesOffsetEnd[index] ?? end.getTime() + this._seriesOffset[index])
+            : end,
         );
       });
       await Promise.all(promise);
@@ -978,7 +1062,12 @@ class ChartsCard extends LitElement {
         seriesYAxisIndex: this._seriesYAxisIndex,
         isVisible: (name) => this._legendSelected[name] !== false,
       };
-      if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
+      if (this._config.chart_type === 'timeline') {
+        renderData.timeline = this._timelineSeries(start, end, now, getSeriesNames(this._config, this._hass));
+        renderData.now = this._computeNowAnnotation(new Date(this._chartTime(now.getTime())));
+        renderData.xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
+        renderData.xMax = this._chartTime(end.getTime());
+      } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
         this._graphs.forEach((graph, index) => {
           if (!graph) return;
           const inHeader = this._config?.series[index].show.in_header;
@@ -1023,6 +1112,22 @@ class ChartsCard extends LitElement {
               data.push([this._chartTime(now.getTime()), lastPoint[1]]);
             }
           }
+          if (this._config?.series[index].type === 'column') {
+            const bucket = columnBucketDuration(this._config.series[index]);
+            if (bucket) {
+              data = padColumnBuckets(
+                data,
+                bucket,
+                this._chartTime(start.getTime()),
+                this._findEndOfChart(new Date(this._chartTime(end.getTime())), false, false),
+              );
+            }
+          }
+          const groupBy = this._config?.series[index].group_by;
+          if (groupBy && groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
+            const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
+            data = alignBuckets(data, bucket, groupBy.align);
+          }
           const result = this._config?.series[index].invert ? this._invertData(data) : data;
           if (this._config?.series[index].show.in_chart) renderData.series.push(result);
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
@@ -1032,7 +1137,7 @@ class ChartsCard extends LitElement {
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
-        const xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpan);
+        const xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
         const xMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), false);
         renderData.xMin = xMin;
         renderData.xMax = xMax;
@@ -1067,20 +1172,47 @@ class ChartsCard extends LitElement {
         });
       }
       this._headerState = [...this._headerState];
-      const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
-      // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
-      this._legendItems =
-        this._config.echarts_config?.legend?.show !== undefined
-          ? []
-          : getLegendItems(this._config, this._hass, renderData);
-      // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates
-      this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+      this._lastRenderData = renderData;
+      this._lastSpan = { start, end };
+      this._draw(renderData);
     } catch (err) {
       log(err);
     } finally {
       // Callers set _updating before calling: it must be cleared on every exit path, otherwise no later update
       // (update_interval, state change) will ever run again.
-      if (this._chart === chart) this._updating = false;
+      if (this._chart === chart) {
+        this._updating = false;
+        if (this._evalPending) this._refreshForEval(this._evalPending);
+      }
+    }
+  }
+
+  private _draw(renderData: ChartRenderData) {
+    if (!this._chart || !this._config) return;
+    const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
+    // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
+    this._legendItems =
+      this._config.echarts_config?.legend?.show !== undefined
+        ? []
+        : getLegendItems(this._config, this._hass, renderData);
+    // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates
+    this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+  }
+
+  /*
+    Draws the chart again from the data of the last update: the y-axes' automatic range is computed again for the
+    series shown, and the formatters (the `EVAL:` ones too) run again.
+  */
+  private _redraw() {
+    const renderData = this._lastRenderData;
+    if (!this._chart || !this._config || !renderData) return;
+    try {
+      if (this._yAxisConfig && this._lastSpan) {
+        renderData.yAxisMinMax = this._computeYAxisAutoMinMax(this._lastSpan.start, this._lastSpan.end);
+      }
+      this._draw(renderData);
+    } catch (err) {
+      log(err);
     }
   }
 
@@ -1256,8 +1388,10 @@ class ChartsCard extends LitElement {
     return undefined;
   }
 
-  private _computeYAxisAutoMinMax(start: Date, end: Date): MinMax[] | undefined {
+  // `hidden`: the positions in `series_in_graph` of the series hidden from the legend, left out of the range
+  private _computeYAxisAutoMinMax(start: Date, end: Date, hidden = this._hiddenSeries()): MinMax[] | undefined {
     if (!this._config || !this._yAxisConfig) return undefined;
+    this._rangeHiddenSeries = hidden;
     return this._yAxisConfig.map((yaxis) => {
       const result: MinMax = {};
       if (yaxis.min_type === minmax_type.FIXED) result.min = yaxis.min as number;
@@ -1268,7 +1402,8 @@ class ChartsCard extends LitElement {
       const computeMax =
         yaxis.max_type !== minmax_type.FIXED && (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined);
       if (!computeMin && !computeMax) return result;
-      const minMax = yaxis.series_id?.map((id) => {
+      const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
+      const minMax = series.map(({ index: id }) => {
         const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
           this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
           this._seriesOffset[id] ? new Date(end.getTime() + this._seriesOffset[id]).getTime() : end.getTime(),
@@ -1288,7 +1423,7 @@ class ChartsCard extends LitElement {
       });
       let min: number | null = null;
       let max: number | null = null;
-      minMax?.forEach((elt) => {
+      minMax.forEach((elt) => {
         if (!elt) return;
         if (min === undefined || min === null) {
           min = elt.min[1];
@@ -1301,6 +1436,28 @@ class ChartsCard extends LitElement {
           max = elt.max[1];
         }
       });
+      if (this._config?.stacked) {
+        // Stacked series are drawn on top of each other: make room for the whole stack
+        const stacked = stackedMinMax(
+          series.flatMap((serie) => {
+            const history = this._graphs?.[serie.index]?.history;
+            if (!history) return [];
+            const points = stackedPoints(
+              serie,
+              history,
+              start.getTime(),
+              end.getTime(),
+              this._seriesOffset[serie.index],
+              this._seriesTimeDelta[serie.index],
+            );
+            return [{ ...points, group: stackName(serie, serie.type === 'column' ? 'bar' : 'line') }];
+          }),
+        );
+        if (stacked) {
+          min = min === null ? stacked.min : Math.min(min, stacked.min);
+          max = max === null ? stacked.max : Math.max(max, stacked.max);
+        }
+      }
       if (yaxis.align_to !== undefined) {
         if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
           if (min % yaxis.align_to !== 0) {
@@ -1314,52 +1471,79 @@ class ChartsCard extends LitElement {
         }
       }
       if (min !== null && computeMin) {
-        result.min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type);
+        result.min = applyYAxisBound(true, min, yAxisBound(yaxis, true));
       }
       if (max !== null && computeMax) {
-        result.max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type);
+        result.max = applyYAxisBound(false, max, yAxisBound(yaxis, false));
       }
       return result;
     });
   }
 
-  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {
-    switch (type) {
-      case minmax_type.AUTO:
-        return value;
-      case minmax_type.SOFT:
-        if ((isMin && value > configMinMax) || (!isMin && value < configMinMax)) {
-          return configMinMax;
-        } else {
-          return value;
-        }
-      case minmax_type.ABSOLUTE:
-        return value + configMinMax;
-      default:
-        return value;
-    }
+  /*
+    chart_type: timeline: one row per series shown in the chart, one bar per state, and the
+    current state of each series for the header.
+  */
+  private _timelineSeries(start: Date, end: Date, now: Date, names: string[]): TimelineRowData[] {
+    const config = this._config;
+    if (!config) return [];
+    const colors = new StateColors(
+      config.color_list || DEFAULT_COLORS,
+      config.series.map((serie) => serie.state_map),
+    );
+    const chartStart = this._chartTime(start.getTime());
+    const chartEnd = this._chartTime(end.getTime());
+    const chartNow = this._chartTime(now.getTime());
+    const rows: TimelineRow[] = [];
+    const headerText: ({ label: string; color: string } | null)[] = [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = config.series[index];
+      if (!graph) return;
+      const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
+      const states = offsetData(graph.states, offset, this._toChartTime);
+      const format = this._stateFormatter(serie);
+      const row: TimelineRow = { name: '', segments: [], stateMap: serie.state_map, format };
+      if (states.length > 0) {
+        const rowEnd = timelineRowEnd(serie.extend_to, states[states.length - 1][0], chartNow, chartEnd);
+        row.segments = toSegments(states, chartStart, rowEnd);
+      }
+      const current = graph.lastStateText;
+      // Colors are given in row order, so that a state gets the same color in the header and the chart
+      const colorOf = (state: string) => computeColor(colors.color(state, serie.state_map), this);
+      if (serie.show.in_chart) {
+        row.name = names[rows.length] ?? '';
+        rows.push(row);
+      }
+      headerText[index] =
+        current === null ? null : { label: stateLabel(current, serie.state_map, format), color: colorOf(current) };
+    });
+    this._headerText = headerText;
+    return timelineSeries(
+      rows,
+      colors,
+      (color) => computeColor(color, this),
+      computeColor('var(--primary-text-color)', this),
+    );
   }
 
-  private _getTypeOfMinMax(value?: 'auto' | number | string): [number | undefined, minmax_type] {
-    const regexFloat = /[+-]?\d+(\.\d+)?/g;
-    if (typeof value === 'number') {
-      return [value, minmax_type.FIXED];
-    } else if (value === undefined || value === 'auto') {
-      return [undefined, minmax_type.AUTO];
+  // Home Assistant's own text for a state of the series' entity or attribute ("Open" for a door's "on")
+  private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
+    const hass = this._hass as
+      | (HomeAssistant & {
+          formatEntityState?: (stateObj: HassEntity, state?: string) => string;
+          formatEntityAttributeValue?: (stateObj: HassEntity, attribute: string, value?: unknown) => string;
+        })
+      | undefined;
+    const stateObj = hass?.states[serie.entity];
+    // With a transform, the states are the transform's results, not the entity's: shown as they are
+    if (!hass || !stateObj || serie.transform) return undefined;
+    const attribute = serie.attribute;
+    if (attribute) {
+      if (!hass.formatEntityAttributeValue) return undefined;
+      return (state) => hass.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
     }
-    if (typeof value === 'string' && value !== 'auto') {
-      const matched = value.match(regexFloat);
-      if (!matched || matched.length !== 1) {
-        throw new Error(`Bad yaxis min/max format: ${value}`);
-      }
-      const floatValue = parseFloat(matched[0]);
-      if (value.startsWith('~')) {
-        return [floatValue, minmax_type.SOFT];
-      } else if (value.startsWith('|') && value.endsWith('|')) {
-        return [floatValue, minmax_type.ABSOLUTE];
-      }
-    }
-    throw new Error(`Bad yaxis min/max format: ${value}`);
+    if (!hass.formatEntityState) return undefined;
+    return (state) => hass.formatEntityState?.(stateObj, state) ?? state;
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
@@ -1389,25 +1573,23 @@ class ChartsCard extends LitElement {
 
   /*
     Makes the chart end at the last timestamp of the data when everything displayed is a
-    column and group_by is enabled for every serie
+    column and group_by is enabled for every serie, unless a serie is drawn at the middle or
+    the end of its buckets (group_by.align). With `aligned: false`, the start of the last
+    bucket whatever the align, which is where column padding stops.
   */
-  private _findEndOfChart(end: Date, brush: boolean): number {
-    const localEnd = new Date(end);
-    let offsetEnd: number | undefined = 0;
-    const series = brush ? this._config?.series_in_brush : this._config?.series_in_graph;
-    const onlyGroupBy = series?.reduce((acc, serie) => {
-      return acc && serie.group_by.func !== 'raw';
-    }, series?.length > 0);
-    if (onlyGroupBy) {
-      offsetEnd = series?.reduce((acc, serie) => {
-        const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
-        if (acc === -1 || dur < acc) {
-          return dur;
-        }
-        return acc;
-      }, -1);
-    }
-    return new Date(localEnd.getTime() - (offsetEnd ? offsetEnd : 0)).getTime();
+  private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
+    const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
+    const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
+    // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
+    return groupedChartEnd(
+      end.getTime(),
+      onlyGroupBy
+        ? series.map((serie) => ({
+            duration: parseDuration(serie.group_by.duration, 'group_by.duration'),
+            align: aligned ? serie.group_by.align : undefined,
+          }))
+        : undefined,
+    );
   }
 
   private _invertData(data: EntityCachePoints): EntityCachePoints {
@@ -1417,20 +1599,21 @@ class ChartsCard extends LitElement {
     });
   }
 
+  /**
+   * The time range the chart shows now. Also sets how far each series `offset` moves it (_seriesOffset) and
+   * where that series stops (_seriesOffsetEnd): a calendar offset (`-1month`) moves it by the length of the
+   * months before its start, and stops at the end of that month.
+   */
   private _getSpanDates(): { start: Date; end: Date } {
-    const now = Date.now();
-    const curMoment = moment(now);
-    const hass = this._hass;
-    if (hass && (hass.locale as OverrideFrontendLocaleData).time_zone === 'server') {
-      curMoment.tz(hass.config.time_zone);
-    }
-    const span = this._config?.span;
-    const { start, end } = spanBounds(this._graphSpan, now, {
-      startOf: span?.start ? curMoment.startOf(span.start).valueOf() : undefined,
-      endOf: !span?.start && span?.end ? curMoment.endOf(span.end).valueOf() : undefined,
-      offset: this._offset,
+    const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    const { start, end } = spanDates(Date.now(), this._graphSpanDuration, this._config?.span, this._offset, timezone);
+    this._seriesOffsetDuration.forEach((offset, index) => {
+      if (!offset) return;
+      const window = offsetWindow(start.getTime(), end.getTime(), offset, timezone);
+      this._seriesOffset[index] = window.shift;
+      this._seriesOffsetEnd[index] = window.end;
     });
-    return { start: new Date(start), end: new Date(end) };
+    return { start, end };
   }
 
   private _handleAction(ev: CustomEvent<ActionHandlerDetail | undefined>, serieConfig: ChartCardSeriesConfig) {

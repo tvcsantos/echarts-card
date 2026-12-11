@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mergeDeep, myFormatNumber } from './utils';
+import {
+  interpolateColor,
+  mergeDeep,
+  myFormatNumber,
+  seriesShowWithDefaults,
+  uniqueSeriesNames,
+} from './utils';
 import { mergeConfigTemplates, mergeDeepConfig } from './config-templates';
 import { evalConfig } from './chart-options';
 
@@ -92,5 +98,94 @@ describe('myFormatNumber', () => {
     expect(myFormatNumber(1234.5, locale('language'), 1)).toBe('1.234,5');
     expect(myFormatNumber(1234.5, locale('comma_decimal'), 1)).toBe('1,234.5');
     expect(myFormatNumber(1234.5, locale('none'), 1)).toBe('1234.5');
+  });
+});
+
+describe('seriesShowWithDefaults', () => {
+  const DEFAULTS = {
+    in_legend: true,
+    legend_value: true,
+    in_chart: true,
+    in_header: true,
+    unit: true,
+    name_in_header: true,
+    null_in_header: true,
+    zero_in_header: true,
+    offset_in_name: true,
+  };
+
+  it('applies every default to a series without a show: block', () => {
+    expect(seriesShowWithDefaults(undefined)).toEqual(DEFAULTS);
+  });
+
+  it('applies the same defaults to a series with a show: block (#1157)', () => {
+    expect(seriesShowWithDefaults({ legend_value: true })).toEqual(DEFAULTS);
+    expect(seriesShowWithDefaults({ legend_value: false }).unit).toBe(true);
+  });
+
+  it('keeps the values the user set', () => {
+    expect(seriesShowWithDefaults({ unit: false }).unit).toBe(false);
+    expect(seriesShowWithDefaults({ unit: 'before_value' }).unit).toBe('before_value');
+    expect(seriesShowWithDefaults({ in_header: 'raw', in_legend: false })).toMatchObject({
+      in_header: 'raw',
+      in_legend: false,
+    });
+  });
+
+  it('keeps the options that have no default', () => {
+    const result = seriesShowWithDefaults({ as_duration: 'hour', in_brush: true, extremas: 'min' });
+    expect(result).toMatchObject({ as_duration: 'hour', in_brush: true, extremas: 'min' });
+  });
+
+  it('hides a series shown only in the brush from the header, unless asked for', () => {
+    expect(seriesShowWithDefaults({ in_chart: false, in_brush: true }).in_header).toBe(false);
+    expect(seriesShowWithDefaults({ in_chart: false, in_brush: true, in_header: true }).in_header).toBe(true);
+    expect(seriesShowWithDefaults({ in_chart: false }).in_header).toBe(true);
+  });
+
+  it('does not change the object it is given', () => {
+    const show = { legend_value: false };
+    seriesShowWithDefaults(show);
+    expect(show).toEqual({ legend_value: false });
+  });
+});
+
+describe('uniqueSeriesNames', () => {
+  it('keeps unique names as they are', () => {
+    expect(uniqueSeriesNames(['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it('makes repeated names unique without changing how they look', () => {
+    const names = uniqueSeriesNames(['a', 'b', 'a', 'a']);
+    expect(new Set(names).size).toBe(4);
+    expect(names.map((name) => name.replace(/\u200B/g, ''))).toEqual(['a', 'b', 'a', 'a']);
+    expect(names[0]).toBe('a');
+  });
+
+  it('does not collide with a name that already ends with the suffix', () => {
+    const names = uniqueSeriesNames(['a\u200B', 'a', 'a']);
+    expect(new Set(names).size).toBe(3);
+  });
+});
+
+describe('interpolateColor', () => {
+  it('blends two opaque colors, as before', () => {
+    expect(interpolateColor('#000000', '#ffffff', 0)).toBe('#000000');
+    expect(interpolateColor('#000000', '#ffffff', 1)).toBe('#ffffff');
+    expect(interpolateColor('#ff0000', '#0000ff', 0.5)).toBe('#7f007f');
+  });
+
+  it('blends the transparency too', () => {
+    expect(interpolateColor('#ff000000', '#0000ffff', 0.5)).toBe('#7f007f7f');
+    expect(interpolateColor('#ff0000', '#ff000000', 0.5)).toBe('#ff00007f');
+  });
+
+  it('returns 6-digit hex when the blend is opaque', () => {
+    expect(interpolateColor('#ff0000ff', '#0000ff', 0.5)).toBe('#7f007f');
+  });
+
+  it('returns the first color when one is not a hex color', () => {
+    expect(interpolateColor('red', '#0000ff', 0.5)).toBe('red');
+    expect(interpolateColor('#ff0000', 'var(--x)', 0.5)).toBe('#ff0000');
   });
 });
