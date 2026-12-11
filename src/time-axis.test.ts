@@ -2,14 +2,23 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import * as echarts from 'echarts';
-import { spanBounds, timeAxisMin } from './time-axis';
+import { timeAxisMin } from './time-axis';
+import { spanDates } from './span';
+import { Duration } from './duration';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 const NOW = new Date(2026, 11, 7, 14, 23, 45, 678).getTime();
-const START_OF_DAY = new Date(2026, 11, 7, 0, 0, 0, 0).getTime();
-const END_OF_DAY = new Date(2026, 11, 7, 23, 59, 59, 999).getTime();
 const GRAPH_SPAN = 8 * DAY;
+const SPAN: Duration = { ms: GRAPH_SPAN };
+
+type SpanOptions = { start?: 'day'; end?: 'day'; offset?: number };
+
+// The span of the chart at NOW, as the card computes it
+function spanBounds({ start, end, offset }: SpanOptions = {}): { start: number; end: number } {
+  const dates = spanDates(NOW, SPAN, start || end ? { start, end } : undefined, offset ? { ms: offset } : undefined);
+  return { start: dates.start.getTime(), end: dates.end.getTime() };
+}
 
 // The timestamps of the buckets of `group_by`, as `GraphEntry._updateHistory` and `GraphEntry._dataBucketer` place
 // them: at their start, counted back from the end of the span, without the first and the last of the range
@@ -44,7 +53,7 @@ function drawnBars(option: { xMin: number; xMax: number; series: [number, number
 
 // Daily columns of 4 series over `graph_span: 8d` with `span.end: day`, like in issue #5
 function dailyColumns(xMin: number, extra: object): { buckets: number; drawn: number[] } {
-  const { start, end } = spanBounds(GRAPH_SPAN, NOW, { endOf: END_OF_DAY });
+  const { start, end } = spanBounds({ end: 'day' });
   const buckets = bucketTimestamps(start, end, DAY);
   const series = [0, 1, 2, 3].map((serie) =>
     buckets.map((timestamp, index): [number, number] => [timestamp, 10 * (serie + 1) + index]),
@@ -53,71 +62,41 @@ function dailyColumns(xMin: number, extra: object): { buckets: number; drawn: nu
   return { buckets: buckets.length, drawn: drawnBars({ xMin, xMax: end - DAY, series, extra }) };
 }
 
-describe('spanBounds', () => {
-  it('ends now without span', () => {
-    assert.deepEqual(spanBounds(GRAPH_SPAN, NOW), { start: NOW - GRAPH_SPAN + 1, end: NOW });
-  });
-
-  it('starts at the start of the period with span.start', () => {
-    assert.deepEqual(spanBounds(GRAPH_SPAN, NOW, { startOf: START_OF_DAY }), {
-      start: START_OF_DAY,
-      end: START_OF_DAY + GRAPH_SPAN,
-    });
-  });
-
-  it('ends after the end of the period with span.end', () => {
-    const end = new Date(2026, 11, 8, 0, 0, 0, 0).getTime();
-    assert.deepEqual(spanBounds(GRAPH_SPAN, NOW, { endOf: END_OF_DAY }), { start: end - GRAPH_SPAN + 1, end });
-  });
-
-  it('prefers span.start to span.end', () => {
-    assert.deepEqual(
-      spanBounds(GRAPH_SPAN, NOW, { startOf: START_OF_DAY, endOf: END_OF_DAY }),
-      spanBounds(GRAPH_SPAN, NOW, { startOf: START_OF_DAY }),
-    );
-  });
-
-  it('moves the start and the end with span.offset', () => {
-    for (const options of [{}, { startOf: START_OF_DAY }, { endOf: END_OF_DAY }]) {
-      const { start, end } = spanBounds(GRAPH_SPAN, NOW, options);
-      assert.deepEqual(spanBounds(GRAPH_SPAN, NOW, { ...options, offset: -DAY }), {
-        start: start - DAY,
-        end: end - DAY,
-      });
-    }
-  });
-});
-
 describe('timeAxisMin', () => {
-  const MODES = {
+  const MODES: Record<string, SpanOptions> = {
     'without span': {},
-    'with span.start': { startOf: START_OF_DAY },
-    'with span.end': { endOf: END_OF_DAY },
-    'with span.end and span.offset': { endOf: END_OF_DAY, offset: -2 * DAY },
+    'with span.start': { start: 'day' },
+    'with span.end': { end: 'day' },
+    'with span.end and span.offset': { end: 'day', offset: -2 * DAY },
   };
 
   it('is graph_span before the end of the chart', () => {
-    assert.equal(timeAxisMin(NOW, GRAPH_SPAN), NOW - GRAPH_SPAN);
+    assert.equal(timeAxisMin(NOW, SPAN), NOW - GRAPH_SPAN);
+  });
+
+  it('follows the calendar with a calendar graph_span', () => {
+    const end = new Date(2026, 2, 1).getTime();
+    assert.equal(timeAxisMin(end, { ms: 30 * DAY, calendar: { count: 1, unit: 'month' } }), new Date(2026, 1, 1).getTime());
   });
 
   for (const [mode, options] of Object.entries(MODES)) {
     it(`moves the axis by at most 1 ms before the start of the span ${mode}`, () => {
-      const { start, end } = spanBounds(GRAPH_SPAN, NOW, options);
-      const shift = start - timeAxisMin(end, GRAPH_SPAN);
-      assert.equal(shift, 'startOf' in options ? 0 : 1);
+      const { start, end } = spanBounds(options);
+      const shift = start - timeAxisMin(end, SPAN);
+      assert.equal(shift, options.start ? 0 : 1);
     });
 
     it(`includes the first bucket of group_by ${mode}`, () => {
-      const { start, end } = spanBounds(GRAPH_SPAN, NOW, options);
+      const { start, end } = spanBounds(options);
       for (const duration of [5 * 60 * 1000, HOUR, 6 * HOUR, DAY, 2 * DAY, GRAPH_SPAN]) {
         const [first] = bucketTimestamps(start, end, duration);
-        assert.equal(first, timeAxisMin(end, GRAPH_SPAN), `group_by.duration: ${duration / HOUR}h`);
+        assert.equal(first, timeAxisMin(end, SPAN), `group_by.duration: ${duration / HOUR}h`);
       }
     });
   }
 
   it('places the first daily bucket at midnight with span.end: day', () => {
-    const { start, end } = spanBounds(GRAPH_SPAN, NOW, { endOf: END_OF_DAY });
+    const { start, end } = spanBounds({ end: 'day' });
     const [first] = bucketTimestamps(start, end, DAY);
     assert.equal(first, new Date(2026, 10, 30, 0, 0, 0, 0).getTime());
     // the start of the span is 1 ms after it: this is the column which was dropped in issue #5
@@ -125,7 +104,7 @@ describe('timeAxisMin', () => {
   });
 
   describe('first column with a dataZoom on the time axis (issue #5)', () => {
-    const { start, end } = spanBounds(GRAPH_SPAN, NOW, { endOf: END_OF_DAY });
+    const { start, end } = spanBounds({ end: 'day' });
     const ZOOMS = {
       'toolbox.feature.dataZoom': { toolbox: { feature: { dataZoom: {}, restore: {} } } },
       'the brush (slider dataZoom with weakFilter)': { dataZoom: [{ type: 'slider', filterMode: 'weakFilter' }] },
@@ -134,7 +113,7 @@ describe('timeAxisMin', () => {
 
     for (const [zoom, extra] of Object.entries(ZOOMS)) {
       it(`is drawn for every serie with ${zoom}`, () => {
-        const { buckets, drawn } = dailyColumns(timeAxisMin(end, GRAPH_SPAN), extra);
+        const { buckets, drawn } = dailyColumns(timeAxisMin(end, SPAN), extra);
         assert.deepEqual(drawn, [buckets, buckets, buckets, buckets]);
       });
 
@@ -145,7 +124,7 @@ describe('timeAxisMin', () => {
     }
 
     it('is drawn without a dataZoom', () => {
-      const { buckets, drawn } = dailyColumns(timeAxisMin(end, GRAPH_SPAN), {});
+      const { buckets, drawn } = dailyColumns(timeAxisMin(end, SPAN), {});
       assert.deepEqual(drawn, [buckets, buckets, buckets, buckets]);
     });
   });

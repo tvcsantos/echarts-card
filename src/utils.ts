@@ -1,9 +1,28 @@
 import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
-import { ChartCardConfig, EntityCachePoints } from './types';
+import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
-import { ChartCardPrettyTime, ChartCardSeriesExternalConfig } from './types-config';
-import { DEFAULT_FLOAT_PRECISION, DEFAULT_MAX, DEFAULT_MIN, moment, NO_VALUE } from './const';
+import {
+  ChartCardPrettyTime,
+  ChartCardSeriesExternalConfig,
+  ChartCardSeriesShowConfigExt,
+} from './types-config';
+import {
+  DEFAULT_FLOAT_PRECISION,
+  DEFAULT_MAX,
+  DEFAULT_MIN,
+  DEFAULT_SHOW_IN_CHART,
+  DEFAULT_SHOW_IN_HEADER,
+  DEFAULT_SHOW_IN_LEGEND,
+  DEFAULT_SHOW_LEGEND_VALUE,
+  DEFAULT_SHOW_NAME_IN_HEADER,
+  DEFAULT_SHOW_NULL_IN_HEADER,
+  DEFAULT_SHOW_OFFSET_IN_NAME,
+  DEFAULT_SHOW_UNIT,
+  DEFAULT_SHOW_ZERO_IN_HEADER,
+  moment,
+  NO_VALUE,
+} from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
 
@@ -59,6 +78,18 @@ export function computeName(
   return name + (series[index].show?.offset_in_name && series[index].offset ? ` (${series[index].offset})` : '');
 }
 
+// ApexCharts finds series by name (y-axis `seriesName`, `hideSeries`), so the names it gets must be unique.
+// A repeated name gets zero-width spaces appended: it still looks the same in the legend and the tooltip.
+export function uniqueSeriesNames(names: string[]): string[] {
+  const seen = new Set<string>();
+  return names.map((name) => {
+    let unique = name;
+    while (seen.has(unique)) unique += '\u200B';
+    seen.add(unique);
+    return unique;
+  });
+}
+
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
@@ -98,11 +129,11 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
-export function offsetData(
-  data: EntityCachePoints,
+export function offsetData<T = number | null>(
+  data: [number, T][],
   offset: number | undefined,
   toChartTime?: (ts: number) => number,
-): EntityCachePoints {
+): [number, T][] {
   if (toChartTime) {
     return data.map((entry) => [toChartTime(entry[0] - (offset || 0)), entry[1]]);
   }
@@ -144,24 +175,26 @@ export function getLovelace(): Lovelace | null {
   return huiRoot?.lovelace || null;
 }
 
+const HEX_RGB_A_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
+
+// [r, g, b, a] of a #rrggbb or #rrggbbaa color, 0 to 255; undefined for anything else.
+function hexChannels(color: string): number[] | undefined {
+  const match = HEX_RGB_A_REGEX.exec(color);
+  if (!match) return undefined;
+  const hex = match[1] + (match[2] ?? 'ff');
+  return [0, 2, 4, 6].map((i) => parseInt(hex.substring(i, i + 2), 16));
+}
+
 export function interpolateColor(a: string, b: string, factor: number): string {
-  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) {
+  const from = hexChannels(a);
+  const to = hexChannels(b);
+  if (!from || !to) {
     // Both colors must be plain hex values to be interpolated (see computeColor()).
     return a;
   }
-  const ah = +a.replace('#', '0x');
-  const ar = ah >> 16;
-  const ag = (ah >> 8) & 0xff;
-  const ab = ah & 0xff;
-  const bh = +b.replace('#', '0x');
-  const br = bh >> 16;
-  const bg = (bh >> 8) & 0xff;
-  const bb = bh & 0xff;
-  const rr = ar + factor * (br - ar);
-  const rg = ag + factor * (bg - ag);
-  const rb = ab + factor * (bb - ab);
-
-  return `#${(((1 << 24) + (rr << 16) + (rg << 8) + rb) | 0).toString(16).slice(1)}`;
+  const [r, g, bl, alpha] = from.map((channel, i) => Math.trunc(channel + factor * (to[i] - channel)));
+  const hex = (channel: number) => channel.toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(bl)}${alpha === 255 ? '' : hex(alpha)}`;
 }
 
 export function is12HourFromLocale(locale: string): boolean {
@@ -286,5 +319,26 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return (hass?.locale as OverrideFrontendLocaleData).time_zone === 'server';
+  return (hass?.locale as OverrideFrontendLocaleData | undefined)?.time_zone === 'server';
+}
+
+// A series' `show:` options, with the default applied to every option the user left out.
+// Series with and without a `show:` block go through the same code, so they get the same defaults.
+export function seriesShowWithDefaults(show: ChartCardSeriesShowConfigExt | undefined): ChartCardSeriesShowConfig {
+  const userShow = show || {};
+  const orDefault = <T, D>(value: T | undefined, def: D): T | D => (value === undefined ? def : value);
+  const inChart = orDefault(userShow.in_chart, DEFAULT_SHOW_IN_CHART);
+  return {
+    ...userShow,
+    in_legend: orDefault(userShow.in_legend, DEFAULT_SHOW_IN_LEGEND),
+    legend_value: orDefault(userShow.legend_value, DEFAULT_SHOW_LEGEND_VALUE),
+    in_chart: inChart,
+    // A series only shown in the brush isn't shown in the header unless asked for
+    in_header: orDefault(userShow.in_header, !inChart && userShow.in_brush ? false : DEFAULT_SHOW_IN_HEADER),
+    unit: orDefault(userShow.unit, DEFAULT_SHOW_UNIT),
+    name_in_header: orDefault(userShow.name_in_header, DEFAULT_SHOW_NAME_IN_HEADER),
+    null_in_header: orDefault(userShow.null_in_header, DEFAULT_SHOW_NULL_IN_HEADER),
+    zero_in_header: orDefault(userShow.zero_in_header, DEFAULT_SHOW_ZERO_IN_HEADER),
+    offset_in_name: orDefault(userShow.offset_in_name, DEFAULT_SHOW_OFFSET_IN_NAME),
+  };
 }

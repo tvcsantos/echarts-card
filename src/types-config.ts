@@ -80,7 +80,7 @@ export interface ChartCardDateTimeFormat {
   hourCycle?: 'h11' | 'h12' | 'h23' | 'h24';
 }
 
-export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar';
+export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
@@ -130,9 +130,11 @@ export interface ChartCardAllSeriesExternalConfig {
     func?: GroupByFunc;
     fill?: GroupByFill;
     start_with_last?: boolean;
+    align?: GroupByAlign;
   };
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
+  state_map?: ChartCardStateMap;
   yaxis_id?: string;
   header_actions?: ActionsConfig;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,6 +174,8 @@ export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' |
 
 export type GroupByFill = 'null' | 'last' | 'zero';
 
+export type GroupByAlign = 'start' | 'middle' | 'end';
+
 export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff';
 
 export interface ChartCardHeaderExternalConfig {
@@ -183,6 +187,15 @@ export interface ChartCardHeaderExternalConfig {
   standard_format?: boolean;
   disable_actions?: boolean;
   title_actions?: ActionsConfig;
+}
+
+export interface ChartCardStateMapEntry {
+  color?: string;
+  label?: string;
+}
+
+export interface ChartCardStateMap {
+  [state: string]: ChartCardStateMapEntry;
 }
 
 export interface ChartCardColorThreshold {

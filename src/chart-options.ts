@@ -22,9 +22,12 @@ import {
   is12Hour,
   myFormatNumber,
   prettyPrintTime,
+  uniqueSeriesNames,
 } from './utils';
 import GraphEntry from './graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format';
+import { evalString } from './eval-hass';
+import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from './timeline';
 
 /** Height (in px) reserved at the bottom of the chart for the brush */
 export const BRUSH_HEIGHT = 120;
@@ -87,6 +90,14 @@ export interface ChartRenderData {
   isVisible?: (name: string) => boolean;
   /** resolves a configured color (eg. `var(--accent-color)`) */
   resolveColor?: (color: string) => string;
+  /** chart_type: timeline: one row per series shown in the chart, one bar per state */
+  timeline?: TimelineRowData[];
+}
+
+/** A row of a timeline: its name in the chart, and its bars */
+export interface TimelineRowData {
+  name: string;
+  data: TimelinePoint[];
 }
 
 /**
@@ -94,13 +105,11 @@ export interface ChartRenderData {
  * They need to be unique, so duplicates are suffixed with zero-width spaces.
  */
 export function getSeriesNames(config: ChartCardConfig, hass: HomeAssistant | undefined): string[] {
-  const seen: Record<string, number> = {};
-  return config.series_in_graph.map((serie, index) => {
-    const name = computeName(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
-    const count = seen[name] || 0;
-    seen[name] = count + 1;
-    return name + '\u200b'.repeat(count);
-  });
+  return uniqueSeriesNames(
+    config.series_in_graph.map((serie, index) =>
+      computeName(index, config.series_in_graph, undefined, hass?.states[serie.entity]),
+    ),
+  );
 }
 
 export function buildChartOption(
@@ -112,6 +121,8 @@ export function buildChartOption(
   let option: any;
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     option = buildTimeseriesOption(config, hass, data);
+  } else if (config.chart_type === 'timeline') {
+    option = buildTimelineOption(config, hass, data);
   } else if (config.chart_type === 'radialBar') {
     option = buildRadialBarOption(config, hass, data);
   } else {
@@ -174,6 +185,8 @@ export function getLegendItems(
   hass: HomeAssistant | undefined,
   data: ChartRenderData,
 ): LegendItem[] {
+  // A timeline shows the name of each series next to its row
+  if (config.chart_type === 'timeline') return [];
   const names = getSeriesNames(config, hass);
   return config.series_in_graph.flatMap((serie, index) =>
     serie.show.in_legend
@@ -448,37 +461,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   }
 
   // Annotations (now marker)
-  if (data.now) {
-    const textColor = computeTextColor(data.now.color);
-    series.push({
-      id: 'annotations',
-      name: 'annotations',
-      type: 'line',
-      data: [],
-      xAxisIndex: 0,
-      yAxisIndex: 0,
-      silent: true,
-      tooltip: { show: false },
-      markLine: {
-        silent: true,
-        animation: false,
-        symbol: ['none', 'none'],
-        lineStyle: { color: data.now.color, type: 'dashed', width: 1 },
-        label: {
-          show: !!data.now.label,
-          // a function so that the label is displayed as it is written (no `{a}` templates)
-          formatter: () => data.now?.label || '',
-          position: 'insideEndTop',
-          color: textColor,
-          backgroundColor: data.now.color,
-          padding: [2, 4],
-          borderRadius: 2,
-          fontSize: 11,
-        },
-        data: [{ xAxis: data.now.x }],
-      },
-    });
-  }
+  if (data.now) series.push(nowMarkerSeries(data.now));
 
   const xFormatter = getXTooltipFormatter(config, hass);
   option.grid = grids;
@@ -514,6 +497,38 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     },
   };
   return option;
+}
+
+/** An empty series that draws the `now` marker, a dashed vertical line */
+function nowMarkerSeries(now: NowMarker): any {
+  return {
+    id: 'annotations',
+    name: 'annotations',
+    type: 'line',
+    data: [],
+    xAxisIndex: 0,
+    yAxisIndex: 0,
+    silent: true,
+    tooltip: { show: false },
+    markLine: {
+      silent: true,
+      animation: false,
+      symbol: ['none', 'none'],
+      lineStyle: { color: now.color, type: 'dashed', width: 1 },
+      label: {
+        show: !!now.label,
+        // a function so that the label is displayed as it is written (no `{a}` templates)
+        formatter: () => now.label || '',
+        position: 'insideEndTop',
+        color: computeTextColor(now.color),
+        backgroundColor: now.color,
+        padding: [2, 4],
+        borderRadius: 2,
+        fontSize: 11,
+      },
+      data: [{ xAxis: now.x }],
+    },
+  };
 }
 
 /* Labels of the points close to the sides of the chart are drawn towards the inside so that they are not cut */
@@ -727,7 +742,8 @@ function buildYAxes(
       gridIndex: 0,
       position,
       offset,
-      show: minimal ? false : yaxis.show === undefined ? true : yaxis.show,
+      // An axis no series uses (e.g. all of them have `in_chart: false`) has nothing to show
+      show: minimal ? false : (yaxis.show === undefined ? true : yaxis.show) && data.seriesYAxisIndex.includes(index),
       scale: !hasColumn,
       // null (and not undefined) so that a previous value is cleared when the option is merged
       min: minMax?.min ?? null,
@@ -767,7 +783,7 @@ function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Ma
 }
 
 /** Each type of series stacks on its own: columns (by `stack_group`) with columns, areas with areas, lines with lines */
-function stackName(serie: ChartCardSeriesConfig, type: string): string {
+export function stackName(serie: ChartCardSeriesConfig, type: string): string {
   if (type === 'bar') return `bar-${serie.stack_group || ''}`;
   return serie.type === 'area' ? 'area' : type;
 }
@@ -1132,6 +1148,147 @@ function getXTooltipFormatter(config: ChartCardConfig, hass: HomeAssistant | und
 }
 
 /* ------------------------------------------------------------------------- */
+/* Timeline                                                                  */
+/* ------------------------------------------------------------------------- */
+
+// Share of the height of a row taken by its bars
+const TIMELINE_BAR_HEIGHT = 0.7;
+// A bar narrower than this has no room for its label
+const TIMELINE_MIN_LABEL_WIDTH = 16;
+
+/*
+  chart_type: timeline: one row per series, drawn against a category axis, and one bar per state, drawn by a custom
+  series. The rows are in the order of the series, from the top.
+*/
+function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): any {
+  const minimal = config.layout === 'minimal';
+  const theme = data.theme;
+  const rows = data.timeline || [];
+  const names = getSeriesNames(config, hass);
+  // a row per series in the chart, even before its states are known
+  const rowNames = names.length ? names : rows.map((row) => row.name);
+  const lang = getLang(config, hass);
+  const hours12 = is12Hour(config, hass);
+  const timeFormatter = getTimeAxisLabelFormatter(lang, hours12);
+  const xFormatter = getXTooltipFormatter(config, hass);
+  const axisLineColor = alpha(theme.text, 0.3);
+  const splitLineColor = alpha(theme.text, 0.12);
+  const halfLabel = Math.ceil(timeLabelWidth(timeFormatter, theme.fontFamily, parse(config.graph_span) || 0) / 2);
+
+  const bars: (TimelinePoint & { row: number })[] = rows.flatMap((row, index) =>
+    row.data.map((point) => ({ ...point, row: index })),
+  );
+
+  const option = baseOption(data, true);
+  option.grid = [
+    {
+      left: minimal ? 0 : GRID_LEFT,
+      right: minimal ? 0 : Math.max(GRID_RIGHT, halfLabel),
+      top: minimal ? 0 : 8,
+      bottom: minimal ? 0 : 4,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+  ];
+  option.xAxis = [
+    {
+      type: 'time',
+      gridIndex: 0,
+      min: data.xMin,
+      max: data.xMax,
+      axisLabel: { show: !minimal, color: theme.text, hideOverlap: true, formatter: timeFormatter },
+      axisLine: { show: !minimal, lineStyle: { color: axisLineColor } },
+      axisTick: { show: !minimal, lineStyle: { color: axisLineColor } },
+      splitLine: { show: !minimal, lineStyle: { type: 'dashed', color: splitLineColor } },
+    },
+  ];
+  option.yAxis = [
+    {
+      type: 'category',
+      gridIndex: 0,
+      inverse: true,
+      show: !minimal,
+      data: rowNames,
+      axisLabel: { color: theme.text, formatter: (name: string) => name.replace(/\u200b/g, '') },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false },
+    },
+  ];
+  const series: any[] = [
+    {
+      id: 'timeline',
+      name: 'timeline',
+      type: 'custom',
+      xAxisIndex: 0,
+      yAxisIndex: 0,
+      // the bars are cut at the edges of the chart in renderItem
+      clip: false,
+      encode: { x: [1, 2], y: 0 },
+      data: bars.map((bar) => [bar.row, bar.y[0], bar.y[1]]),
+      renderItem: (params: any, api: any) => {
+        const bar = bars[params.dataIndex];
+        if (!bar) return null;
+        const start = api.coord([bar.y[0], bar.row]);
+        const end = api.coord([bar.y[1], bar.row]);
+        const height = api.size([0, 1])[1] * TIMELINE_BAR_HEIGHT;
+        const area = params.coordSys;
+        const x1 = Math.max(start[0], area.x);
+        const x2 = Math.min(end[0], area.x + area.width);
+        if (x2 <= x1) return null;
+        const width = x2 - x1;
+        // show.datalabels: the state written on its bars, when it fits. The rows are the series in the chart.
+        const label = !!config.series_in_graph[bar.row]?.show.datalabels && width >= TIMELINE_MIN_LABEL_WIDTH;
+        return {
+          type: 'rect',
+          shape: { x: x1, y: start[1] - height / 2, width, height },
+          style: { fill: bar.fillColor },
+          textContent: label
+            ? {
+                style: {
+                  text: bar.label,
+                  fill: bar.textColor,
+                  fontFamily: theme.fontFamily,
+                  fontSize: 12,
+                  width: width - 6,
+                  overflow: 'truncate',
+                  ellipsis: '…',
+                },
+              }
+            : undefined,
+          textConfig: label ? { position: 'inside' } : undefined,
+        };
+      },
+    },
+  ];
+  if (data.now) series.push(nowMarkerSeries(data.now));
+  option.series = series;
+  option.tooltip = {
+    ...tooltipBase(data),
+    trigger: 'item',
+    formatter: (params: any) => {
+      const bar = params?.seriesId === 'timeline' ? bars[params.dataIndex] : undefined;
+      if (!bar) return '';
+      const [start, end] = bar.y;
+      const duration = prettyPrintTime(Math.round((end - start) / 1000), 'second');
+      return (
+        `<div style="font-weight:500;margin-bottom:4px;">${escapeHtml(bar.x.replace(/\u200b/g, ''))}</div>` +
+        `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
+        `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${bar.fillColor};"></span>` +
+        `<strong>${escapeHtml(bar.label)}</strong></div>` +
+        `<div>${escapeHtml(xFormatter(start))} – ${escapeHtml(xFormatter(end))} (${escapeHtml(duration)})</div>`
+      );
+    },
+  };
+  return option;
+}
+
+/** Default height of a timeline chart, in px: a row per series in the chart, and room for the time axis */
+export function timelineHeight(config: ChartCardConfig): number {
+  return Math.max(config.series_in_graph.length, 1) * TIMELINE_ROW_HEIGHT + TIMELINE_AXIS_HEIGHT;
+}
+
+/* ------------------------------------------------------------------------- */
 /* Helpers                                                                   */
 /* ------------------------------------------------------------------------- */
 
@@ -1215,23 +1372,19 @@ export function mergeEChartsConfig(target: any, source: any): any {
  * A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the card's or
  * ECharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is kept, so that the other
  * values keep their position (and a `null` item leaves the generated one as it is, see `mergeEChartsConfig()`).
+ * The code of `EVAL:` can read `hass` (see `liveHass()`).
  */
-export function evalConfig<T>(config: T): T {
-  return evalValue(config) as T;
+export function evalConfig<T>(config: T, hass?: HomeAssistant): T {
+  return evalValue(config, hass) as T;
 }
 
-function evalValue(value: unknown): unknown {
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed.startsWith('EVAL:')) return value;
-    const eval2 = eval;
-    return eval2(`(${trimmed.slice(5)})`);
-  }
-  if (Array.isArray(value)) return value.map((item) => evalValue(item));
+function evalValue(value: unknown, hass: HomeAssistant | undefined): unknown {
+  if (typeof value === 'string') return evalString(value, hass as HomeAssistant);
+  if (Array.isArray(value)) return value.map((item) => evalValue(item, hass));
   if (!isPlainObject(value)) return value;
   const result: Record<string, unknown> = {};
   Object.entries(value).forEach(([key, item]) => {
-    if (item !== null) result[key] = evalValue(item);
+    if (item !== null) result[key] = evalValue(item, hass);
   });
   return result;
 }
