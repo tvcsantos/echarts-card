@@ -192,7 +192,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | ---- | :--: | :-----: | :---: | ----------- |
 | :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION) |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
-| `name` | string | | v1.0.0 | Override the name of the entity |
+| `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
@@ -210,7 +210,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `transform` | string | | v1.5.0 | Transform your raw data in any way you like. See [transform](#transform-option) |
 | `data_generator` | string | | v1.2.0 | See [data_generator](#data_generator-option) |
 | `statistics` | object | | v2.0.0 | Use HA statistical data (long-term). See [statistics](#statistics-options) |
-| `offset` | string | | v1.3.0 | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information. Valid values are any negative time string, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, ...<br/>With a whole number of days, weeks, months or years, the data is moved by the length of that period just before the start of the graph: with `span: { end: month }`, `-1month` shows last month from the first of this month on (a longer month's last days fall after the end of the graph, and a shorter month stops at its last day), and `-1y` shows last year from the 1st of January. |
+| `offset` | string | | v1.3.0 | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](#group_by-options).<br/>With a whole number of days, weeks, months or years, the data is moved by the length of that period just before the start of the graph: with `span: { end: month }`, `-1month` shows last month from the first of this month on (a longer month's last days fall after the end of the graph, and a shorter month stops at its last day), and `-1y` shows last year from the 1st of January. |
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
@@ -220,6 +220,57 @@ The card strictly validates all the options available (but not for the `echarts_
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
 | `echarts_config` | object | | v3.0.0 | Any [ECharts series option](https://echarts.apache.org/en/option.html#series-line), merged into the options generated for this series. Eg. `lineStyle: { type: dotted }`. With `pie` and `donut`, it is merged into the [data item](https://echarts.apache.org/en/option.html#series-pie.data) of the series instead (eg. `itemStyle`, `label`) |
+
+#### Series names
+
+Since NEXT_VERSION, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
+
+> [!NOTE]
+> This requires Home Assistant 2025.11 or later. On older versions, the card uses the entity's `friendly_name`.
+
+Instead of a fixed text, `name` can be a list of parts. Each part is replaced by the matching name from Home Assistant, and the parts are joined with a space. Parts that don't exist for this entity are skipped.
+
+| Part | Shows |
+| ---- | ----- |
+| `entity` | The name of the entity |
+| `device` | The name of the device the entity belongs to |
+| `parent_device` | The name of the parent device, for entities of a sub-device (for example the power strip of an outlet) |
+| `area` | The name of the area |
+| `floor` | The name of the floor |
+| `text` | Your own text, set with `text:` |
+
+```yaml
+type: custom:echarts-card
+series:
+  - entity: sensor.living_room_temperature
+    name:
+      - type: area
+      - type: entity
+  - entity: sensor.bedroom_temperature
+    name:
+      - type: text
+        text: Temperature in
+      - type: area
+  - entity: sensor.outside_temperature
+    name:
+      type: device
+```
+
+This is the same format the Home Assistant card editor uses for names, so you can copy a `name` from the YAML of another card. In `all_series_config`, it gives every series a name built the same way, from its own entity:
+
+```yaml
+type: custom:echarts-card
+all_series_config:
+  name:
+    - type: area
+series:
+  - entity: sensor.living_room_temperature
+  - entity: sensor.bedroom_temperature
+  - entity: sensor.outside_temperature
+    name: Outside
+```
+
+A `name` in a series replaces the one from `all_series_config`.
 
 ### series' `show` Options
 
@@ -236,7 +287,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
 | `hidden_by_default` | boolean | `false` | v1.6.0 | See [experimental](#hidden_by_default-experimental-feature) |
-| `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value on top of the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. |
+| `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since NEXT_VERSION, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
 | `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
 | `offset_in_name` | boolean | `true` | v1.8.0 | If `true`, it appends the offset information to the name of the series. If `false`, it doesn't |
 | `unit` | boolean or string | `true` | NEXT_VERSION | If `false`, the unit won't be displayed. If set to `before_value`, the unit will be displayed in front of the value. Does nothing when `as_duration` is set |
@@ -314,6 +365,8 @@ series:
 
 Since NEXT_VERSION, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
 
+![rangeArea](docs/range_area.png)
+
 ```yaml
 type: custom:echarts-card
 graph_span: 14d
@@ -327,6 +380,10 @@ series:
     opacity: 0.3
     statistics:
       period: day
+    # The mean below already shows the value
+    show:
+      in_header: false
+      legend_value: false
   - entity: sensor.outside_temperature
     name: Mean
     statistics:
@@ -409,9 +466,9 @@ The position of the marker will only update when the card updates (state change 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
 | `func` | string | `raw` | v1.0.0 | See [func](#func-options) |
-| `duration` | string | `1h` | v1.0.0 | If `func` is **not** `raw` only. It builds buckets of states over a `duration`. Eg of valid values: `2h`, `1d`, `10s`, `25min`, `1h30`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `2w`, `1month`, `3mo`, `1y`) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use [`span`](#span-options) to start them on the first of the month, eg. `span: { end: month }` with `graph_span: 1y` gives one bucket per month of the year. |
+| `duration` | string | `1h` | v1.0.0 | If `func` is **not** `raw` only. It builds buckets of states over a `duration`. Eg of valid values: `2h`, `1d`, `10s`, `25min`, `1h30`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `2w`, `1month`, `3mo`, `1y`) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use [`span`](#span-options) to start them on the first of the month, eg. `span: { end: month }` with `graph_span: 1y` gives one bucket per month of the year.<br/>To shift the buckets (eg. 30min buckets from hh:15 to hh:45 instead of hh:00 to hh:30), move the end of the graph with `span: { end: hour, offset: +15min }`. For a single series, set its own `offset: +15min` with the same `time_delta: +15min`, so that its points are drawn at their real time. |
 | `fill` | string | `last` | v1.0.0 | If `func` is **not** `raw` only. If there is any missing value in the buckets of history data (grouped by duration), `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null` |
-| `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last value from the previous bucket of data. Mostly useful only with `func: diff` |
+| `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last value from the previous bucket of data. Mostly useful only with `func: diff` and `func: increase` |
 | `align` | string | `start` | NEXT_VERSION | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
 
 ### `func` Options
@@ -428,6 +485,7 @@ The position of the marker will only update when the card updates (state change 
 | `median` | v1.0.0 | Will return the median of all the states in each bucket |
 | `delta` | v1.0.0 | Will return the delta between the biggest and smallest state in each bucket |
 | `diff` | v1.4.0 | Will return the difference between the last and the first entry in the bucket |
+| `increase` | NEXT_VERSION | For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with `start_with_last: true` to also count what happened between two buckets |
 
 ### `chart_type` Options
 

@@ -40,7 +40,7 @@ import {
 } from './utils';
 import echarts, { ECharts } from './echarts';
 import { stylesCard } from './styles';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   BRUSH_HEIGHT,
   buildChartOption,
@@ -57,6 +57,11 @@ import {
 } from './chart-options';
 import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import { historyState, legendStates, rawState } from './series-state';
+import { nextUpdate } from './next-update';
+import { entityNameFormatterChanged, withSeriesName } from './entity-name';
+import { getEntitySuggestion } from './entity-suggestion';
+import { actionConfig } from './actions';
+import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
 import GraphEntry from './graphEntry';
 import {
   headerActions,
@@ -78,7 +83,6 @@ import { validateTooltipDateFormat } from './tooltip-date-format';
 import { timeAxisMin } from './time-axis';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
 import {
-  ActionConfig,
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
@@ -117,7 +121,13 @@ console.info(
 declare global {
   interface Window {
     // Cards listed in the dashboard's card picker
-    customCards?: { type: string; name: string; preview?: boolean; description?: string }[];
+    customCards?: {
+      type: string;
+      name: string;
+      preview?: boolean;
+      description?: string;
+      getEntitySuggestion?: typeof getEntitySuggestion;
+    }[];
   }
 }
 
@@ -137,10 +147,6 @@ function historyMinMax(graph: GraphEntry | undefined): MinMax {
   return min <= max ? { min, max } : {};
 }
 
-// The entity an action applies to, when the action sets one
-function actionEntity(action: ActionConfig | undefined): string | undefined {
-  return action && 'entity' in action ? action.entity : undefined;
-}
 
 localForage.config({
   name: 'echarts-card',
@@ -199,7 +205,7 @@ class ChartsCard extends LitElement {
 
   @property({ attribute: false }) private _config?: ChartCardConfig;
 
-  private _entities: HassEntity[] = [];
+  private _entities: HassEntityState[] = [];
 
   // The hass Home Assistant gave the card. `_hass` is the same, with the statistic entities added.
   private _sourceHass?: HomeAssistant;
@@ -298,6 +304,13 @@ class ChartsCard extends LitElement {
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
 
+  // An entity changed state while an update ran: update again once it is over
+  private _stateChanged = false;
+
+  // The y axis of each series in the chart (by position in series_in_graph) and the plot area, as last drawn:
+  // the extrema labels go below the line only where they fit above the x axis
+  private _extremaPlots: (ExtremaPlot | undefined)[] = [];
+
   public connectedCallback() {
     super.connectedCallback();
     if (this._config && this._hass && !this._loaded) {
@@ -376,6 +389,8 @@ class ChartsCard extends LitElement {
 
   public set hass(hass: HomeAssistant) {
     const previousStates = this._hass?.states;
+    // A rename of an entity, device or area changes the names, not the states
+    const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
@@ -387,7 +402,7 @@ class ChartsCard extends LitElement {
       if (graph) graph.hass = hass;
     });
 
-    let updated = false;
+    let updated = namesChanged;
     let rawHeaderStatesUpdated = false;
     this._config.series.forEach((serie, index) => {
       const entityState = (hass && hass.states[serie.entity]) || undefined;
@@ -414,16 +429,15 @@ class ChartsCard extends LitElement {
     }
     if (updated) {
       this._entities = [...this._entities];
-      if (!this._updating && !this._config.update_interval) {
-        if (!this._dataLoaded) {
-          this._firstDataLoad();
-        } else if (!this._rangeEnded()) {
-          this._updating = true;
-          // give time to HA's recorder component to write the data in the history
-          setTimeout(() => {
-            this._updateData();
-          }, this._updateDelay);
-        }
+      if (this._config.update_interval) {
+        // The interval updates the data
+      } else if (this._updating) {
+        // The update that runs may have fetched the history before this change
+        this._stateChanged = true;
+      } else if (!this._dataLoaded) {
+        this._firstDataLoad();
+      } else if (!this._rangeEnded()) {
+        this._updateAfterDelay();
       }
     }
     if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
@@ -473,6 +487,8 @@ class ChartsCard extends LitElement {
   private _destroyCharts() {
     this._evalPending = undefined;
     this._rerunUpdate = false;
+    this._stateChanged = false;
+    this._extremaPlots = [];
     this._lastRenderData = undefined;
     this._lastSpan = undefined;
     this._rangeHiddenSeries = [];
@@ -562,7 +578,10 @@ class ChartsCard extends LitElement {
     if (configDup.all_series_config) {
       configDup.series.forEach((serie, index) => {
         const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-        configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
+        configDup.series[index] = withSeriesName(
+          mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig,
+          serie,
+        );
       });
     }
     const timelineError = timelineConfigError(configDup);
@@ -1122,7 +1141,7 @@ class ChartsCard extends LitElement {
                         : ''}
                     </div>`}
                 ${serie.show.name_in_header
-                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
+                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._hass, this._entities[index])}</div>`
                   : ''}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
@@ -1451,12 +1470,26 @@ class ChartsCard extends LitElement {
       // (update_interval, state change) will ever run again.
       if (this._chart === chart) {
         this._updating = false;
-        if (this._rerunUpdate) {
+        const next = nextUpdate({
+          moved: this._rerunUpdate,
+          stateChanged: this._stateChanged,
+          rangeEnded: this._stateChanged && this._rangeEnded(),
+          evalPending: this._evalPending,
+        });
+        if (next === 'now') {
           // The arrows moved the chart while this update ran
           this._rerunUpdate = false;
           this._updating = true;
           this._updateData();
-        } else if (this._evalPending) this._refreshForEval(this._evalPending);
+        } else if (next === 'delayed') {
+          this._stateChanged = false;
+          // That update refreshes the data for the `EVAL:` code too: only the redraw is left
+          if (this._evalPending) this._evalPending = 'redraw';
+          this._updateAfterDelay();
+        } else {
+          this._stateChanged = false;
+          if (next) this._refreshForEval(next);
+        }
       }
     }
   }
@@ -1471,6 +1504,37 @@ class ChartsCard extends LitElement {
         : getLegendItems(this._config, this._hass, renderData);
     // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates
     this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+    this._placeExtremaLabels(renderData);
+  }
+
+  /*
+    The extrema labels go below the line only if they fit above the x axis, which depends on the y axes ECharts
+    picks while drawing: once drawn, place them again and draw them again if they moved.
+  */
+  private _placeExtremaLabels(renderData: ChartRenderData) {
+    if (!this._chart || !this._config || !this._lastSpan) return;
+    if (!this._config.series_in_graph.some((serie) => serie.show.extremas)) return;
+    this._extremaPlots = this._drawnExtremaPlots();
+    const markPoints = this._computeMinMaxPointsAnnotations(this._lastSpan.start, this._lastSpan.end, renderData.theme);
+    if (JSON.stringify(markPoints) === JSON.stringify(renderData.markPoints)) return;
+    renderData.markPoints = markPoints;
+    const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
+    this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+  }
+
+  // The y axis each series of the chart is drawn on, with the plot area: undefined before the chart is drawn
+  private _drawnExtremaPlots(): (ExtremaPlot | undefined)[] {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const model = (this._chart as any)?.getModel?.();
+    const rect = model?.getComponent('grid', 0)?.coordinateSystem?.getRect?.();
+    if (!model || !rect) return [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const axes = (this._config?.series_in_graph || []).map((_, index): any => {
+      const axis = model.getComponent('yAxis', this._seriesYAxisIndex[index] || 0)?.axis;
+      const extent = axis?.scale?.getExtent?.();
+      return extent ? { min: extent[0], max: extent[1], reversed: !!axis.inverse } : undefined;
+    });
+    return axes.map((_, index) => extremaPlot(axes, index, rect.height, rect.y));
   }
 
   /*
@@ -1488,6 +1552,12 @@ class ChartsCard extends LitElement {
     } catch (err) {
       log(err);
     }
+  }
+
+  // An entity changed state: update the data once Home Assistant's recorder has written it in the history
+  private _updateAfterDelay() {
+    this._updating = true;
+    setTimeout(() => this._updateData(), this._updateDelay);
   }
 
   private _chartTime(ts: number): number {
@@ -1601,6 +1671,8 @@ class ChartsCard extends LitElement {
               serie.invert,
               sameDay,
               withTime,
+              'min',
+              this._extremaPlots[index],
             ),
           );
         }
@@ -1617,6 +1689,8 @@ class ChartsCard extends LitElement {
               serie.invert,
               sameDay,
               withTime,
+              'max',
+              this._extremaPlots[index],
             ),
           );
         }
@@ -1635,10 +1709,16 @@ class ChartsCard extends LitElement {
     invert = false,
     sameDay: boolean,
     withTime: boolean,
+    which: 'min' | 'max',
+    plot?: ExtremaPlot,
   ) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const points: any[] = [];
     const coord = [this._chartTime(offset ? value[0] - offset : value[0]), invert && value[1] ? -value[1] : value[1]];
+    // Under the lowest point of a line and over its highest one, so that the labels don't cover the line around it,
+    // unless they don't fit there. The time label is past the value label.
+    const below = extremaLabelOffsets(coord[1], extremaOnLowSide(which, serie, coord[1]), withTime, plot).value > 0;
+    const position = below ? 'bottom' : 'top';
     points.push({
       coord,
       symbol: 'circle',
@@ -1646,7 +1726,7 @@ class ChartsCard extends LitElement {
       itemStyle: { color: theme.background, borderColor: bgColor, borderWidth: 2 },
       label: {
         show: true,
-        position: 'top',
+        position,
         distance: 6,
         formatter: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) || '',
         color: txtColor,
@@ -1678,7 +1758,7 @@ class ChartsCard extends LitElement {
         symbolSize: 0,
         label: {
           show: true,
-          position: 'top',
+          position,
           distance: 26,
           formatter: `${Intl.DateTimeFormat(lang, options).format(this._chartTime(value[0]))}`,
           color: txtColorTime,
@@ -1849,8 +1929,8 @@ class ChartsCard extends LitElement {
   private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
     const hass = this._hass as
       | (HomeAssistant & {
-          formatEntityState?: (stateObj: HassEntity, state?: string) => string;
-          formatEntityAttributeValue?: (stateObj: HassEntity, attribute: string, value?: unknown) => string;
+          formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
+          formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
         })
       | undefined;
     const stateObj = hass?.states[serie.entity];
@@ -1946,43 +2026,16 @@ class ChartsCard extends LitElement {
     actions: ActionsConfig | undefined,
     entity: string,
   ) {
-    const hass = this._hass;
-    if (ev.detail?.action && hass) {
-      const configDup: ActionsConfig = actions ? JSON.parse(JSON.stringify(actions)) : {};
-
-      switch (ev.detail.action) {
-        case 'tap':
-        case 'hold':
-        case 'double_tap':
-          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]) || entity;
-          handleAction(this, hass, configDup, ev.detail.action);
-          break;
-        default:
-          break;
-      }
-    }
-    return;
+    const action = ev.detail?.action;
+    if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
+    handleAction(this, this._hass, actionConfig(actions, action, entity, this._hass.user?.id), action);
   }
 
   private _handleTitleAction(ev: CustomEvent<ActionHandlerDetail | undefined>) {
-    const hass = this._hass;
-    if (ev.detail?.action && hass) {
-      const configDup: ActionsConfig = this._config?.header?.title_actions
-        ? JSON.parse(JSON.stringify(this._config?.header?.title_actions))
-        : {};
-
-      switch (ev.detail.action) {
-        case 'tap':
-        case 'hold':
-        case 'double_tap':
-          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]);
-          handleAction(this, hass, configDup, ev.detail.action);
-          break;
-        default:
-          break;
-      }
-    }
-    return;
+    const action = ev.detail?.action;
+    if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
+    const config = actionConfig(this._config?.header?.title_actions, action, undefined, this._hass.user?.id);
+    handleAction(this, this._hass, config, action);
   }
 
   public getCardSize(): number {
@@ -2002,7 +2055,7 @@ class ChartsCard extends LitElement {
   }
 
   static getStubConfig(hass: HomeAssistant, entities: string[], entitiesFallback: string[]) {
-    const entityFilter = (stateObj: HassEntity): boolean => {
+    const entityFilter = (stateObj: HassEntityState): boolean => {
       return !isNaN(Number(stateObj.state));
     };
     const _arrayFilter = <T>(array: T[], conditions: Array<(value: T) => boolean>, maxSize: number): T[] => {
@@ -2035,7 +2088,7 @@ class ChartsCard extends LitElement {
       entities: string[],
       entitiesFallback: string[],
       includeDomains?: string[],
-      entityFilter?: (stateObj: HassEntity) => boolean,
+      entityFilter?: (stateObj: HassEntityState) => boolean,
     ) => {
       const conditions: Array<(value: string) => boolean> = [];
 
@@ -2110,6 +2163,7 @@ window.customCards.push({
   name: 'ECharts Card',
   preview: true,
   description: 'A graph card based on Apache ECharts',
+  getEntitySuggestion,
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,4 +1,4 @@
-import { HassEntities } from 'home-assistant-js-websocket';
+import { HassEntityStates } from 'home-assistant-js-websocket';
 import { HomeAssistant } from 'custom-card-helpers';
 
 // The `hass` that the code of `EVAL:` sees, and the entities it read through `hass.states`.
@@ -9,13 +9,13 @@ export interface TrackedHass {
 
 // `EVAL:` code runs once, maybe before the card has received hass. The `hass` it gets reads the card's hass
 // of the moment instead, so that a function such as a formatter sees the current states each time
-// ApexCharts calls it. Before the card has one, it has no keys.
+// ECharts calls it. Before the card has one, it has no keys.
 // Each entity read through `hass.states` (a key with a dot, like button-card) is added to `entities`, so that
 // the card can redraw the chart when one of them changes.
 export function liveHass(getHass: () => HomeAssistant | undefined): TrackedHass {
   const entities = new Set<string>();
-  const currentStates = (): HassEntities | undefined => getHass()?.states;
-  const states = new Proxy({} as HassEntities, {
+  const currentStates = (): HassEntityStates | undefined => getHass()?.states;
+  const states = new Proxy({} as HassEntityStates, {
     get: (_, key) => {
       if (typeof key === 'string' && key.includes('.')) entities.add(key);
       const current = currentStates();
@@ -51,8 +51,8 @@ function describe(target: object, key: string | symbol): PropertyDescriptor | un
 // with them yet.
 export function trackedEntityChanged(
   entities: Set<string>,
-  previous: HassEntities | undefined,
-  current: HassEntities | undefined,
+  previous: HassEntityStates | undefined,
+  current: HassEntityStates | undefined,
 ): boolean {
   if (!previous || !current || previous === current) return false;
   for (const entity of entities) {

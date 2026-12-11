@@ -139,3 +139,4 @@ export function applyYAxisBound(isMin: boolean, value: number, bound: YAxisBound
 export function yAxisBound(yaxis: ChartCardYAxis, isMin: boolean): YAxisBound {
   return (isMin ? yaxis.min_bound : yaxis.max_bound) ?? { type: minmax_type.AUTO };
 }
+

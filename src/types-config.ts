@@ -141,10 +141,17 @@ export type ChartCardStartEnd = 'minute' | 'hour' | 'day' | 'week' | 'month' | '
 
 export type StatisticsPeriod = '5minute' | 'hour' | 'day' | 'week' | 'month';
 
+// A part of a name, as in the Home Assistant card editor: the entity, device, area or floor name, or a text
+export type EntityNameItem =
+  | { type: 'entity' | 'device' | 'parent_device' | 'area' | 'floor' }
+  | { type: 'text'; text: string };
+
+export type EntityName = string | EntityNameItem | EntityNameItem[];
+
 export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
-  name?: string;
+  name?: EntityName;
   type?: 'line' | 'column' | 'area' | 'rangeArea';
   stack_group?: string;
   color?: string;
@@ -219,7 +226,7 @@ export type GroupByFill = 'null' | 'last' | 'zero';
 
 export type GroupByAlign = 'start' | 'middle' | 'end';
 
-export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff';
+export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff' | 'increase';
 
 export interface ChartCardHeaderExternalConfig {
   show?: boolean;
