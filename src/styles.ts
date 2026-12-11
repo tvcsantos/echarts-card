@@ -13,7 +13,8 @@ export const stylesCard: CSSResultGroup = css`
   .wrapper {
     display: grid;
     grid-template-areas: 'header' 'range' 'graph';
-    /* never wider than the card, even with long texts (title, states, legend) */
+    /* minmax(0, …): a plain 1fr can't get narrower than its widest item, so a range selector, title or legend wider than
+       the card would make the column, and the chart in it, wider than the card */
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: min-content min-content 1fr;
   }
@@ -32,9 +33,11 @@ export const stylesCard: CSSResultGroup = css`
     grid-area: graph;
     display: flex;
     flex-direction: column;
+    /* A grid item doesn't shrink below its content by default: without this, a chart drawn wider once
+       keeps that width and the card cuts off its right side */
+    min-width: 0;
   }
   ha-card.section #graph-wrapper {
-    min-width: 0;
     min-height: 0;
   }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from './const';
 import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from './types';
@@ -271,6 +271,79 @@ describe('GraphEntry aggregations with null values', () => {
   });
 });
 
+describe('GraphEntry group_by functions', () => {
+  const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
+
+  // func, then its result for [3, 8, 1, 6], for an empty bucket and for [null, 4, null, 2]
+  it.each([
+    ['avg', 4.5, null, 3],
+    ['max', 8, null, 4],
+    ['min', 1, null, 2],
+    // first and last don't skip nulls
+    ['first', 3, null, null],
+    ['last', 6, null, 2],
+    ['sum', 18, 0, 10],
+    ['median', 4.5, null, 3],
+    ['delta', 7, null, 2],
+    ['diff', 3, null, -2],
+    // 8 -> 1 and 4 -> 2 are resets
+    ['increase', 11, null, 2],
+  ])('%s', (func, values, empty, withNulls) => {
+    const entry = makeEntry({ func });
+    expect(entry._func(p([3, 8, 1, 6]))).toBe(values);
+    expect(entry._func(p([]))).toBe(empty);
+    expect(entry._func(p([null, 4, null, 2]))).toBe(withNulls);
+  });
+});
+
+describe('GraphEntry increase (counters that reset)', () => {
+  const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
+  const entry = makeEntry();
+
+  it('is last - first when the counter does not reset', () => {
+    expect(entry._increase(p([10, 12, 15]))).toBe(5);
+  });
+
+  it('adds the new value after each reset', () => {
+    expect(entry._increase(p([10, 20, 0, 5]))).toBe(15);
+    expect(entry._increase(p([10, 20, 0, 5, 0, 3]))).toBe(18);
+    // the counter restarted and already counted 2 before its first state
+    expect(entry._increase(p([90, 100, 2, 4]))).toBe(14);
+  });
+
+  it('is not fooled by a small dip, like Home Assistant (a drop of less than 10%)', () => {
+    expect(entry._increase(p([100, 99.5, 101]))).toBe(1);
+  });
+
+  it('skips nulls, and is null without values', () => {
+    expect(entry._increase(p([null, 10, null, 0, 4]))).toBe(4);
+    expect(entry._increase(p([null]))).toBeNull();
+    expect(entry._increase(p([]))).toBeNull();
+    expect(entry._increase(p([7]))).toBe(0);
+  });
+
+  it('counts a reset at the start of a bucket with start_with_last', () => {
+    const e = makeEntry({ func: 'increase', start_with_last: true });
+    const buckets = bucketize(e, [
+      [T0 + HOUR, 50],
+      [T0 + 1.5 * HOUR, 60],
+      // the counter resets between the buckets
+      [T0 + 2.25 * HOUR, 3],
+      [T0 + 2.5 * HOUR, 8],
+    ]);
+    expect(buckets.slice(0, 2).map((b) => e._increase(b.data))).toEqual([10, 8]);
+    // without start_with_last, the 3 counted before the second bucket's first state is lost
+    const plain = makeEntry({ func: 'increase' });
+    const plainBuckets = bucketize(plain, [
+      [T0 + HOUR, 50],
+      [T0 + 1.5 * HOUR, 60],
+      [T0 + 2.25 * HOUR, 3],
+      [T0 + 2.5 * HOUR, 8],
+    ]);
+    expect(plainBuckets.slice(0, 2).map((b) => plain._increase(b.data))).toEqual([10, 5]);
+  });
+});
+
 describe('GraphEntry data_generator errors', () => {
   it('names the generator in the error', async () => {
     const entry = makeEntry({}, { data_generator: 'throw new TypeError("boom");' });
@@ -518,5 +591,179 @@ describe('GraphEntry rangeArea from statistics', () => {
       min: [T0 + HOUR, 12],
       max: [T0 + HOUR, 25],
     });
+  });
+});
+
+describe('GraphEntry.nowValue', () => {
+  const withHistory = (data: EntityCachePoints) => {
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = data;
+    return entry;
+  };
+  const points: EntityCachePoints = [
+    [T0, 1],
+    [T0 + HOUR, 2],
+    [T0 + 2 * HOUR, 3],
+  ];
+
+  it('before now: the value of the last point before now, with points after it', () => {
+    expect(withHistory(points).nowValue(T0 + 1.5 * HOUR, true)).toBe(2);
+  });
+
+  it('before now: the last value when every point is before now (statistics, a past window)', () => {
+    expect(withHistory(points).nowValue(T0 + 5 * HOUR, true)).toBe(3);
+  });
+
+  it('before now: the value of a point exactly at now', () => {
+    expect(withHistory(points).nowValue(T0 + HOUR, true)).toBe(2);
+  });
+
+  it('before now: null when every point is after now', () => {
+    expect(withHistory(points).nowValue(T0 - HOUR, true)).toBeNull();
+  });
+
+  it('after now: the first point after now, null when there is none', () => {
+    expect(withHistory(points).nowValue(T0 + 1.5 * HOUR, false)).toBe(3);
+    expect(withHistory(points).nowValue(T0 + 5 * HOUR, false)).toBeNull();
+  });
+});
+
+describe('GraphEntry transform', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const states = [1, 2, 3].map((value, i) => ({
+    state: `${value}`,
+    attributes: { scale: 10 },
+    last_changed: iso(T0 + i * HOUR),
+    last_updated: iso(T0 + i * HOUR),
+  }));
+
+  function transformEntry(transform: string) {
+    const entry = makeEntry({ func: 'raw' }, { transform });
+    entry.hass = {
+      states: { 'sensor.test': { state: '3', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      offset: 1,
+      callApi: async () => [states],
+    };
+    return entry;
+  }
+
+  it('gets the state, hass and the history entry', async () => {
+    const entry = transformEntry('return x * entity.attributes.scale + hass.offset;');
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.history.map((point: [number, number]) => point[1])).toEqual([11, 21, 31]);
+  });
+
+  it('is compiled once, not for every point', async () => {
+    const spy = vi.spyOn(globalThis, 'Function');
+    try {
+      const entry = transformEntry('return x * 2;');
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(entry.history.map((point: [number, number]) => point[1])).toEqual([2, 4, 6]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('GraphEntry history request', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  async function requestOf(extra: Record<string, unknown>): Promise<string> {
+    const entry = makeEntry({ func: 'raw' }, extra);
+    const calls: string[] = [];
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: { a: 1 }, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async (_method: string, url: string) => {
+        calls.push(url);
+        return [[{ state: '1', attributes: { a: 1 }, last_changed: iso(T0), last_updated: iso(T0) }]];
+      },
+    };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    return calls[0];
+  }
+  const lean = /[?&]no_attributes(&|$)/;
+  const minimal = /[?&]minimal_response(&|$)/;
+
+  it('leaves the attributes out when it only reads the state', async () => {
+    expect(await requestOf({})).toMatch(lean);
+  });
+
+  it('the same for a timeline', async () => {
+    expect(await requestOf({ timeline: true })).toMatch(lean);
+  });
+
+  it('asks for the attributes for an attribute', async () => {
+    expect(await requestOf({ attribute: 'a' })).not.toMatch(lean);
+  });
+
+  it('asks for the attributes for a transform, which gets the whole entry', async () => {
+    expect(await requestOf({ transform: 'return x;' })).not.toMatch(lean);
+  });
+
+  it('never asks for a minimal response, which drops the entries repeating the same state', async () => {
+    for (const extra of [{}, { timeline: true }, { attribute: 'a' }, { transform: 'return x;' }]) {
+      expect(await requestOf(extra)).not.toMatch(minimal);
+    }
+  });
+});
+
+describe('GraphEntry updates that overlap', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  // A series whose history requests only answer when the test says so
+  function slowEntry() {
+    const entry = makeEntry({ func: 'raw' });
+    const pending: { url: string; answer: (value: unknown) => void; fail: (error: Error) => void }[] = [];
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: (_method: string, url: string) =>
+        new Promise((answer, fail) => pending.push({ url, answer, fail })),
+    };
+    const answer = async (index: number, value: number) => {
+      // Let the request be made first
+      for (let i = 0; i < 10 && !pending[index]; i++) await Promise.resolve();
+      pending[index].answer([[{ state: `${value}`, attributes: {}, last_changed: iso(T0), last_updated: iso(T0) }]]);
+    };
+    return { entry, pending, answer };
+  }
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('an update asked for while another runs loads its data after it, instead of being skipped', async () => {
+    const { entry, pending, answer } = slowEntry();
+    const first = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    const second = entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+    await flush();
+    // One request at a time
+    expect(pending).toHaveLength(1);
+    await answer(0, 1);
+    expect(await first).toBe(true);
+    await flush();
+    expect(pending).toHaveLength(2);
+    // The second one with its own dates
+    expect(pending[1].url).toContain(`end_time=${iso(T0 + 2 * HOUR)}`);
+    await answer(1, 2);
+    expect(await second).toBe(true);
+    expect(entry.history).toEqual([[T0, 2]]);
+  });
+
+  it('a failed update doesn\'t stop the next ones', async () => {
+    const { entry, pending, answer } = slowEntry();
+    const first = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    const second = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    await flush();
+    pending[0].fail(new Error('connection lost'));
+    await expect(first).rejects.toThrow('connection lost');
+    await flush();
+    await answer(1, 3);
+    expect(await second).toBe(true);
+    expect(entry.history).toEqual([[T0, 3]]);
   });
 });

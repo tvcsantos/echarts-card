@@ -14,7 +14,7 @@ import {
 import { isUsingServerTimezone, log } from './utils';
 import { bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import localForage from 'localforage';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
 import SparkMD5 from 'spark-md5';
@@ -30,6 +30,9 @@ interface StateEntryCache {
   last_fetched: Date;
   data: StatePoint[];
 }
+
+// A series' `transform` code: the state, hass and the history entry give the value
+type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState) => number | null;
 
 // Where a statistic is drawn with `align: middle` (the default): the middle of its period, in ms
 const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
@@ -74,9 +77,10 @@ export default class GraphEntry {
 
   private _entityID: string;
 
-  private _entityState?: HassEntity;
+  private _entityState?: HassEntityState;
 
-  private _updating = false;
+  // The update of the data that runs, or the last one
+  private _queue: Promise<unknown> = Promise.resolve();
 
   private _cache: boolean;
 
@@ -89,6 +93,9 @@ export default class GraphEntry {
   private _groupByDuration: Duration;
 
   private _md5Config: string;
+
+  // The series' `transform`, compiled once: it runs for every point of the history
+  private _transform?: Transform;
 
   constructor(
     index: number,
@@ -107,6 +114,7 @@ export default class GraphEntry {
       median: this._median,
       delta: this._delta,
       diff: this._diff,
+      increase: this._increase,
     };
     this._cache = config.statistics ? false : cache;
     this._entityID = config.entity;
@@ -158,7 +166,8 @@ export default class GraphEntry {
     if (this.history.length === 0) return null;
     const index = this.history.findIndex((point, index, arr) => {
       if (!before && point[0] > now) return true;
-      if (before && point[0] < now && arr[index + 1] && arr[index + 1][0] > now) return true;
+      // The point in effect at now: the last one, when the data stops before now
+      if (before && point[0] <= now && (!arr[index + 1] || arr[index + 1][0] > now)) return true;
       return false;
     });
     if (index === -1) return null;
@@ -214,7 +223,7 @@ export default class GraphEntry {
   }
 
   // The state, or the attribute when the series has one, of a history entry or of the entity
-  private _rawState(item: HassHistoryEntry | HassEntity): unknown {
+  private _rawState(item: HassHistoryEntry | HassEntityState): unknown {
     return this._config.attribute ? item.attributes?.[this._config.attribute] : item.state;
   }
 
@@ -224,16 +233,15 @@ export default class GraphEntry {
   }
 
   public async _updateHistory(start: Date, end: Date): Promise<boolean> {
-    if (!this._entityState || this._updating) return false;
-    this._updating = true;
-    try {
-      if (this._config.timeline) return await this._fetchStates(start, end);
-      return await this._fetchAndComputeHistory(start, end);
-    } finally {
-      // Always clear the flag, even if a fetch failed (network drop, HA
-      // restart...). Otherwise this series would never update again.
-      this._updating = false;
-    }
+    if (!this._entityState) return false;
+    // An update asked for while another one runs (the card rebuilt while loading) waits for it, then loads its own
+    // data: two at once would mix their results, and one turned away would leave its chart without data.
+    // A failed update (network drop, HA restart...) doesn't stop the next ones.
+    const update = this._queue
+      .catch(() => undefined)
+      .then(() => (this._config.timeline ? this._fetchStates(start, end) : this._fetchAndComputeHistory(start, end)));
+    this._queue = update;
+    return update;
   }
 
   private async _fetchAndComputeHistory(start: Date, end: Date): Promise<boolean> {
@@ -461,12 +469,9 @@ export default class GraphEntry {
   }
 
   private _applyTransform(value: unknown, historyItem: HassHistoryEntry | StatisticValue): number | null {
-    return new Function('x', 'hass', 'entity', `'use strict'; ${this._config.transform}`).call(
-      this,
-      value,
-      this._hass,
-      historyItem,
-    );
+    // Compiled on first use, not in the constructor: a mistake in the code shows when the data loads, as it always did
+    this._transform ??= new Function('x', 'hass', 'entity', `'use strict'; ${this._config.transform}`) as Transform;
+    return this._transform.call(this, value, this._hass, historyItem);
   }
 
   private async _fetchRecent(
@@ -480,6 +485,10 @@ export default class GraphEntry {
     if (end) url += `&end_time=${end.toISOString()}`;
     if (skipInitialState) url += '&skip_initial_state';
     url += '&significant_changes_only=0';
+    // The attributes are only read for an attribute or by the transform (which gets the whole entry): they can be
+    // large (lists of prices, forecasts) and come with every state. Not `minimal_response`: it drops the entries
+    // that repeat the same state, which the lines and `group_by` count.
+    if (!this._config.attribute && !this._config.transform) url += '&no_attributes';
     return this._hass?.callApi('GET', url);
   }
 
@@ -657,6 +666,17 @@ export default class GraphEntry {
     const first = this._first(noNulls);
     const last = this._last(noNulls);
     return first === null || last === null ? null : last - first;
+  }
+
+  // Like Home Assistant's `total_increasing` sensors: a drop of more than 10% is a reset, counted from 0
+  private _increase(items: EntityCachePoints): number | null {
+    const values = this._filterNulls(items).map(([, value]) => value);
+    if (values.length === 0) return null;
+    let increase = 0;
+    for (let i = 1; i < values.length; i++) {
+      increase += values[i] < 0.9 * values[i - 1] ? values[i] : values[i] - values[i - 1];
+    }
+    return increase;
   }
 
   private _filterNulls(items: EntityCachePoints): [number, number][] {

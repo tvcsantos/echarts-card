@@ -114,7 +114,7 @@ export interface TimelineRowData {
 export function getSeriesNames(config: ChartCardConfig, hass: HomeAssistant | undefined): string[] {
   return uniqueSeriesNames(
     config.series_in_graph.map((serie, index) =>
-      computeName(index, config.series_in_graph, undefined, hass?.states[serie.entity]),
+      computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
     ),
   );
 }

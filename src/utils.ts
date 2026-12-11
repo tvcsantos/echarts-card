@@ -1,4 +1,4 @@
-import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
@@ -6,6 +6,7 @@ import {
   ChartCardPrettyTime,
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
+  EntityNameItem,
 } from './types-config';
 import {
   DEFAULT_FLOAT_PRECISION,
@@ -24,7 +25,7 @@ import {
   NO_VALUE,
 } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
-import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
+import { QUOTE_DECIMAL } from './types-ha';
 
 export function log(message: unknown): void {
   console.warn('echarts-card: ', message);
@@ -62,20 +63,46 @@ export function mergeDeep(target: unknown, source: unknown): unknown {
   return target;
 }
 
+// Whether Home Assistant's `version` (`2025.11.0`, `2026.1.0b2`, ...) is at least `major`.`minor`
+export function atLeastVersion(version: string, major: number, minor: number): boolean {
+  const [haMajor, haMinor] = version.split('.', 2).map(Number);
+  return haMajor > major || (haMajor === major && haMinor >= minor);
+}
+
+// The name of an entity the way the Home Assistant cards show it: built from the entity, device, area and floor
+// names, or from the parts in `name`. Home Assistant knows `formatEntityName` with parts since 2025.11: before
+// that, the friendly name. Parts that are all text need no entity.
+export function formatEntityName(
+  hass: HomeAssistant | undefined,
+  entity: HassEntityState | undefined,
+  name: EntityNameItem | EntityNameItem[] | undefined,
+): string {
+  const items = name === undefined ? undefined : Array.isArray(name) ? name : [name];
+  if (items?.length && items.every((item) => item.type === 'text')) {
+    return items.map((item) => (item as { text: string }).text).join(' ');
+  }
+  if (!entity) return '';
+  if (hass?.formatEntityName && hass.config?.version && atLeastVersion(hass.config.version, 2025, 11)) {
+    // HA's EntityNameItem lists the same parts
+    return hass.formatEntityName(entity, items as Parameters<typeof hass.formatEntityName>[1]) || '';
+  }
+  return entity.attributes?.friendly_name || entity.entity_id || '';
+}
+
+// The name of a series: its `name` text as is, else built by Home Assistant from the parts in `name`, or the way the
+// Home Assistant cards name the entity when there's no `name`
 export function computeName(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
-  entities: (HassEntity | undefined)[] | HassEntities | undefined = undefined,
-  entity: HassEntity | undefined = undefined,
+  hass: HomeAssistant | undefined,
+  entity: HassEntityState | undefined,
 ): string {
-  if (!series || (!entities && !entity)) return '';
-  let name = '';
-  if (entity) {
-    name = series[index].name || entity.attributes?.friendly_name || entity.entity_id || '';
-  } else if (entities) {
-    name = series[index].name || entities[index]?.attributes?.friendly_name || entities[index]?.entity_id || '';
-  }
-  return name + (series[index].show?.offset_in_name && series[index].offset ? ` (${series[index].offset})` : '');
+  const serie = series?.[index];
+  if (!serie) return '';
+  const name =
+    typeof serie.name === 'string' ? serie.name || formatEntityName(hass, entity, undefined) : formatEntityName(hass, entity, serie.name);
+  if (!name) return '';
+  return name + (serie.show?.offset_in_name && serie.offset ? ` (${serie.offset})` : '');
 }
 
 // ApexCharts finds series by name (y-axis `seriesName`, `hideSeries`), so the names it gets must be unique.
@@ -92,14 +119,14 @@ export function uniqueSeriesNames(names: string[]): string[] {
 
 // The names the chart knows the series by: the entities' friendly names, made unique
 export function seriesNames(series: ChartCardSeriesExternalConfig[], hass: HomeAssistant | undefined): string[] {
-  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])));
+  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, hass, hass?.states[serie.entity])));
 }
 
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
-  entities: HassEntity[] | undefined[] | undefined = undefined,
-  entity: HassEntity | undefined = undefined,
+  entities: HassEntityState[] | undefined[] | undefined = undefined,
+  entity: HassEntityState | undefined = undefined,
 ): string {
   if (!series || (!entities && !entity)) return '';
   if (entity) {
@@ -210,7 +237,7 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
   if (config?.hours_12 !== undefined) {
     return config.hours_12;
   } else {
-    const hassLocale = hass?.locale as OverrideFrontendLocaleData | undefined;
+    const hassLocale = hass?.locale;
     if (hassLocale?.time_format) {
       if (hassLocale.time_format === 'language') {
         return is12HourFromLocale(hassLocale.language);
@@ -280,7 +307,7 @@ export function truncateFloat(
  * German (de-CH), so pass that locale instead.
  */
 function withQuoteDecimal(localeOptions: FrontendLocaleData | undefined): FrontendLocaleData | undefined {
-  if ((localeOptions?.number_format as string | undefined) !== NumberFormat.quote_decimal) return localeOptions;
+  if ((localeOptions?.number_format as string | undefined) !== QUOTE_DECIMAL) return localeOptions;
   return { ...localeOptions, number_format: 'language', language: 'de-CH' } as FrontendLocaleData;
 }
 
@@ -324,7 +351,7 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return (hass?.locale as OverrideFrontendLocaleData | undefined)?.time_zone === 'server';
+  return hass?.locale?.time_zone === 'server';
 }
 
 // A series' `show:` options, with the default applied to every option the user left out.
