@@ -119,7 +119,7 @@ export function uniqueSeriesNames(names: string[]): string[] {
 
 // The names the chart knows the series by: the entities' friendly names, made unique
 export function seriesNames(series: ChartCardSeriesExternalConfig[], hass: HomeAssistant | undefined): string[] {
-  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, hass, hass?.states[serie.entity])));
+  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, hass, serie.entity ? hass?.states[serie.entity] : undefined)));
 }
 
 export function computeUom(

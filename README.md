@@ -45,6 +45,7 @@ However, some things might be broken :grin:
   - [`*_action` options](#_action-options)
   - [`confirmation` options](#confirmation-options)
   - [`statistics` options](#statistics-options)
+  - [Candlestick series](#candlestick-series)
   - [Main `show` Options](#main-show-options)
   - [`header` Options](#header-options)
   - [`now` Options](#now-options)
@@ -190,7 +191,7 @@ The card strictly validates all the options available (but not for the `echarts_
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION) |
+| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION). Optional for a `rangeArea` series whose [`range`](#band-from-two-entities-or-attributes) gives both edges an entity (since NEXT_VERSION) |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
 | `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
@@ -198,7 +199,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | v2.1.0 | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea) |
+| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes, and `candlestick` draws [candles](#candlestick-series) |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
@@ -397,7 +398,65 @@ series:
 * With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
 * `invert`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band. `color_threshold` doesn't color the band: it is drawn in the series' color.
 * The band has no edge lines by default: set `stroke_width` to draw them.
-* A `rangeArea` series needs `statistics`, only works with `chart_type: line` (the default) and not with `stacked: true` or `data_generator`.
+* A `rangeArea` series needs `statistics`, a [`range`](#band-from-two-entities-or-attributes) or a [`data_generator`](#data_generator-option), only works with `chart_type: line` (the default) and not with `stacked: true`.
+
+##### Band from two entities or attributes
+
+Since NEXT_VERSION, `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
+
+```yaml
+type: custom:echarts-card
+series:
+  # The series' entity can be left out: the band then has no value of its own
+  - type: rangeArea
+    name: Min/max
+    range:
+      low:
+        entity: sensor.outside_temperature_min
+      high:
+        entity: sensor.outside_temperature_max
+  - entity: weather.home
+    attribute: temperature
+    type: rangeArea
+    range:
+      low:
+        attribute: templow
+      high:
+        attribute: temperature
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `entity` | string | the series' `entity` | The entity of this edge |
+| `attribute` | string | | Read this attribute of the entity instead of its state. An edge never uses the series' `attribute` |
+| `statistics` | object | the series' `statistics` | Draw this edge from [statistics](#statistics-options). Their `type` is `min` for `low` and `max` for `high` by default. Not with `attribute`: Home Assistant keeps no statistics of attributes |
+
+* The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
+* When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
+* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by`, each bucket goes from the lowest low to the highest high in it.
+* An edge can come from statistics and the other one from the history, or both from statistics of different periods.
+* Not with a `data_generator`, which already returns the band.
+
+A band can also come from a `data_generator`, for example a forecast with a low and a high. Each point is `[timestamp, [low, high], value]`: `value`, optional, is the value the header and the legend show. A `null` low or high leaves a gap in the band.
+
+```yaml
+type: custom:echarts-card
+graph_span: 2d
+span:
+  start: day
+series:
+  - entity: sensor.solcast_forecast_today
+    name: Forecast
+    type: rangeArea
+    data_generator: |
+      return entity.attributes.detailedForecast.map((item) => {
+        return [
+          new Date(item.period_start).getTime(),
+          [item.pv_estimate10, item.pv_estimate90],
+          item.pv_estimate,
+        ];
+      });
+```
 
 #### Statistics without an entity
 
@@ -427,6 +486,55 @@ The series is named after the statistic and uses its unit, unless you set `name`
 * tapping the series in the header does nothing, unless you set its `header_actions`.
 * `in_header: raw` and `legend_value: raw` have no state to show: use the default, `before_now` or `after_now`.
 * `statistics` is required: without it, the card says the entity is not available.
+
+### Candlestick series
+
+Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
+
+![candlestick](docs/candlestick.png)
+
+```yaml
+type: custom:echarts-card
+graph_span: 12h
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.electricity_price
+    type: candlestick
+    group_by:
+      duration: 1h
+      start_with_last: true
+```
+
+The candles come from:
+
+* the history of the entity (or of its `attribute`): the first, highest, lowest and last state of each period. With `start_with_last: true`, a period opens on the state it started with, rather than on the first change inside it.
+* its [`statistics`](#statistics-options): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
+* a [`data_generator`](#data_generator-option) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
+
+The tooltip lists the open, high, low and close of the candle, and the header and the legend show the close of the last candle. The series' `color` is its color in the legend and the header.
+
+The candles are green when they close higher than they opened and red otherwise, by default. Each candlestick series can change them with its `echarts_config` (the fill and the border of the up candles, then of the down ones):
+
+```yaml
+series:
+  - entity: sensor.electricity_price
+    type: candlestick
+    group_by:
+      duration: 1h
+    echarts_config:
+      itemStyle:
+        color: '#2196f3'
+        borderColor: '#2196f3'
+        color0: '#ff9800'
+        borderColor0: '#ff9800'
+```
+
+* `group_by.duration` is required, except with a `data_generator`. `group_by.func` is `last` (the close), and no other one can be set.
+* Empty periods follow `group_by.fill`: with `fill: last`, a flat candle at the last close.
+* `invert`, `transform`, `group_by.align`, extremas and the brush work with candles. `extend_to` doesn't: copying the last candle would draw a candle that never was. `stroke_width` is the width of the wick (`1` by default).
+* A `candlestick` series only works with `chart_type: line` (the default) and not with `stacked: true`.
 
 ### Main `show` Options
 
@@ -468,7 +576,7 @@ The position of the marker will only update when the card updates (state change 
 | `func` | string | `raw` | v1.0.0 | See [func](#func-options) |
 | `duration` | string | `1h` | v1.0.0 | If `func` is **not** `raw` only. It builds buckets of states over a `duration`. Eg of valid values: `2h`, `1d`, `10s`, `25min`, `1h30`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `2w`, `1month`, `3mo`, `1y`) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use [`span`](#span-options) to start them on the first of the month, eg. `span: { end: month }` with `graph_span: 1y` gives one bucket per month of the year.<br/>To shift the buckets (eg. 30min buckets from hh:15 to hh:45 instead of hh:00 to hh:30), move the end of the graph with `span: { end: hour, offset: +15min }`. For a single series, set its own `offset: +15min` with the same `time_delta: +15min`, so that its points are drawn at their real time. |
 | `fill` | string | `last` | v1.0.0 | If `func` is **not** `raw` only. If there is any missing value in the buckets of history data (grouped by duration), `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null` |
-| `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last value from the previous bucket of data. Mostly useful only with `func: diff` and `func: increase` |
+| `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last state before it, even when a state falls exactly on the bucket start. Empty buckets keep their `fill` value. Mostly useful only with `func: diff` and `func: increase`. With [long-term statistics](#statistics-options), use `statistics.type: change` instead: Home Assistant computes the change of each period itself, resets included |
 | `align` | string | `start` | NEXT_VERSION | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
 
 ### `func` Options
@@ -486,6 +594,7 @@ The position of the marker will only update when the card updates (state change 
 | `delta` | v1.0.0 | Will return the delta between the biggest and smallest state in each bucket |
 | `diff` | v1.4.0 | Will return the difference between the last and the first entry in the bucket |
 | `increase` | NEXT_VERSION | For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with `start_with_last: true` to also count what happened between two buckets |
+| `time_avg` | NEXT_VERSION | Will return the average of the states weighted by how long each one lasted in the bucket, like Home Assistant's long-term statistics mean: a state that held for 55 minutes counts 11 times more than one that held for 5. Each bucket starts with the state it holds, so an empty bucket gets that state instead of its `fill` value. The time a state is unavailable is left out, and the current bucket stops at the current time |
 
 ### `chart_type` Options
 
@@ -849,6 +958,7 @@ Before we start, to learn javascript, google is your friend or ask for help in t
 You'll need to write a javascript function which returns a `[timestamp, value][]`:
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
+* for a [`rangeArea`](#minmax-band-rangearea) series (since NEXT_VERSION), return `[timestamp, [low, high], value][]` instead, `value` being optional
 
 Inside your javascript code, you'll have access to those variables:
 * `entity`: the entity object

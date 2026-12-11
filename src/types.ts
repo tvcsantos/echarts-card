@@ -19,6 +19,10 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
 }
 
 export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
+  // Set by the card: the low edge's entity for a rangeArea series configured without one (see band_only)
+  entity: string;
+  // A rangeArea series without an entity: it has no value of its own, only its band
+  band_only?: boolean;
   index: number;
   group_by: {
     duration: string;
@@ -59,6 +63,9 @@ export type HistoryPoint = [number, number | null];
 
 /** A point of a rangeArea series: its timestamp and the low and high edges of the band, both null in a gap */
 export type RangePoint = [number, [number | null, number | null]];
+
+/** A point of a candlestick series: its timestamp and its open, high, low and close, all null in a gap */
+export type CandlePoint = [number, [number | null, number | null, number | null, number | null]];
 
 export interface Statistics {
   [statisticId: string]: StatisticValue[];
