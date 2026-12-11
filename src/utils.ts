@@ -1,5 +1,5 @@
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
+import { ChartCardConfig, ChartCardSeriesShowConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
 import {
@@ -162,12 +162,40 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
+// Options of the {x, y, ...} points a data_generator returned, ApexCharts' format for per-point options like fillColor (#1241)
+const pointOptions = new WeakSet<object>();
+
+// A {x, y, ...} point as [x, y, options], so the card offsets, inverts and reads it like any other point
+export function pointFromObject(point: unknown): unknown {
+  if (!point || typeof point !== 'object' || Array.isArray(point) || !('x' in point)) return point;
+  const { x, y, ...options } = point as { x: unknown; y?: unknown };
+  pointOptions.add(options);
+  return [x, y ?? null, options];
+}
+
+// The options of a point pointFromObject made, eg. { fillColor: '#f00' }: undefined for any other point
+export function pointObjectOptions(point: unknown[]): Record<string, unknown> | undefined {
+  return pointOptions.has(point[2] as object) ? (point[2] as Record<string, unknown>) : undefined;
+}
+
+// Points made by pointFromObject back to the objects ApexCharts reads their options from
+export function objectPoints<T extends unknown[]>(data: T[]): (T | Record<string, unknown>)[] {
+  return data.map((point) =>
+    pointOptions.has(point[2] as object) ? { ...(point[2] as object), x: point[0], y: point[1] } : point,
+  );
+}
+
 // `data` moved to where each point is drawn, without the points `drawnAt` has no date for
+// Points keep what follows their value: a data_generator may add data there for a tooltip or formatter (#1237)
 export function offsetData<T = number | null>(data: [number, T][], drawnAt: (ts: number) => number | undefined): [number, T][] {
-  return data.flatMap(([ts, value]) => {
+  return data.flatMap(([ts, ...rest]) => {
     const x = drawnAt(ts);
-    return x === undefined ? [] : [[x, value] as [number, T]];
+    return x === undefined ? [] : [[x, ...rest] as [number, T]];
   });
+}
+
+export function invertData(data: EntityCachePoints): EntityCachePoints {
+  return data.map((item) => (item[1] === null ? item : ([item[0], -item[1], ...item.slice(2)] as typeof item)));
 }
 
 export function prettyPrintTime(value: string | number | null, unit: ChartCardPrettyTime): string {

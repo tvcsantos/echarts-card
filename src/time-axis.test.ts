@@ -80,10 +80,9 @@ describe('timeAxisMin', () => {
   });
 
   for (const [mode, options] of Object.entries(MODES)) {
-    it(`moves the axis by at most 1 ms before the start of the span ${mode}`, () => {
+    it(`starts the axis at the start of the span ${mode}`, () => {
       const { start, end } = spanBounds(options);
-      const shift = start - timeAxisMin(end, SPAN);
-      assert.equal(shift, options.start ? 0 : 1);
+      assert.equal(start - timeAxisMin(end, SPAN), 0);
     });
 
     it(`includes the first bucket of group_by ${mode}`, () => {
@@ -99,8 +98,8 @@ describe('timeAxisMin', () => {
     const { start, end } = spanBounds({ end: 'day' });
     const [first] = bucketTimestamps(start, end, DAY);
     assert.equal(first, new Date(2026, 10, 30, 0, 0, 0, 0).getTime());
-    // the start of the span is 1 ms after it: this is the column which was dropped in issue #5
-    assert.equal(start - first, 1);
+    // the span starts at it (before upstream 3.0.0-dev.2, 1 ms after it: the column dropped in issue #5)
+    assert.equal(start - first, 0);
   });
 
   describe('first column with a dataZoom on the time axis (issue #5)', () => {
@@ -117,8 +116,8 @@ describe('timeAxisMin', () => {
         assert.deepEqual(drawn, [buckets, buckets, buckets, buckets]);
       });
 
-      it(`was dropped for every serie with ${zoom} when the axis started at the span`, () => {
-        const { buckets, drawn } = dailyColumns(start, extra);
+      it(`was dropped for every serie with ${zoom} when the axis started 1 ms after the first bucket`, () => {
+        const { buckets, drawn } = dailyColumns(start + 1, extra);
         assert.deepEqual(drawn, [buckets - 1, buckets - 1, buckets - 1, buckets - 1]);
       });
     }

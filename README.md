@@ -985,6 +985,8 @@ You'll need to write a javascript function which returns a `[timestamp, value][]
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
 * for a [`rangeArea`](#minmax-band-rangearea) series (since NEXT_VERSION), return `[timestamp, [low, high], value][]` instead, `value` being optional
+* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept as part of the point (since NEXT_VERSION), unless a `group_by` function merges the points.
+* a point can also be an object, `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (since NEXT_VERSION, not for `rangeArea` and `candlestick`): `fillColor` colors that column or marker, and `strokeColor` its border. The card reads `x` and `y` like `timestamp` and `value`, unless a `group_by` function merges the points
 
 Inside your javascript code, you'll have access to those variables:
 * `entity`: the entity object

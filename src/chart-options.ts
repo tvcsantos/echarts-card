@@ -19,6 +19,7 @@ import {
   getLang,
   is12Hour,
   myFormatNumber,
+  pointObjectOptions,
   prettyPrintTime,
   uniqueSeriesNames,
 } from './utils';
@@ -764,7 +765,9 @@ function buildTimeseriesSerie(
     type,
     xAxisIndex: opts.xAxisIndex,
     yAxisIndex: opts.yAxisIndex,
-    data: band ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo]) : opts.points,
+    data: band
+      ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo])
+      : (opts.points || []).map(styledPoint),
     color: opts.color,
     emphasis: { focus: 'none' },
   };
@@ -1535,6 +1538,17 @@ function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number,
   }
   if (lo > 0 && Math.abs(points[lo - 1][0] - x) <= Math.abs(points[lo][0] - x)) return points[lo - 1];
   return points[lo];
+}
+
+// A data_generator point given as an object, `{ x, y, fillColor }` (ApexCharts' format): its own color, for a column or
+// a marker. Any other point is left as it is
+function styledPoint(point: any): any {
+  const options = Array.isArray(point) ? pointObjectOptions(point) : undefined;
+  if (!options) return point;
+  const itemStyle: Record<string, unknown> = {};
+  if (typeof options.fillColor === 'string') itemStyle.color = options.fillColor;
+  if (typeof options.strokeColor === 'string') itemStyle.borderColor = options.strokeColor;
+  return { value: [point[0], point[1]], ...(Object.keys(itemStyle).length ? { itemStyle } : {}) };
 }
 
 // The labels of the axes: smaller and muted in the modern layout

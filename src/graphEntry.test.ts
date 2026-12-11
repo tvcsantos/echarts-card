@@ -460,6 +460,36 @@ describe('GraphEntry data_generator errors', () => {
       `TypeError: boom in 'throw new TypeError("boom");'`,
     );
   });
+
+  // #1225: time_delta and offsets add to the timestamp, which would join a Date to the number as a string
+  it('turns Date and date string timestamps into numbers', async () => {
+    const entry = makeEntry(
+      {},
+      { data_generator: `return [[new Date(${T0}), 1], [new Date(${T0 + HOUR}).toISOString(), 2], [${T0 + 2 * HOUR}, 3]];` },
+    );
+    const { data } = await entry._generateData(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(data).toEqual([
+      [T0, 1],
+      [T0 + HOUR, 2],
+      [T0 + 2 * HOUR, 3],
+    ]);
+  });
+});
+
+describe('GraphEntry data_generator object points', () => {
+  // #1241: {x, y, fillColor} is ApexCharts' format for per-point options
+  it('turns {x, y, ...} points into [timestamp, value, options]', async () => {
+    const entry = makeEntry(
+      {},
+      { data_generator: `return [{ x: new Date(${T0}), y: 1, fillColor: '#f00' }, { x: ${T0 + HOUR} }, [${T0 + 2 * HOUR}, 3]];` },
+    );
+    const { data } = await entry._generateData(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(data).toEqual([
+      [T0, 1, { fillColor: '#f00' }],
+      [T0 + HOUR, null, {}],
+      [T0 + 2 * HOUR, 3],
+    ]);
+  });
 });
 
 describe('GraphEntry timeline states', () => {
@@ -568,8 +598,8 @@ describe('GraphEntry statistics with missing periods', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([hour, mean, min, max]) => ({
           statistic_id: 'sensor.test',
-          start: new Date(T0 + hour * HOUR).toISOString(),
-          end: new Date(T0 + (hour + 1) * HOUR).toISOString(),
+          start: T0 + hour * HOUR,
+          end: T0 + (hour + 1) * HOUR,
           last_reset: null,
           mean,
           min,
@@ -632,8 +662,8 @@ describe('GraphEntry statistics with missing periods', () => {
   it('counts missing months by the calendar', async () => {
     const month = (m: number, mean: number) => ({
       statistic_id: 'sensor.test',
-      start: new Date(Date.UTC(2024, m, 1)).toISOString(),
-      end: new Date(Date.UTC(2024, m + 1, 1)).toISOString(),
+      start: Date.UTC(2024, m, 1),
+      end: Date.UTC(2024, m + 1, 1),
       last_reset: null,
       mean,
       min: mean,
@@ -656,6 +686,23 @@ describe('GraphEntry statistics with missing periods', () => {
       [Date.UTC(2024, 2, 1), null],
       [Date.UTC(2024, 3, 1), 4],
     ]);
+  });
+
+  // HA rounds start_time down to its period: a millisecond earlier would fetch the whole previous month
+  it('asks for statistics from the start of the chart, not before', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'change', period: 'month' } });
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async (msg: Record<string, unknown>) => {
+        calls.push(msg);
+        return {};
+      },
+    };
+    await entry._updateHistory(new Date(Date.UTC(2026, 0, 1)), new Date(Date.UTC(2027, 0, 1)));
+    expect(calls[0].start_time).toBe(new Date(Date.UTC(2026, 0, 1)).toISOString());
   });
 
   it('breaks the rangeArea band too', async () => {
@@ -686,8 +733,8 @@ describe('GraphEntry rangeArea from statistics', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([mean, min, max], i) => ({
           statistic_id: 'sensor.test',
-          start: new Date(T0 + i * HOUR).toISOString(),
-          end: new Date(T0 + (i + 1) * HOUR).toISOString(),
+          start: T0 + i * HOUR,
+          end: T0 + (i + 1) * HOUR,
           last_reset: null,
           mean,
           min,
@@ -908,6 +955,31 @@ describe('GraphEntry.nowValue', () => {
   });
 });
 
+// From the cache, a raw series keeps its last changes before the start of the chart: the line enters the chart
+// with the state in effect then, and so do its extremas (#1234)
+describe('GraphEntry extremas with the state in effect at the start', () => {
+  const cached: EntityCachePoints = [
+    [T0 - 3 * HOUR, 29],
+    [T0 + 2 * HOUR, 28.5],
+    [T0 + 3 * HOUR, 26],
+  ];
+
+  it('count it, at the start, for a raw series', () => {
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = cached;
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({ min: [T0 + 3 * HOUR, 26], max: [T0, 29] });
+  });
+
+  it('not for group_by, whose first bucket is on the start', () => {
+    const entry = makeEntry({ func: 'avg' });
+    entry._computedHistory = cached;
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({
+      min: [T0 + 3 * HOUR, 26],
+      max: [T0 + 2 * HOUR, 28.5],
+    });
+  });
+});
+
 describe('GraphEntry transform', () => {
   const iso = (t: number) => new Date(t).toISOString();
   const states = [1, 2, 3].map((value, i) => ({
@@ -969,6 +1041,10 @@ describe('GraphEntry history request', () => {
   }
   const lean = /[?&]no_attributes(&|$)/;
   const minimal = /[?&]minimal_response(&|$)/;
+
+  it('starts at the start of the chart: HA stamps the state in effect then with that time', async () => {
+    expect(await requestOf({})).toContain(`history/period/${iso(T0)}?`);
+  });
 
   it('leaves the attributes out when it only reads the state', async () => {
     expect(await requestOf({})).toMatch(lean);
@@ -1235,8 +1311,8 @@ describe('GraphEntry candlestick', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([mean, min, max], i) => ({
           statistic_id: 'sensor.test',
-          start: iso(T0 + i * HOUR),
-          end: iso(T0 + (i + 1) * HOUR),
+          start: T0 + i * HOUR,
+          end: T0 + (i + 1) * HOUR,
           last_reset: null,
           mean,
           min,

@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   atLeastVersion,
   interpolateColor,
+  invertData,
   mergeDeep,
   myFormatNumber,
+  objectPoints,
+  offsetData,
+  pointFromObject,
   seriesShowWithDefaults,
   uniqueSeriesNames,
 } from './utils';
@@ -203,5 +207,41 @@ describe('atLeastVersion', () => {
 
   it('works with dev versions', () => {
     expect(atLeastVersion('2026.1.0.dev0', 2025, 11)).toBe(true);
+  });
+});
+
+// data_generator points may carry extra elements after the value, for a custom tooltip or formatter (#1237)
+describe('objectPoints', () => {
+  it('gives the points a data_generator returned as objects back as objects, with their new x and y', () => {
+    const moved = invertData(
+      offsetData<number | null>([pointFromObject({ x: 1000, y: 5, fillColor: '#f00' }), [2000, 6, { label: 'a' }]] as never, (ts) => ts + 10),
+    );
+    expect(objectPoints(moved)).toEqual([
+      { x: 1010, y: -5, fillColor: '#f00' },
+      [2010, -6, { label: 'a' }],
+    ]);
+  });
+});
+
+describe('offsetData', () => {
+  it('moves each point and keeps what follows its value', () => {
+    expect(offsetData<number | null>([[1000, 5, { label: 'a' }] as never, [2000, 6]], (ts) => ts + 10)).toEqual([
+      [1010, 5, { label: 'a' }],
+      [2010, 6],
+    ]);
+  });
+
+  it('drops a point drawnAt places nowhere', () => {
+    expect(offsetData([[1000, 5], [2000, 6]], (ts) => (ts === 1000 ? undefined : ts))).toEqual([[2000, 6]]);
+  });
+});
+
+describe('invertData', () => {
+  it('negates each value and keeps what follows it', () => {
+    expect(invertData([[1000, 5, 'x'] as never, [2000, null], [3000, -2]])).toEqual([
+      [1000, -5, 'x'],
+      [2000, null],
+      [3000, 2],
+    ]);
   });
 });

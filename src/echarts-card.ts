@@ -7,7 +7,6 @@ import {
   ChartCardSeriesConfig,
   ChartCardYAxis,
   EntityCachePoints,
-  EntityEntryCache,
   HistoryPoint,
   minmax_type,
   RangePoint,
@@ -16,7 +15,7 @@ import {
   ActionHandlerDetail,
 } from './types';
 import { HomeAssistant } from 'custom-card-helpers';
-import localForage from 'localforage';
+import { historyCache } from './history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
 import {
@@ -30,6 +29,7 @@ import {
   log,
   myFormatNumber,
   offsetData,
+  invertData,
   prettyPrintTime,
   validateInterval,
   validateOffset,
@@ -75,7 +75,7 @@ import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, Ra
 import { invertRange, rangeAreaConfigError } from './range-area';
 import { candlestickConfigError, invertCandles } from './candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
-import { columnBucketDuration, padColumnBuckets } from './column-buckets';
+import { chartBuckets, columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { sectionGridOptions, sectionMode } from './section-mode';
@@ -167,33 +167,8 @@ function historyMinMax(graph: GraphEntry | undefined): MinMax {
 }
 
 
-localForage.config({
-  name: 'echarts-card',
-  version: 1.0,
-  storeName: 'entity_history_cache',
-  description: 'echarts-card uses caching for the entity history',
-});
-
-localForage
-  .iterate((data, key) => {
-    // Entries without the '-raw' suffix were written compressed by old versions of the card: drop them.
-    if (!key.endsWith('-raw')) {
-      localForage.removeItem(key);
-      return;
-    }
-    const value = data as EntityEntryCache;
-    if (value.card_version !== pjson.version) {
-      localForage.removeItem(key);
-    }
-    const start = new Date();
-    start.setTime(start.getTime() - value.span);
-    if (new Date(value.last_fetched) < start) {
-      localForage.removeItem(key);
-    }
-  })
-  .catch((err) => {
-    console.warn('Purging has errored: ', err);
-  });
+// Purges the history cache as the card loads; the series wait for it before reading the cache
+historyCache();
 
 @customElement('echarts-card')
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -812,6 +787,9 @@ class ChartsCard extends LitElement {
     }
     this._rangePreset = name;
     this._rangeShift = 0;
+    // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+    const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
+    if (card) card.style.minHeight = `${card.offsetHeight}px`;
     this._rebuild();
   }
 
@@ -1282,6 +1260,7 @@ class ChartsCard extends LitElement {
       this._chart.on('legendselected', onSelection);
       this._chart.on('legendunselected', onSelection);
       this._observeResize();
+      this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
       this._firstDataLoad();
     }
   }
@@ -1523,7 +1502,7 @@ class ChartsCard extends LitElement {
             const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
             data = alignBuckets(data, bucket, groupBy.align);
           }
-          const result = this._config?.series[index].invert ? this._invertData(data) : data;
+          const result = this._config?.series[index].invert ? invertData(data) : data;
           if (this._config?.series[index].show.in_chart) renderData.series.push(result);
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
@@ -1569,7 +1548,12 @@ class ChartsCard extends LitElement {
       this._headerStats = this._config.series.map((serie, index) => {
         const graph = this._graphs?.[index];
         if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
-        return headerStats(graph.history, ...this._seriesWindow(index, start, end), serie.show.header_stats);
+        return headerStats(
+          graph.history,
+          ...this._seriesWindow(index, start, end),
+          serie.show.header_stats,
+          serie.group_by.func === 'raw',
+        );
       });
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
@@ -2109,24 +2093,8 @@ class ChartsCard extends LitElement {
   */
   private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
-    const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
-    return groupedChartEnd(
-      end.getTime(),
-      onlyGroupBy
-        ? series.map((serie) => ({
-            duration: parseDuration(serie.group_by.duration, 'group_by.duration'),
-            align: aligned ? serie.group_by.align : undefined,
-          }))
-        : undefined,
-    );
-  }
-
-  private _invertData(data: EntityCachePoints): EntityCachePoints {
-    return data.map((item) => {
-      if (item[1] === null) return item;
-      return [item[0], -item[1]];
-    });
+    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned));
   }
 
   /**
