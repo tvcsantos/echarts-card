@@ -78,7 +78,10 @@ import { candlestickConfigError, invertCandles } from './candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
-import { Duration, offsetWindow, parseDuration, parseOffset } from './duration';
+import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
+import { sectionGridOptions, sectionMode } from './section-mode';
+import './editor';
+import { stubConfig } from './stub-config';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
@@ -293,6 +296,11 @@ class ChartsCard extends LitElement {
 
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
+
+  // The config as Home Assistant gave it, to apply again when the layout changes
+  private _givenConfig?: ChartCardExternalConfig;
+
+  private _layout?: string;
 
   private _rangeSelector?: RangeSelector;
 
@@ -561,6 +569,7 @@ class ChartsCard extends LitElement {
         this._rangePreset = undefined;
         this._applyConfig(configDup);
       }
+      this._givenConfig = config;
     } catch (e) {
       throw new Error(`/// echarts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
@@ -658,6 +667,8 @@ class ChartsCard extends LitElement {
       },
       configDup,
     ) as ChartCardConfig;
+    // In a sections view, the card fills its cell unless `section_mode: false`
+    config.section_mode = sectionMode(configDup.section_mode, this._layout);
     this._config = config;
 
     const defColors = this._config?.color_list || DEFAULT_COLORS;
@@ -1336,12 +1347,8 @@ class ChartsCard extends LitElement {
       const caching = editMode === true || this._rangeShift !== 0 ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
-        return graph?._updateHistory(
-          this._seriesOffset[index] ? new Date(start.getTime() + this._seriesOffset[index]) : start,
-          this._seriesOffset[index]
-            ? new Date(this._seriesOffsetEnd[index] ?? end.getTime() + this._seriesOffset[index])
-            : end,
-        );
+        const [from, to] = this._seriesWindow(index, start, end);
+        return graph?._updateHistory(new Date(from), new Date(to));
       });
       await Promise.all(promise);
       // the card has been reset (eg. new configuration) while fetching the history: a newer update takes over
@@ -1425,13 +1432,7 @@ class ChartsCard extends LitElement {
             if (serie.show.in_brush) renderData.brushSeries.push([]);
             return;
           }
-          let data: EntityCachePoints = [];
-          const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-          if (offset || this._toChartTime) {
-            data = offsetData(graph.history, offset, this._toChartTime);
-          } else {
-            data = [...graph.history];
-          }
+          let data: EntityCachePoints = offsetData(graph.history, this._drawnAt(index));
           if (this._config?.series[index].type !== 'column' && this._config?.series[index].extend_to) {
             const lastPoint = data[data.length - 1];
             if (
@@ -1601,6 +1602,26 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
+  private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
+    const shift = this._seriesOffset[index] || 0;
+    return [start.getTime() + shift, this._seriesOffsetEnd[index] ?? end.getTime() + shift];
+  }
+
+  /*
+    Where a point of series `index` is drawn: moved by its time_delta (when `timeDelta`), its offset (see
+    offsetPointTime) and to the chart's time zone (when `chartTime`). undefined for a point the chart has no date for.
+  */
+  private _drawnAt(index: number, chartTime = true, timeDelta = true): (ts: number) => number | undefined {
+    const offset = this._seriesOffsetDuration[index];
+    const delta = timeDelta ? this._seriesTimeDelta[index] || 0 : 0;
+    const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    return (ts) => {
+      const moved = offset ? offsetPointTime(ts + delta, offset, timezone) : ts + delta;
+      return moved === undefined || !chartTime ? moved : this._chartTime(moved);
+    };
+  }
+
   // An entity changed state: update the data once Home Assistant's recorder has written it in the history
   private _updateAfterDelay() {
     this._updating = true;
@@ -1619,9 +1640,7 @@ class ChartsCard extends LitElement {
     now: Date,
   ): RangePoint[] {
     if (points.length === 0) return [];
-    const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
-    let data: RangePoint[] =
-      offset || this._toChartTime ? offsetData(points, offset, this._toChartTime) : [...points];
+    let data: RangePoint[] = offsetData(points, this._drawnAt(serie.index));
     const lastPoint = data[data.length - 1];
     const extendTo =
       serie.extend_to === 'end'
@@ -1643,9 +1662,7 @@ class ChartsCard extends LitElement {
   */
   private _candleData(serie: ChartCardSeriesConfig, points: CandlePoint[]): CandlePoint[] {
     if (points.length === 0) return [];
-    const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
-    let data: CandlePoint[] =
-      offset || this._toChartTime ? offsetData(points, offset, this._toChartTime) : [...points];
+    let data: CandlePoint[] = offsetData(points, this._drawnAt(serie.index));
     const groupBy = serie.group_by;
     if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
       data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
@@ -1659,8 +1676,7 @@ class ChartsCard extends LitElement {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      const offset = this._seriesOffset[index] || 0;
-      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(start.getTime() + offset, end.getTime() + offset);
+      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
       const [min, max] = [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(
         parsed,
@@ -1706,12 +1722,7 @@ class ChartsCard extends LitElement {
       this._config?.series_in_graph.map((serie, index) => {
         if (!serie.show.extremas) return [];
         const { min, max } = this._graphs?.[serie.index]?.minMaxWithTimestamp(
-          this._seriesOffset[serie.index]
-            ? new Date(start.getTime() + this._seriesOffset[serie.index]).getTime()
-            : start.getTime(),
-          this._seriesOffset[serie.index]
-            ? new Date(end.getTime() + this._seriesOffset[serie.index]).getTime()
-            : end.getTime(),
+          ...this._seriesWindow(serie.index, start, end),
           -(this._seriesTimeDelta[serie.index] || 0),
         ) || {
           min: [0, null],
@@ -1726,7 +1737,7 @@ class ChartsCard extends LitElement {
           extremas.push(
             ...this._getPointAnnotationStyle(
               min,
-              this._seriesOffset[serie.index],
+              this._drawnAt(serie.index, true, false),
               bgColor,
               txtColor,
               theme,
@@ -1744,7 +1755,7 @@ class ChartsCard extends LitElement {
           extremas.push(
             ...this._getPointAnnotationStyle(
               max,
-              this._seriesOffset[serie.index],
+              this._drawnAt(serie.index, true, false),
               bgColor,
               txtColor,
               theme,
@@ -1764,7 +1775,8 @@ class ChartsCard extends LitElement {
 
   private _getPointAnnotationStyle(
     value: HistoryPoint,
-    offset: number,
+    // Where the point is drawn (see _drawnAt): undefined for a 29 February the chart doesn't show
+    drawnAt: (ts: number) => number | undefined,
     bgColor: string,
     txtColor: string,
     theme: ChartRenderData['theme'],
@@ -1777,7 +1789,9 @@ class ChartsCard extends LitElement {
   ) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const points: any[] = [];
-    const coord = [this._chartTime(offset ? value[0] - offset : value[0]), invert && value[1] ? -value[1] : value[1]];
+    const x = drawnAt(value[0]);
+    if (x === undefined) return points;
+    const coord = [x, invert && value[1] ? -value[1] : value[1]];
     // Under the lowest point of a line and over its highest one, so that the labels don't cover the line around it,
     // unless they don't fit there. The time label is past the value label.
     const below = extremaLabelOffsets(coord[1], extremaOnLowSide(which, serie, coord[1]), withTime, plot).value > 0;
@@ -1866,10 +1880,7 @@ class ChartsCard extends LitElement {
       if (!computeMin && !computeMax) return result;
       const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
       const minMax = series.map(({ index: id }) => {
-        const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
-          this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
-          this._seriesOffset[id] ? new Date(end.getTime() + this._seriesOffset[id]).getTime() : end.getTime(),
-        );
+        const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
         if (!lMinMax) return undefined;
         if (this._config?.series[id].invert) {
           const cmin = lMinMax.min[1];
@@ -1904,14 +1915,8 @@ class ChartsCard extends LitElement {
           series.flatMap((serie) => {
             const history = this._graphs?.[serie.index]?.history;
             if (!history) return [];
-            const points = stackedPoints(
-              serie,
-              history,
-              start.getTime(),
-              end.getTime(),
-              this._seriesOffset[serie.index],
-              this._seriesTimeDelta[serie.index],
-            );
+            const [from, to] = this._seriesWindow(serie.index, start, end);
+            const points = stackedPoints(serie, history, from, to, 0, this._drawnAt(serie.index, false));
             return [{ ...points, group: stackName(serie, serie.type === 'column' ? 'bar' : 'line') }];
           }),
         );
@@ -1961,8 +1966,7 @@ class ChartsCard extends LitElement {
     this._graphs?.forEach((graph, index) => {
       const serie = config.series[index];
       if (!graph) return;
-      const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-      const states = offsetData(graph.states, offset, this._toChartTime);
+      const states = offsetData(graph.states, this._drawnAt(index));
       const format = this._stateFormatter(serie);
       const row: TimelineRow = { name: '', segments: [], stateMap: serie.state_map, format };
       if (states.length > 0) {
@@ -2106,116 +2110,28 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    if (!this._config?.section_mode) {
-      return {};
-    }
-    return {
-      rows: 6,
-      columns: 12,
-      min_rows: 2,
-      min_columns: 6,
-    };
+    return sectionGridOptions(this._rawConfig?.section_mode);
   }
 
+  // Home Assistant's layout for the card: `grid` in a section, given after the config
+  public set layout(layout: string | undefined) {
+    if (layout === this._layout) return;
+    this._layout = layout;
+    if (this._givenConfig && this._rawConfig?.section_mode === undefined) this.setConfig(this._givenConfig);
+  }
+
+  public get layout() {
+    return this._layout;
+  }
+
+  // The card the card picker adds (stub-config.ts)
   static getStubConfig(hass: HomeAssistant, entities: string[], entitiesFallback: string[]) {
-    const entityFilter = (stateObj: HassEntityState): boolean => {
-      return !isNaN(Number(stateObj.state));
-    };
-    const _arrayFilter = <T>(array: T[], conditions: Array<(value: T) => boolean>, maxSize: number): T[] => {
-      if (!maxSize || maxSize > array.length) {
-        maxSize = array.length;
-      }
+    return stubConfig(hass, entities, entitiesFallback);
+  }
 
-      const filteredArray: T[] = [];
-
-      for (let i = 0; i < array.length && filteredArray.length < maxSize; i++) {
-        let meetsConditions = true;
-
-        for (const condition of conditions) {
-          if (!condition(array[i])) {
-            meetsConditions = false;
-            break;
-          }
-        }
-
-        if (meetsConditions) {
-          filteredArray.push(array[i]);
-        }
-      }
-
-      return filteredArray;
-    };
-    const _findEntities = (
-      hass: HomeAssistant,
-      maxEntities: number,
-      entities: string[],
-      entitiesFallback: string[],
-      includeDomains?: string[],
-      entityFilter?: (stateObj: HassEntityState) => boolean,
-    ) => {
-      const conditions: Array<(value: string) => boolean> = [];
-
-      if (includeDomains?.length) {
-        conditions.push((eid) => includeDomains.includes(eid.split('.')[0]));
-      }
-
-      if (entityFilter) {
-        conditions.push((eid) => hass.states[eid] && entityFilter(hass.states[eid]));
-      }
-
-      const entityIds = _arrayFilter(entities, conditions, maxEntities);
-
-      if (entityIds.length < maxEntities && entitiesFallback.length) {
-        const fallbackEntityIds = _findEntities(
-          hass,
-          maxEntities - entityIds.length,
-          entitiesFallback,
-          [],
-          includeDomains,
-          entityFilter,
-        );
-
-        entityIds.push(...fallbackEntityIds);
-      }
-
-      return entityIds;
-    };
-    const includeDomains = ['sensor'];
-    const maxEntities = 2;
-
-    const foundEntities = _findEntities(hass, maxEntities, entities, entitiesFallback, includeDomains, entityFilter);
-    const conf = {
-      header: { show: true, title: 'ECharts-Card', show_states: true, colorize_states: true },
-      series: [] as ChartCardSeriesExternalConfig[],
-    };
-    if (foundEntities[0]) {
-      conf.series[0] = {
-        entity: foundEntities[0],
-        data_generator: `// REMOVE ME
-const now = new Date();
-const data = [];
-for(let i = 0; i <= 24; i++) {
-  data.push([now.getTime() - i * 1000 * 60 * 60, Math.floor((Math.random() * 10) + 1)])
-}
-return data.reverse();
-`,
-      };
-    }
-    if (foundEntities[1]) {
-      conf.series[1] = {
-        entity: foundEntities[1],
-        type: 'column',
-        data_generator: `// REMOVE ME
-const now = new Date();
-const data = [];
-for(let i = 0; i <= 24; i++) {
-  data.push([now.getTime() - i * 1000 * 60 * 60, Math.floor((Math.random() * 10) + 1)])
-}
-return data.reverse();
-`,
-      };
-    }
-    return conf;
+  // The visual editor (editor.ts)
+  static getConfigElement() {
+    return document.createElement('echarts-card-editor');
   }
 }
 
