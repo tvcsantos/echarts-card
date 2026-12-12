@@ -1,0 +1,35 @@
+name: Docs
+
+# Only when the docs change
+on:
+  pull_request:
+    branches:
+      - '*'
+    paths:
+      - 'docs/**'
+      - 'CHANGELOG.md' # included by the changelog page
+      - '.github/workflows/docs.yml'
+  push:
+    branches:
+      - '*'
+    paths:
+      - 'docs/**'
+      - 'CHANGELOG.md' # included by the changelog page
+      - '.github/workflows/docs.yml'
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - name: Install dependencies
+        run: pip install -r docs/requirements.txt
+      - name: Build the documentation (fails on broken links)
+        working-directory: docs
+        run: zensical build --strict
