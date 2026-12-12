@@ -39,5 +39,6 @@ Only use it on line and area charts without the cases below. If one of them matt
 * The **tooltip** shows the nearest point of the data, which may not be a drawn one.
 * An **extrema label** can sit next to the line, when its point wasn't drawn.
 * [`show.datalabels`](series.md) only shows on drawn points.
+* When you **zoom** in, the y-axis fits the zoomed points, unless [`yaxis`](yaxis.md) sets its `min` and `max`. Without `downsample`, it keeps the scale of the whole chart.
 
 `downsample` sets the `sampling` of the series, so the `echarts_config` of a series can still change it.
