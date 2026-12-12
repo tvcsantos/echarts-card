@@ -377,10 +377,12 @@ function formatRange(
 
 /**
  * A series at the hovered time, as `modern_tooltip.custom` gets it: `text` the value as the tooltip writes it, `point`
- * the point as the card gave it to ECharts (with what a data_generator put after the value), `html` its default row
+ * the point as the card gave it to ECharts (with what a data_generator put after the value), `dataPointIndex` its
+ * index in the series' points, `html` its default row
  */
 export interface TooltipRow {
   seriesIndex: number;
+  dataPointIndex: number;
   name: string;
   color: string;
   value: unknown;
@@ -726,12 +728,13 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       if (!list.length) return '';
       const x: number = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
       // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
-      const points = hoveredPoints(config, data, names, x).map(({ index, point }): TooltipRow => {
+      const points = hoveredPoints(config, data, names, x).map(({ index, j, point }): TooltipRow => {
         const serie = config.series_in_graph[index];
         const color = data.colors[index];
         const name = names[index].replace(/\u200b/g, '');
         const row = (value: unknown, text: string, point: unknown, html = tooltipRow(color, name, text)) => ({
           seriesIndex: index,
+          dataPointIndex: j,
           name,
           color,
           value,

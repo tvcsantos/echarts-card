@@ -185,6 +185,12 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
     expect(rest).toEqual(['A', '12,12']);
   });
 
+  it("gives each row its series' index and its point's index in the series, as apexcharts-card does", () => {
+    const custom = 'EVAL:({ points }) => points.map((p) => `${p.seriesIndex}:${p.dataPointIndex}:${p.point[1]}`).join()';
+    const html = option([{ name: 'A' }, { name: 'B' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);
+    expect(html).toBe('0:1:12,1:1:12');
+  });
+
   it('keeps the usual tooltip when custom returns nothing or fails', () => {
     for (const custom of ['EVAL:() => undefined', 'EVAL:() => { throw new Error("x"); }']) {
       const html = option([{ name: 'A' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);

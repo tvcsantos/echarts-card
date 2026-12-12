@@ -39,6 +39,7 @@ Each entry of `rows` and `points` has:
 | Name | Description |
 | ---- | ----------- |
 | `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count) |
+| `dataPointIndex` | The point's index in the series |
 | `name`, `color` | The series' name and color |
 | `value` | The value, a number. `[low, high]` for a range band, `[open, high, low, close]` for a candle |
 | `text` | The value as the tooltip writes it, with the unit when the series shows it |
