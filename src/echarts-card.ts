@@ -59,6 +59,7 @@ import {
 import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import { historyState, legendStates, rawState } from './series-state';
 import { nextUpdate } from './next-update';
+import { CardKey, formatOffset, localize } from './localize';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
 import { getEntitySuggestion } from './entity-suggestion';
 import { fireEvent } from './fire-event';
@@ -177,15 +178,6 @@ declare global {
 
 // Exposed so that `EVAL:` functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
 if (!('echarts' in globalThis)) Object.assign(globalThis, { echarts });
-
-// The sampling choices of the calendar's pop-up
-const SAMPLING_LABELS: Record<StatisticsPeriod, string> = {
-  '5minute': '5 min',
-  hour: 'Hour',
-  day: 'Day',
-  week: 'Week',
-  month: 'Month',
-};
 
 // Whether a tap, hold or double tap does something
 function hasAction(action: ActionConfig | undefined): boolean {
@@ -368,6 +360,9 @@ class ChartsCard extends LitElement {
 
   private _rangeSelector?: RangeSelector;
 
+  // The language the labels of _rangeSelector are in: it is parsed again in another one
+  private _rangeSelectorLang?: string;
+
   // The name of the preset shown, and how many steps the arrows moved the chart from now (back when negative)
   @property({ attribute: false }) private _rangePreset?: string;
 
@@ -483,6 +478,12 @@ class ChartsCard extends LitElement {
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
+    // The presets' labels follow the language, known once hass is (it isn't yet at setConfig)
+    const rangeLang = getLang(this._config ?? (this._rawConfig as ChartCardConfig | undefined), hass);
+    if (this._rawConfig?.range_selector && this._rangeSelector && rangeLang !== this._rangeSelectorLang) {
+      this._rangeSelector = parseRangeSelector(this._rawConfig.range_selector, rangeLang);
+      this._rangeSelectorLang = rangeLang;
+    }
     if (hass) this._followEnergy(hass);
     if (!this._config || !this._graphs || !hass) return;
     this._lookUpStatistics(hass);
@@ -643,7 +644,10 @@ class ChartsCard extends LitElement {
       checkRangeBar(configDup);
       checkEnergyDate(configDup);
       this._rawConfig = configDup;
-      this._rangeSelector = configDup.range_selector ? parseRangeSelector(configDup.range_selector) : undefined;
+      this._rangeSelectorLang = getLang(configDup as ChartCardConfig, this._hass);
+      this._rangeSelector = configDup.range_selector
+        ? parseRangeSelector(configDup.range_selector, this._rangeSelectorLang)
+        : undefined;
       this._rangeShift = 0;
       const selector = this._rangeSelector;
       if (selector) {
@@ -998,6 +1002,15 @@ class ChartsCard extends LitElement {
     this._rebuildKeepingHeight();
   }
 
+  // The language of the card's texts (see localize)
+  private _lang(): string {
+    return getLang(this._config, this._hass);
+  }
+
+  private _t(key: CardKey, vars?: Record<string, string | number>): string {
+    return localize(this._lang(), key, vars);
+  }
+
   private _timezone(): string | undefined {
     return isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
   }
@@ -1324,8 +1337,8 @@ class ChartsCard extends LitElement {
           ? html`<div class="range-nav">
               <button
                 class="range-arrow"
-                aria-label="Previous period"
-                title="Previous period"
+                aria-label=${this._t('range.previous')}
+                title=${this._t('range.previous')}
                 @click=${() => this._moveRange(-1)}
               >
                 <ha-icon icon="mdi:chevron-left"></ha-icon>
@@ -1333,7 +1346,7 @@ class ChartsCard extends LitElement {
               ${navigation.show_range
                 ? html`<button
                     class="range-label"
-                    title="Back to now"
+                    title=${this._t('range.back_to_now')}
                     ?disabled=${this._rangeShift === 0 && !this._rangePeriod}
                     @click=${backToNow}
                   >
@@ -1342,8 +1355,8 @@ class ChartsCard extends LitElement {
                 : html``}
               <button
                 class="range-arrow"
-                aria-label="Next period"
-                title="Next period"
+                aria-label=${this._t('range.next')}
+                title=${this._t('range.next')}
                 ?disabled=${this._rangeShift >= this._rangeMax()}
                 @click=${() => this._moveRange(1)}
               >
@@ -1356,7 +1369,7 @@ class ChartsCard extends LitElement {
           : selector.type === 'dropdown'
           ? html`<select
               class="range-select"
-              aria-label="Chart period"
+              aria-label=${this._t('range.chart_period')}
               @change=${(ev: Event) => {
                 const select = ev.target as HTMLSelectElement;
                 const name = select.value;
@@ -1372,7 +1385,7 @@ class ChartsCard extends LitElement {
                   </option>`,
               )}
             </select>`
-          : html`<div class="range-presets" role="group" aria-label="Chart period">
+          : html`<div class="range-presets" role="group" aria-label=${this._t('range.chart_period')}>
               ${selector.presets.map((preset) => {
                 const active = shown(preset);
                 return html`<button
@@ -1448,10 +1461,10 @@ class ChartsCard extends LitElement {
     };
     const f = draft.fields;
     return html`
-      <div id="calendar-title" class="calendar-title">Choose a period</div>
+      <div id="calendar-title" class="calendar-title">${this._t('calendar.title')}</div>
       <div class="calendar-body">
         ${ranges.length
-          ? html`<div class="calendar-ranges" role="group" aria-label="Ranges">
+          ? html`<div class="calendar-ranges" role="group" aria-label=${this._t('calendar.ranges')}>
               ${ranges.map(
                 (r) =>
                   html`<button
@@ -1467,23 +1480,23 @@ class ChartsCard extends LitElement {
           : ''}
         <div class="calendar-fields">
           <div>
-            <span class="calendar-label">From</span>
+            <span class="calendar-label">${this._t('calendar.from')}</span>
             <div class="calendar-inputs">
-              <input type="date" aria-label="From date" .value=${f.from} @change=${edit('from')} />
-              <input type="time" aria-label="From hour, optional" .value=${f.fromTime ?? ''} @change=${edit('fromTime')} />
+              <input type="date" aria-label=${this._t('calendar.from_date')} .value=${f.from} @change=${edit('from')} />
+              <input type="time" aria-label=${this._t('calendar.from_time')} .value=${f.fromTime ?? ''} @change=${edit('fromTime')} />
             </div>
           </div>
           <div>
-            <span class="calendar-label">To</span>
+            <span class="calendar-label">${this._t('calendar.to')}</span>
             <div class="calendar-inputs">
-              <input type="date" aria-label="To date" .value=${f.to} @change=${edit('to')} />
-              <input type="time" aria-label="To hour, optional" .value=${f.toTime ?? ''} @change=${edit('toTime')} />
+              <input type="date" aria-label=${this._t('calendar.to_date')} .value=${f.to} @change=${edit('to')} />
+              <input type="time" aria-label=${this._t('calendar.to_time')} .value=${f.toTime ?? ''} @change=${edit('toTime')} />
             </div>
           </div>
-          <p class="calendar-hint">Hours are optional: empty means the whole day.</p>
+          <p class="calendar-hint">${this._t('calendar.hint')}</p>
           ${calendar.calendar?.sampling && (auto || rangeBar)
             ? html`<label>
-                <span class="calendar-label">Sampling</span>
+                <span class="calendar-label">${this._t('calendar.sampling')}</span>
                 <select
                   @change=${(ev: Event) =>
                     (this._calendarDraft = {
@@ -1491,22 +1504,24 @@ class ChartsCard extends LitElement {
                       sampling: ((ev.target as HTMLSelectElement).value || undefined) as StatisticsPeriod | undefined,
                     })}
                 >
-                  <option value="" ?selected=${!sampling}>${auto ? `Auto (${auto})` : 'Auto'}</option>
+                  <option value="" ?selected=${!sampling}>${auto
+                      ? this._t('calendar.auto_with', { sampling: auto })
+                      : this._t('calendar.auto')}</option>
                   ${options.map(
                     (o) =>
                       html`<option value=${o.id} ?disabled=${o.tooMany} ?selected=${o.id === sampling}>
-                        ${SAMPLING_LABELS[o.id]}
+                        ${this._t(`sampling.${o.id}` as CardKey)}
                       </option>`,
                   )}
                 </select>
               </label>`
             : ''}
-          ${!picked && f.from && f.to ? html`<p class="calendar-error" role="alert">The end must come after the start.</p>` : ''}
+          ${!picked && f.from && f.to ? html`<p class="calendar-error" role="alert">${this._t('calendar.error')}</p>` : ''}
         </div>
       </div>
       <div class="calendar-actions">
-        <button type="button" @click=${close}>Cancel</button>
-        <button type="button" class="apply" ?disabled=${!picked} @click=${apply}>Apply</button>
+        <button type="button" @click=${close}>${this._t('calendar.cancel')}</button>
+        <button type="button" class="apply" ?disabled=${!picked} @click=${apply}>${this._t('calendar.apply')}</button>
       </div>
     `;
   }
@@ -1608,8 +1623,8 @@ class ChartsCard extends LitElement {
               <tr>
                 <th></th>
                 <th></th>
-                ${columns.map((stat) => html`<th title="${statName(stat)}">${statSymbol(stat)}</th>`)}
-                ${compared ? html`<th title="${statName('diff_pct')}">vs ${compared}</th>` : ''}
+                ${columns.map((stat) => html`<th title="${statName(stat, this._lang())}">${statSymbol(stat)}</th>`)}
+                ${compared ? html`<th title="${statName('diff_pct', this._lang())}">${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
               </tr>
             </thead>`
           : ''}
@@ -1745,9 +1760,9 @@ class ChartsCard extends LitElement {
   private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
     const copy = this._config?.series.find((s) => s.compare_of === serie.index);
     if (!copy) return '';
-    return html`<span title="${statName('diff_pct')}"
+    return html`<span title="${statName('diff_pct', this._lang())}"
       >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}<span class="stat__symbol">
-        vs ${copy.offset}</span
+        ${this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) })}</span
       ></span
     >`;
   }
@@ -1764,7 +1779,7 @@ class ChartsCard extends LitElement {
       ${shown
         ? stats.map(
             (stat, i) =>
-              html`<span title="${statName(stat)}"
+              html`<span title="${statName(stat, this._lang())}"
                 ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
               >`,
           )

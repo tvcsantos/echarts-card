@@ -3936,7 +3936,6 @@ views:
           presets:
             - today
             - name: calendar
-              label: Pick dates
               config:
                 all_series_config: { type: line }
               ranges:

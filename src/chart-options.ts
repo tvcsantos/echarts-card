@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatOffset, localize } from './localize';
 import { HomeAssistant } from 'custom-card-helpers';
 import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
@@ -317,7 +318,9 @@ function candleTooltipRow(
 ): string {
   // `invert` negated each value and swapped the high and the low (see `invertCandles()`)
   const values = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
-  let rows = ['Open', 'High', 'Low', 'Close']
+  const lang = getLang(config, hass);
+  const labels = (['candle.open', 'candle.high', 'candle.low', 'candle.close'] as const).map((key) => localize(lang, key));
+  let rows = labels
     .map(
       (label, i) =>
         `<span>${label}</span><strong>${escapeHtml(formatSerieValue(config, hass, serie, index, values[i]))}</strong>`,
@@ -327,7 +330,7 @@ function candleTooltipRow(
   const change = changePct(values[0], values[3]);
   if (change !== null) {
     const text = `${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%`;
-    rows += `<span>Change</span><strong>${escapeHtml(text)}</strong>`;
+    rows += `<span>${escapeHtml(localize(lang, 'candle.change'))}</span><strong>${escapeHtml(text)}</strong>`;
   }
   return (
     `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.6;">` +
@@ -420,7 +423,11 @@ export interface ComparedSeries {
 }
 
 /** The compared periods of the chart's series, by their index in the chart: undefined for the others */
-export function comparedSeries(config: ChartCardConfig, colors: string[]): (ComparedSeries | undefined)[] {
+export function comparedSeries(
+  config: ChartCardConfig,
+  colors: string[],
+  lang?: string,
+): (ComparedSeries | undefined)[] {
   return config.series_in_graph.map((serie, index) => {
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
@@ -428,7 +435,7 @@ export function comparedSeries(config: ChartCardConfig, colors: string[]): (Comp
     const line = serie.stroke_dash !== undefined;
     return {
       of,
-      label: serie.offset,
+      label: formatOffset(serie.offset, lang),
       color: colors[index] ?? serie.color ?? '',
       dash: serie.stroke_dash,
       width: serie.stroke_width,
@@ -662,7 +669,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
   const custom = customTooltip(config, hass);
   // The copies drawn over previous periods (see compareSeries), listed under their series
-  const compared = comparedSeries(config, data.colors);
+  const compared = comparedSeries(config, data.colors, getLang(config, hass));
   option.grid = grids;
   option.xAxis = xAxes;
   option.yAxis = yAxes;
