@@ -70,7 +70,7 @@ Left out of earlier syncs, to pick up later:
 - **A replacement for `forceNiceScale`** (since 2.4.0-dev.2): see the 2.3.0 to 2.5.1 entry. Idea: turn on ECharts'
   `alignTicks` when a card has several y axes, and maybe a y-axis option that rounds computed bounds.
 - **13 older docs pictures** (since the docs port), carried over from the README. Not yet retaken as ECharts
-  screenshots.
+  screenshots. The docs tooling in the dev container can take them now (see the development page).
 
 ## Syncs
 
@@ -135,23 +135,32 @@ Newest first.
 ### 2026-12-12: the documentation website
 
 - Upstream range: the docs of 3.0.0-dev.5 to 3.0.0-dev.9 (`docs/source`, Zensical), which those syncs had left out.
-- Fork: `11892a3`.
+- Fork: `11892a3`. Then `cb4ac50`, which ported the screenshot tooling and the "Docs screenshots" views first left
+  out here.
 
 #### Ported
 
 - Upstream's site and pages, with the fork's text where the card differs from ApexCharts. Plus the fork's own pages:
   ECharts options, migrating from apexcharts-card, `tooltip_date_format`, development.
 - The CI build with `--strict`, and publishing with mike from the release workflow.
+- Upstream's screenshot tooling, in `cb4ac50`: `test/docs-data.py` and `test/docs-data.js` fill the dev container's
+  Home Assistant with the data of the pictures. `test/docs-examples.py` builds the "Docs examples" view of the test
+  dashboard from `docs/source/examples`.
+- The "Docs screenshots", "Docs screenshots (wide)" and "Docs screenshots (sections)" views of the test dashboard, in
+  `cb4ac50`.
 
 #### Left out
 
-- **Upstream's screenshot tooling (`test/docs-data.py`, `docs-data.js`, `docs-examples.py`).** These scripts fill a
-  real Home Assistant in upstream's dev container with made-up data. The fork has no such container, so they wouldn't
-  run as they are. The fork's pictures are taken with a fake Home Assistant page instead.
-- **The "Docs screenshots" view of upstream's test dashboard.** It only holds the cards for upstream's pictures, taken
-  with that tooling.
 - **Upstream's pictures.** They're ApexCharts screenshots. The new pages got ECharts ones; 13 older pictures from the
   README are still to retake (see Open items).
+
+#### Adapted
+
+- **The "Docs screenshots" views:** `echarts_config: { splitNumber: 4 }` for ApexCharts' `tickAmount: 4`, and the
+  card's `height` for the timeline's `apex_config` chart height. The "Docs examples" view is built from the fork's
+  docs, which already have echarts-card options.
+- **`test/docs-examples.py`** keeps the views that come after the generated one. Upstream's drops them, and its test
+  dashboard already has views after it (Downsample, Range calendar and later).
 
 #### Fixed along the way
 
@@ -209,7 +218,7 @@ Newest first.
 - Upstream range: `83c226f` (2.2.4, where the fork last met upstream) to `08a6eb0` (2.5.1), on upstream's master.
 - Fork: `b989b2b` (2.3.0), `3155af0` (2.4.0-dev.2), `839f9ee` (dev.3), `ed307c3` (dev.4), `966abfc` (2.4.0),
   `5563790` (2.5.0-dev.1), `7ecbe84` (2.5.0), `e973301` (2.5.1). Then `40621cc` (test dashboard) and `cb52a15`
-  (release workflow).
+  (release workflow). Later `cb4ac50`, which ported the development environment first left out here.
 
 #### Ported
 
@@ -223,6 +232,14 @@ Newest first.
 - 2.5.0: the visual editor, sections views, the card picker's suggestions, month and year offsets keeping each point's
   date, Home Assistant performing the header and title actions.
 - 2.5.1: every missing statistics period is its own gap.
+- Upstream's development environment, in `cb4ac50` (#1134, #1138, #1247, fdc5a69):
+  - the dev container on upstream's Home Assistant image, with `test/configuration.yaml` linked instead of mounted, and
+    the GitHub CLI login and the Playwright browsers kept across rebuilds;
+  - `scripts/test-worktree.sh` and `test/dev-loader.js`, which make Home Assistant load the build of the main checkout
+    or of any worktree, and the "yaml (worktree)" dashboard (`/lovelace-worktree`) that shows its test dashboard;
+  - VS Code's tasks and debug launch for them;
+  - the test template sensors under the `template` key, which Home Assistant 2026.11 requires;
+  - the Playwright MCP package (`@playwright/mcp`).
 
 #### Left out
 
@@ -247,8 +264,10 @@ Newest first.
 - **`seriesYAxisIndex` for `apex_config` y axes, `apex_config` arrays, brush colours and selection, tooltip CSS.**
   They fix `apex_config` and ApexCharts' brush and tooltip. The fork has `echarts_config` instead, and its own brush
   and tooltip.
-- **Upstream's devcontainer, worktree test scripts and Playwright MCP config.** These are upstream's development
-  environment, not part of the card.
+- **Upstream's Playwright MCP config (`.mcp.json`).** It registers the headless browser for Claude Code in the
+  repository. A tracked `.mcp.json` would clash with a maintainer's own untracked one, which can hold private server
+  addresses: git refuses to check out a tracked file over an untracked one. The package is ported, so add the server
+  to your own `.mcp.json` (`npx playwright-mcp --headless --browser chromium --isolated --viewport-size 1280,900`).
 - **Upstream's changelog, version and README licence text.** The fork releases on its own, and its licence text also
   covers ECharts.
 
@@ -261,6 +280,7 @@ Newest first.
 
 #### Adapted
 
+- **The dev container** keeps the Node.js 22 feature, because the fork's CI builds with Node.js 22.
 - **Release workflow (#1209), in `cb52a15`.** It fast-forwards `main` to dev before a stable release, and dev to the
   release after. Upstream's does the same with `master`; the fork's release branch is `main`.
 - **Candle colours:** set per series with `echarts_config`, where upstream sets them for the whole chart with
