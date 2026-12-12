@@ -9,9 +9,11 @@ on:
       - 'docs/**'
       - 'CHANGELOG.md' # included by the changelog page
       - '.github/workflows/docs.yml'
+  # Pushes to other branches are built by their pull request
   push:
     branches:
-      - '*'
+      - main
+      - dev
     paths:
       - 'docs/**'
       - 'CHANGELOG.md' # included by the changelog page

@@ -9,9 +9,11 @@ on:
       - 'docs/**'
       - '*.md'
       - '.github/workflows/docs.yml'
+  # Pushes to other branches are built by their pull request
   push:
     branches:
-      - '*'
+      - main
+      - dev
     paths-ignore:
       - 'docs/**'
       - '*.md'
