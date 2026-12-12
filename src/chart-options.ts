@@ -28,6 +28,7 @@ import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format
 import { evalString } from './eval-hass';
 import { changePct, StatLine } from './header-stats';
 import { zoomOn } from './zoom';
+import { downsampleThreshold } from './downsample';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from './timeline';
 import {
   MODERN_AREA_OPACITY,
@@ -626,7 +627,8 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
         id: 'zoom',
         type: 'inside',
         xAxisIndex: [0],
-        filterMode: 'none',
+        // with `downsample`, the points out of the window are left out, so that zooming in samples fewer points again
+        filterMode: downsampleThreshold(config) === undefined ? 'none' : 'weakFilter',
         zoomOnMouseWheel: false,
         moveOnMouseMove: false,
         moveOnMouseWheel: false,
@@ -889,6 +891,10 @@ function buildTimeseriesSerie(
     color: opts.color,
     emphasis: { focus: 'none' },
   };
+  // `downsample`: a long line, area or column series is drawn with about one point per pixel, its peaks kept. Not a
+  // band, whose two stacked series would be sampled apart
+  const threshold = downsampleThreshold(config);
+  if (!band && threshold !== undefined && s.data.length > threshold) s.sampling = 'lttb';
 
   if (type === 'line') {
     const strokeWidth =

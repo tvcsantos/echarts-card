@@ -193,6 +193,34 @@ describe('zoom', () => {
   });
 });
 
+describe('downsample', () => {
+  const dense = (n: number) => Array.from({ length: n }, (_, i) => [START + i * 1000, i % 7] as [number, number]);
+  const built = (extra: Record<string, unknown>, n = 1500, serie: Record<string, unknown> = {}) => {
+    const data = { ...renderData(1), series: [dense(n)] };
+    return buildChartOption(makeConfig([serie], { layout: 'modern', ...extra }), hass, undefined, data);
+  };
+  const sampling = (option: { series: { sampling?: string }[] }) => option.series[0].sampling;
+  const zoom = (option: { dataZoom?: { id: string; filterMode?: string }[] }) => option.dataZoom?.find((z) => z.id === 'zoom');
+
+  it('is off by default', () => {
+    expect(sampling(built({}))).toBeUndefined();
+    expect(sampling(built({ downsample: false }))).toBeUndefined();
+    expect(zoom(built({}))?.filterMode).toBe('none');
+  });
+  it('samples the series with more than 1000 points, and the zoomed window again', () => {
+    expect(sampling(built({ downsample: true }))).toBe('lttb');
+    expect(sampling(built({ downsample: true }, 900))).toBeUndefined();
+    expect(zoom(built({ downsample: true }))?.filterMode).toBe('weakFilter');
+  });
+  it('takes the threshold given', () => {
+    expect(sampling(built({ downsample: { threshold: 2000 } }))).toBeUndefined();
+    expect(sampling(built({ downsample: { threshold: 100 } }, 150))).toBe('lttb');
+  });
+  it('samples columns too', () => {
+    expect(sampling(built({ downsample: true }, 1500, { type: 'column' }))).toBe('lttb');
+  });
+});
+
 describe('headerIsLegend', () => {
   it('is true with the modern layout when the header shows the state of every series of the chart', () => {
     expect(headerIsLegend(makeConfig([{}, {}], withCardDefaults({}) as Partial<ChartCardConfig>))).toBe(true);
