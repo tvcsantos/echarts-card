@@ -249,6 +249,8 @@ Newest first.
   - the Playwright MCP package (`@playwright/mcp`), and `.mcp.json`, which registers its headless browser for Claude
     Code. First left out to avoid clashing with a maintainer's own untracked `.mcp.json`; taken once that one was
     removed.
+- Upstream's test dashboard (`test/ui-lovelace.yaml`), up to 2.5.1 in `40621cc`. The later syncs bring it up to
+  3.0.0-dev.10. All of it but the four #738 cards (see Left out).
 
 #### Left out
 
@@ -291,12 +293,14 @@ Newest first.
 
 - **The lockfile.** Upstream's resolves upstream's dependencies, ApexCharts included. The fork's resolves ECharts and
   must stay installable by CI's Node 22 / npm 10.
-- **`test/ui-lovelace.yaml`.** Kept during the merges, then brought up to 2.5.1 in `40621cc` with the card type renamed
-  to `custom:echarts-card`. The #738 cards were left out.
 
 #### Adapted
 
 - **The dev container** keeps the Node.js 22 feature, because the fork's CI builds with Node.js 22.
+- **The test dashboard:** git kept the fork's file during the merges, because the two had drifted apart, and upstream's
+  cards were added to it afterwards. They use `custom:echarts-card`, and each `apex_config` is replaced by its
+  echarts-card counterpart (`echarts_config`, `height` and so on). The fork also has its own "Custom tooltip" view. The
+  "Docs examples" view is at the end of the file: `test/docs-examples.py` builds it there from the fork's docs.
 - **Release workflow (#1209), in `cb52a15`.** It fast-forwards `main` to dev before a stable release, and dev to the
   release after. Upstream's does the same with `master`; the fork's release branch is `main`.
 - **Candle colours:** set per series with `echarts_config`, where upstream sets them for the whole chart with
