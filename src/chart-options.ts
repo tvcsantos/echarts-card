@@ -26,7 +26,8 @@ import {
 import GraphEntry from './graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format';
 import { evalString } from './eval-hass';
-import { StatLine } from './header-stats';
+import { changePct, StatLine } from './header-stats';
+import { zoomOn } from './zoom';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from './timeline';
 import {
   MODERN_AREA_OPACITY,
@@ -101,6 +102,8 @@ export interface ChartRenderData {
   markPoints: any[][];
   // `show.chart_stats` of each series of the chart
   statLines?: StatLine[][];
+  // `zoom`: the time window zoomed into, when it is
+  zoomWindow?: [number, number];
   now?: NowMarker;
   xMin?: number;
   xMax?: number;
@@ -313,12 +316,18 @@ function candleTooltipRow(
 ): string {
   // `invert` negated each value and swapped the high and the low (see `invertCandles()`)
   const values = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
-  const rows = ['Open', 'High', 'Low', 'Close']
+  let rows = ['Open', 'High', 'Low', 'Close']
     .map(
       (label, i) =>
         `<span>${label}</span><strong>${escapeHtml(formatSerieValue(config, hass, serie, index, values[i]))}</strong>`,
     )
     .join('');
+  // The change from the open to the close, like header_stats' diff_pct, of the real values (not the drawn ones)
+  const change = changePct(values[0], values[3]);
+  if (change !== null) {
+    const text = `${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%`;
+    rows += `<span>Change</span><strong>${escapeHtml(text)}</strong>`;
+  }
   return (
     `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.6;">` +
     `<span style="display:inline-block;width:10px;height:10px;margin-top:5px;border-radius:50%;background-color:${color};"></span>` +
@@ -595,7 +604,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   }
 
   // Annotations (now marker)
-  if (data.now) series.push(nowMarkerSeries(data.now));
+  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
 
   // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
   const xFormatter =
@@ -608,6 +617,24 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   option.series = series;
   option.legend = hiddenLegend(names, data.theme);
   option.visualMap = visualMaps;
+  // `zoom`: the card draws the selection (a drag, or a hold then a drag on a phone) and zooms with this dataZoom, which
+  // does nothing on its own: no wheel, no pan. It keeps the points out of the window, so the lines reach the edges
+  if (!hasBrush && zoomOn(config)) {
+    dataZoom = [
+      ...(dataZoom || []),
+      {
+        id: 'zoom',
+        type: 'inside',
+        xAxisIndex: [0],
+        filterMode: 'none',
+        zoomOnMouseWheel: false,
+        moveOnMouseMove: false,
+        moveOnMouseWheel: false,
+        preventDefaultMouseMove: false,
+        ...(data.zoomWindow ? { startValue: data.zoomWindow[0], endValue: data.zoomWindow[1] } : { start: 0, end: 100 }),
+      },
+    ];
+  }
   if (dataZoom) option.dataZoom = dataZoom;
   option.tooltip = {
     ...tooltipBase(data),
@@ -732,6 +759,9 @@ function statMarkLine(s: any, opts: SerieBuildOptions): void {
       position: 'insideEndTop',
       color: computeTextColor(color),
       backgroundColor: color,
+      // outlined in the card's background, to stand out from the bars behind it
+      borderColor: opts.theme.background,
+      borderWidth: 2,
       padding: [2, 4],
       borderRadius: 2,
       fontSize: 11,
@@ -742,7 +772,7 @@ function statMarkLine(s: any, opts: SerieBuildOptions): void {
 }
 
 /** An empty series that draws the `now` marker, a dashed vertical line */
-function nowMarkerSeries(now: NowMarker): any {
+function nowMarkerSeries(now: NowMarker, theme: ChartTheme): any {
   return {
     id: 'annotations',
     name: 'annotations',
@@ -764,6 +794,8 @@ function nowMarkerSeries(now: NowMarker): any {
         position: 'insideEndTop',
         color: computeTextColor(now.color),
         backgroundColor: now.color,
+        borderColor: theme.background,
+        borderWidth: 2,
         padding: [2, 4],
         borderRadius: 2,
         fontSize: 11,
@@ -1584,7 +1616,7 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
       },
     },
   ];
-  if (data.now) series.push(nowMarkerSeries(data.now));
+  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
   option.series = series;
   option.tooltip = {
     ...tooltipBase(data),

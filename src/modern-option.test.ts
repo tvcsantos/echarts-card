@@ -169,6 +169,30 @@ describe('show.chart_stats', () => {
   });
 });
 
+describe('zoom', () => {
+  const zoomOf = (built: { dataZoom?: { id: string }[] }) => built.dataZoom?.find((zoom) => zoom.id === 'zoom');
+
+  it('adds a dataZoom that only the card drives, on with the modern layout', () => {
+    expect(zoomOf(option([{}], { layout: 'modern' }))).toMatchObject({
+      type: 'inside',
+      filterMode: 'none',
+      zoomOnMouseWheel: false,
+      moveOnMouseMove: false,
+      start: 0,
+      end: 100,
+    });
+    expect(zoomOf(option([{}], { layout: 'classic' }))).toBeUndefined();
+    expect(zoomOf(option([{}], { layout: 'classic', zoom: true }))).toBeDefined();
+    expect(zoomOf(option([{}], { layout: 'modern', zoom: false }))).toBeUndefined();
+  });
+
+  it('keeps the window zoomed into when the chart is drawn again', () => {
+    const data = { ...renderData(1), zoomWindow: [START + H, START + 2 * H] as [number, number] };
+    const built = buildChartOption(makeConfig([{}], { layout: 'modern' }), hass, undefined, data);
+    expect(zoomOf(built)).toMatchObject({ startValue: START + H, endValue: START + 2 * H });
+  });
+});
+
 describe('headerIsLegend', () => {
   it('is true with the modern layout when the header shows the state of every series of the chart', () => {
     expect(headerIsLegend(makeConfig([{}, {}], withCardDefaults({}) as Partial<ChartCardConfig>))).toBe(true);

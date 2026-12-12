@@ -2560,6 +2560,38 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          # Stock session 15:00-23:00: one session per arrow click (default step = 1 day, not 8h), weekends and a
+          # session that hasn't started yet skipped (a Saturday or before 15:00 shows the last session). Week and
+          # Month still move a week and a month.
+          - type: custom:echarts-card
+            header: { show: true, title: Session, show_states: true }
+            series:
+              - entity: sensor.temperature
+                name: Price
+                data_generator: |
+                  const points = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = start.getTime(); t < last; t += 600 * 1000) {
+                    const d = new Date(t);
+                    points.push([t, 100 + d.getDate() + Math.sin(t / 3600000)]);
+                  }
+                  return points;
+            range_selector:
+              default: session
+              # arrows after the presets: Day/Week/Month on the left, the arrows on the right
+              align: start
+              navigation: { position: end }
+              presets:
+                - name: session
+                  label: Day
+                  max: 1
+                  skip: |
+                    EVAL:(start) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
+                  config:
+                    graph_span: 8h
+                    span: { start: day, offset: +15h }
+                - this_week
+                - this_month
           # Built-in presets, buttons on top. The generator makes hourly values over the window (up to now) that
           # change from day to day (a factor of the date). this_year: orange, months,
           # title "Energy this year", range "2026"; last_7d: hourly buckets (its own all_series_config).
@@ -2625,10 +2657,12 @@ views:
               position: bottom
               align: center
               adapt_period: false
-              navigation: { show_range: false, max: 1 }
+              navigation: { show_range: false }
               presets:
                 - name: 12 hours
+                  max: 1
                 - name: 2 hours
+                  max: 1
                   config: { graph_span: 2h }
                 - last_1h
           # Raw history (no grouping) with a label on the arrows: last_12h / today; series entry by index.
@@ -3454,6 +3488,23 @@ views:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000
                 transform: 'return x / 10;'
+          # isolate-series: a tap shows only that series, a second tap shows them all again
+          - type: custom:echarts-card
+            header: { show: true, title: 'isolate-series', icon: mdi:filter, show_states: true, colorize_states: true }
+            graph_span: 3h
+            all_series_config:
+              header_actions:
+                tap_action: { action: isolate-series }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
+              - entity: sensor.random0_100
+                name: Same name twice
+                transform: 'return x / 2;'
+              - entity: sensor.random0_100
+                name: Same name twice
+                transform: 'return x / 4;'
           - type: custom:echarts-card
             layout: modern
             chart_type: donut
@@ -3515,13 +3566,15 @@ views:
               - entity: sensor.random0_100
                 yaxis_id: left
                 show:
-                  header_stats: [min, avg, time_avg, median, p95, max, range]
+                  header_stats: [min, avg, time_avg, median, p95, max, range, diff, diff_pct]
+                  header_stats_color: inverted
                   extremas: true
                   chart_stats: [avg, p95]
               - entity: sensor.random_0_1000
                 yaxis_id: right
                 show:
-                  header_stats: [first, last]
+                  header_stats: [first, last, diff, diff_pct]
+                  header_stats_color: true
                   chart_stats: [median]
             yaxis:
               - id: left
@@ -3537,6 +3590,48 @@ views:
                 group_by: { func: avg, duration: 10min }
                 show:
                   chart_stats: [avg, min, max]
+  - title: Sync
+    path: sync
+    panel: true
+    cards:
+      - type: vertical-stack
+        cards:
+          # Same group: hover, range_selector and zoom shared (zoom: on by default with the modern layout)
+          - type: custom:echarts-card
+            header: { show: true, title: 'sync: a (tooltip)' }
+            graph_span: 12h
+            sync: { group: a }
+            range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
+            series:
+              - entity: sensor.random0_100
+          - type: custom:echarts-card
+            header: { show: true, title: 'sync: a (columns, other y-axis, crosshair only)' }
+            graph_span: 12h
+            sync: { group: a, tooltip: false }
+            range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
+            yaxis: [{ min: 0, max: 2000, decimals: 0 }]
+            series:
+              - entity: sensor.random_0_1000
+                type: column
+                group_by: { func: avg, duration: 1h }
+          - type: custom:echarts-card
+            header: { show: true, title: 'sync: a, follow (6h span, no range_selector)' }
+            graph_span: 6h
+            sync: { group: a, follow: true }
+            # its own `today`: other buckets, and not shown
+            range_selector:
+              presets:
+                - name: today
+                  config: { all_series_config: { group_by: { func: avg, duration: 15min } } }
+            series:
+              - entity: sensor.random0_100
+                group_by: { func: avg, duration: 10min }
+          - type: custom:echarts-card
+            header: { show: true, title: 'not synced, a single preset: arrows only, label back to now' }
+            range_selector: { navigation: true, presets: [today] }
+            graph_span: 12h
+            series:
+              - entity: sensor.humidity
   - title: Header states
     path: header-states
     cards:
@@ -3651,3 +3746,106 @@ views:
                 rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
                   ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
             }
+  # header.position, header.size and header.mode
+  - title: Header layout
+    path: header-layout
+    cards:
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'position: bottom', position: bottom }
+        yaxis: &header_layout_yaxis
+          - { id: temp, decimals: 0 }
+          - { id: hum, opposite: true, decimals: 0 }
+        series: &header_layout_series
+          - entity: sensor.temperature
+            name: Temperature
+            unit: °C
+            yaxis_id: temp
+            data_generator: *temperature
+            show: { header_stats: [min, avg, max] }
+          - entity: sensor.humidity
+            name: Humidity
+            unit: '%'
+            yaxis_id: hum
+            data_generator: *humidity
+            show: { header_stats: [min, max, diff] }
+          - entity: sensor.temperature
+            name: A series with a very long name indeed
+            unit: °C
+            yaxis_id: temp
+            data_generator: |
+              const pts = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 15 * 60 * 1000) {
+                const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+                pts.push([t, 6 + 2 * Math.sin(((h - 11) / 24) * 2 * Math.PI)]);
+              }
+              return pts;
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'position: left', position: left }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'position: right, states_align: center', position: right, states_align: center }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'mode: compact', mode: compact }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'mode: table', mode: table }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'mode: table, position: bottom', mode: table, position: bottom }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'mode: table, position: right', mode: table, position: right }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'size: small', size: small, icon: mdi:thermometer }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { title: 'size: large', size: large, icon: mdi:thermometer }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+      - type: custom:echarts-card
+        graph_span: 24h
+        header: { position: bottom, mode: compact }
+        range_selector: { position: bottom, presets: [today, yesterday] }
+        yaxis: *header_layout_yaxis
+        series: *header_layout_series
+  - title: Header layout (sections)
+    path: header-layout-sections
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: custom:echarts-card
+            graph_span: 24h
+            header: { title: 'position: right, table', position: right, mode: table }
+            yaxis: *header_layout_yaxis
+            series: *header_layout_series
+          - type: custom:echarts-card
+            graph_span: 24h
+            header: { title: 'position: left', position: left }
+            yaxis: *header_layout_yaxis
+            series: *header_layout_series
+          - type: custom:echarts-card
+            graph_span: 24h
+            header: { title: 'position: bottom, compact', position: bottom, mode: compact }
+            yaxis: *header_layout_yaxis
+            series: *header_layout_series

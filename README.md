@@ -50,6 +50,7 @@ However, some things might be broken :grin:
   - [Main `show` Options](#main-show-options)
   - [`header` Options](#header-options)
   - [`now` Options](#now-options)
+  - [`sync` Options](#sync-options)
   - [`modern_tooltip` Options](#modern_tooltip-options)
   - [`group_by` Options](#group_by-options)
   - [`func` Options](#func-options)
@@ -61,6 +62,7 @@ However, some things might be broken :grin:
     - [Built-in presets](#built-in-presets)
     - [Presets](#presets)
     - [Navigation](#navigation)
+    - [Skipping periods](#skipping-periods)
   - [`transform` Option](#transform-option)
   - [`data_generator` Option](#data_generator-option)
   - [`yaxis` Options. Multi-Y axis](#yaxis-options-multi-y-axis)
@@ -186,6 +188,8 @@ The card strictly validates all the options available (but not for the `echarts_
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-features) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale used to format dates. Eg: `en`, or `fr`. |
 | `brush` | object | | v1.8.0 | See [brush](#brush-feature) |
+| `zoom` | boolean | | NEXT_VERSION | A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right zooms back out. On by default with the `modern` layout, but not with a [brush](#brush-feature), which already zooms the chart. `false` turns it off, `true` turns it on with the other layouts |
+| `sync` | object | | NEXT_VERSION | Cards of the same group share the hovered time, the range selector and the zoom. See [sync](#sync-options) |
 
 
 
@@ -290,7 +294,8 @@ A `name` in a series replaces the one from `all_series_config`.
 | `highlight_on_hover` | boolean | `true` | NEXT_VERSION | Only with the [`modern` layout](#layouts) and `in_header` enabled. Hovering the series in the header fades the other series of the chart. If `false`, hovering it doesn't |
 | `null_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is null |
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
-| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. Eg. `header_stats: [min, avg, max]`. Each stat:<ul><li>`min` (↓), `max` (↑)</li><li>`avg` (⌀): the mean of the points</li><li>`time_avg` (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than `avg` for a sensor that reports more often at some times than others</li><li>`median` (x̃)</li><li>`first` (⇤), `last` (⇥): the first and the last value the chart shows</li><li>`sum` (Σ)</li><li>`diff` (Δ): the last value minus the first</li><li>`range` (↕): the max minus the min</li><li>`p<N>` (P<N>): the Nth percentile, from `p0` to `p100`, decimals allowed. Eg. `p95` is the value 95% of the points are below</li></ul> |
+| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. Eg. `header_stats: [min, avg, max]`. Each stat:<ul><li>`min` (↓), `max` (↑)</li><li>`avg` (⌀): the mean of the points</li><li>`time_avg` (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than `avg` for a sensor that reports more often at some times than others</li><li>`median` (x̃)</li><li>`first` (⇤), `last` (⇥): the first and the last value the chart shows</li><li>`sum` (Σ)</li><li>`diff` (Δ): the last value minus the first, with a `+` when it went up</li><li>`diff_pct` (Δ%): `diff` in percent of the first value, eg. `+25%` from 4 to 5, with a `+` when it went up. Nothing when the first value is 0</li><li>`range` (↕): the max minus the min</li><li>`p<N>` (P with N in subscript, eg. P₉₅): the Nth percentile, from `p0` to `p100`, decimals allowed. Eg. `p95` is the value 95% of the points are below</li></ul> |
+| `header_stats_color` | boolean or string | `false` | NEXT_VERSION | `true` colors the `diff` and `diff_pct` of `header_stats` green when the series went up and red when it went down. `inverted` colors a rise red and a fall green (eg. for a price or a consumption) |
 | `chart_stats` | array | | NEXT_VERSION | Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as `header_stats`, except `sum`, `diff` and `range` which are not a level of the series. Eg. `chart_stats: [avg]` for an average line, `chart_stats: [p5, p95]` for the band most values stay in. The lines of a series hidden from the legend or the header are hidden too. Not with `stacked: true` nor `chart_type: timeline` |
 | `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and the series has a `color_threshold`, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
@@ -317,7 +322,7 @@ Since NEXT_VERSION, the card hands its actions to Home Assistant, which performs
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
-Since NEXT_VERSION, the card has one action of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](#layouts), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+Since NEXT_VERSION, the card has two actions of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. `isolate-series` shows only that series, or every series again when it already is the only one shown. With the [`modern` layout](#layouts), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
 
 ```yaml
 type: custom:echarts-card
@@ -523,7 +528,7 @@ The candles come from:
 * its [`statistics`](#statistics-options): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
 * a [`data_generator`](#data_generator-option) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
 
-The tooltip lists the open, high, low and close of the candle, and the header and the legend show the close of the last candle. The series' `color` is its color in the legend and the header.
+The tooltip lists the open, high, low and close of the candle, and since NEXT_VERSION the change from its open to its close in percent (eg. `+40%` from 10 to 14, none when it opens at 0), and the header and the legend show the close of the last candle. The series' `color` is its color in the legend and the header.
 
 The candles are green when they close higher than they opened and red otherwise, by default. Each candlestick series can change them with its `echarts_config` (the fill and the border of the up candles, then of the down ones):
 
@@ -562,12 +567,40 @@ series:
 | `title` | string | | v1.1.0 | The title of the chart you want to display |
 | `icon` | string | | NEXT_VERSION | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
-| `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
+| `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | v1.1.0 | Show or hide the states in the header. `false` by default before NEXT_VERSION |
 | `colorize_states` | boolean | `true` | v1.1.0 | Colorize the states based on the color of the series. `false` by default before NEXT_VERSION |
 | `states_align` | string | `spread` | NEXT_VERSION | Where the states sit in the header: `spread` (the default, over the whole width), `start` (on the left), `center`, `end` (on the right), or `axis`: the states of the series on an `opposite: true` y-axis on the right, the others on the left |
+| `position` | string | `top` | NEXT_VERSION | Where the states are: `top` (in the header), `bottom` (under the chart, like a legend, above a `range_selector` at the `bottom`), `left` or `right` (beside the chart, one under the other, as wide as the states up to 40% of the card). The title stays on top. Beside the chart, `states_align` places the states from top to bottom: `start` (the default there), `center`, `end` and `spread`, and `axis` is the same as `start` |
+| `mode` | string | `stacked` | NEXT_VERSION | How the state of each series looks: `stacked` (the value in large, the name under it, then the `header_stats`), `compact` (the name, the value and the stats on one line) or `table` (a row per series: its name, its value, and a column for each stat any series shows in `header_stats`; beside the chart, the table takes half the card). Tapping or hovering a row of the table does what tapping or hovering the state does in the other modes |
+| `size` | string | `medium` | NEXT_VERSION | The size of the title, its icon and the states: `small`, `medium` or `large`. See below for finer control |
 | `standard_format` | boolean | `false` | v1.8.0 | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | v1.10.0 | If `true`, disable all header actions |
+
+```yaml
+type: custom:echarts-card
+header:
+  title: Climate
+  position: right
+  mode: table
+series:
+  - entity: sensor.temperature
+    show:
+      header_stats: [min, avg, max]
+  - entity: sensor.humidity
+    show:
+      header_stats: [min, max, diff]
+```
+
+For finer control of the sizes, set these CSS variables in your theme or with card-mod. They win over `size`:
+
+| Variable | Default | What it sizes |
+| -------- | :-----: | ------------- |
+| `--echarts-card-header-title-font-size` | `16px` | The title (and its icon) |
+| `--echarts-card-header-font-size` | `1em` | All the states: the sizes below are relative to it |
+| `--echarts-card-header-state-font-size` | `1.8em` | The value (`1.15em` with `mode: compact`, `1em` with `mode: table`) |
+| `--echarts-card-header-name-font-size` | `0.8em` | The name of the series (`1em` with `mode: compact` and `table`) |
+| `--echarts-card-header-stats-font-size` | `0.75em` | The `header_stats` (`0.9em` with `mode: table`) |
 
 ### `now` Options
 
@@ -576,10 +609,47 @@ The position of the marker will only update when the card updates (state change 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
 | `show` | boolean | `false` | v1.5.0 | Shows a vertical marker for the current time on the graph. Only useful if displaying data from the future |
-| `color` | string | `var(--primary-color)` | v1.5.0 | Color of the marker. The color of the text is computed automatically. |
-| `label` | string | | v1.5.0 | Text to display on the label. No label if not defined |
+| `color` | string | `var(--primary-color)` | v1.5.0 | Color of the marker. The color of the text is computed automatically. Since NEXT_VERSION, also `EVAL:` code giving a function of the current time (a `Date`) and `hass` that returns the color |
+| `label` | string | | v1.5.0 | Text to display on the label. No label if not defined. Since NEXT_VERSION, also `EVAL:` code giving a function of the current time (a `Date`) and `hass` that returns the text, eg. `` EVAL:(now, hass) => `Now: ${hass.states['sensor.price'].state} öre/kWh` ``. The marker follows the entities the function reads |
 
 ![now_marker](docs/now-marker.png)
+
+### `sync` Options
+
+Cards in the same `sync` group work together:
+
+* hovering one card shows the same time on the others: their crosshair and tooltip
+* picking a [`range_selector`](#range_selector-options) preset or moving with its arrows does the same on the others
+* zooming or zooming back out on one chart does the same on the others (see [`zoom`](#main-options))
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| :white_check_mark: `group` | string | | NEXT_VERSION | Any name. Every card with the same `group` on the page is synchronized |
+| `tooltip` | boolean | `true` | NEXT_VERSION | `false`: the other cards show only the crosshair, without their tooltip |
+| `follow` | boolean | `false` | NEXT_VERSION | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See below |
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:echarts-card
+    graph_span: 24h
+    sync:
+      group: energy
+    series:
+      - entity: sensor.power
+  - type: custom:echarts-card
+    graph_span: 24h
+    sync:
+      group: energy
+    series:
+      - entity: sensor.temperature
+```
+
+The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing. A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the cards start with the preset of the first card to load.
+
+To drive every chart from one card, give the `range_selector` to that card only, and `follow: true` to the others. A follower takes the time window of the main card's preset: its `graph_span` and `span`, and, for a built-in preset with `adapt_period`, the bucket size of the series that group their data. The rest of the preset's `config` (title, series...) stays on the main card. A follower with its own preset of the same `name` uses that one instead. A follower doesn't show its `range_selector`, and its arrows move by the main card's steps.
+
+Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps. Cards with a [brush](#brush-feature) don't share their zoom.
 
 ### `modern_tooltip` Options
 
@@ -903,6 +973,8 @@ range_selector:
 
 The card opens on the `default` preset again when the page is reloaded.
 
+With a single preset, its button isn't shown: only the arrows, if `navigation` is on. A card in a [`sync`](#sync-options) group with `follow: true` shows no range_selector: its presets are only used when the main card picks one of the same `name`.
+
 #### Built-in presets
 
 | Name | Button | Shows |
@@ -940,6 +1012,9 @@ A preset is the name of a built-in preset, or an object:
 | `label` | string | NEXT_VERSION | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
 | `icon` | string | NEXT_VERSION | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
 | `range_label` | string | NEXT_VERSION | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
+| `step` | string | NEXT_VERSION | How far the arrows move this preset, eg. `1d`. Default: see [Navigation](#navigation) |
+| `max` | number | NEXT_VERSION | How many steps the arrows can go past now, into the future (eg. for forecasts). Default: `0` |
+| `skip` | string | NEXT_VERSION | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | NEXT_VERSION | The card options this preset changes |
 
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
@@ -974,15 +1049,14 @@ range_selector:
 
 #### Navigation
 
-With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now.
+With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. A preset's `step` sets its own (eg. `1w` on a month), and its `max` how far the arrows can go into the future. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
 
 `navigation` can also be an object:
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `step` | string | the `graph_span` | NEXT_VERSION | How far the arrows move the chart, eg. `1d` |
 | `show_range` | boolean | `true` | NEXT_VERSION | Show the text between the arrows |
-| `max` | number | `0` | NEXT_VERSION | How many steps the chart can go past now, into the future (eg. for forecasts) |
+| `position` | string | `start` | NEXT_VERSION | `start` or `end`: the arrows before or after the presets. With `align: end`, `start` puts the arrows on the other side of the row; with `align: start`, `end` does |
 
 While the chart shows another period:
 * The header and the legend follow [`in_header`](#series-show-options) and `legend_value`: `true` shows the last value of the period shown, `raw` the current state of the entity, `before_now` and `after_now` the value at the same moment of that period (eg. last week at this time).
@@ -990,6 +1064,27 @@ While the chart shows another period:
 * A period that has ended isn't updated any more (`update_interval` and state changes), and the cache isn't used.
 
 The text between the arrows is in the card's language, except _Last…_ for a period that ends now, which is in English. A preset's `range_label` replaces it.
+
+#### Skipping periods
+
+A preset's `skip` passes over the periods it returns `true` for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:
+
+```yaml
+range_selector:
+  navigation: true
+  presets:
+    - name: session
+      label: Day
+      skip: |
+        EVAL:(start, end) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
+      config:
+        graph_span: 8h
+        span:
+          start: day
+          offset: +15h
+```
+
+Other examples: `EVAL:(start) => start.getHours() === 20` on an hourly chart passes over 8pm, and a list of dates passes over holidays: `EVAL:(start) => ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10))`.
 
 ### `transform` Option
 

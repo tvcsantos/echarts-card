@@ -115,9 +115,10 @@ const show = single([
   // custom_value: a percentile, `p95`
   {
     name: 'header_stats',
-    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'range'] } },
+    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'diff_pct', 'range'] } },
   },
   { name: 'chart_stats', selector: { select: { multiple: true, custom_value: true, options: LEVEL_STATS } } },
+  { name: 'header_stats_color', selector: select('true', 'false', 'inverted') },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
@@ -189,6 +190,9 @@ export const configForm = {
       { name: 'show_states', selector: boolean, default: true },
       { name: 'colorize_states', selector: boolean, default: true },
       { name: 'states_align', selector: select('start', 'center', 'end', 'spread', 'axis'), default: 'spread' },
+      { name: 'position', selector: select('top', 'bottom', 'left', 'right'), default: 'top' },
+      { name: 'mode', selector: select('stacked', 'compact', 'table'), default: 'stacked' },
+      { name: 'size', selector: select('small', 'medium', 'large'), default: 'medium' },
       { name: 'floating', selector: boolean },
       { name: 'standard_format', selector: boolean },
       { name: 'disable_actions', selector: boolean },
@@ -230,9 +234,8 @@ export const configForm = {
       {
         name: 'navigation',
         selector: single([
-          { name: 'step', selector: text },
           { name: 'show_range', selector: boolean, default: true },
-          { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
+          { name: 'position', selector: select('start', 'end') },
         ]),
         // `true` is the arrows with their default options
         toForm: (value) => (value === true ? {} : value),
@@ -246,6 +249,9 @@ export const configForm = {
             { name: 'label', selector: text },
             { name: 'icon', selector: { icon: {} } },
             { name: 'range_label', selector: text },
+            { name: 'step', selector: text },
+            { name: 'skip', selector: text },
+            { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
             { name: 'config', selector: yaml },
           ],
           'name',
@@ -266,6 +272,12 @@ export const configForm = {
     section('brush', [
       { name: 'selection_span', selector: text },
       { name: 'echarts_config', selector: yaml },
+    ]),
+    { name: 'zoom', selector: boolean },
+    section('sync', [
+      { name: 'group', selector: text },
+      { name: 'tooltip', selector: boolean, default: true },
+      { name: 'follow', selector: boolean },
     ]),
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
@@ -301,7 +313,7 @@ export const configForm = {
 export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'chart', fields: ['chart_type', 'graph_span', 'span'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
-  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush'] },
+  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync'] },
   {
     id: 'appearance',
     fields: [

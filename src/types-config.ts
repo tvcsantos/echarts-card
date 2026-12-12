@@ -31,6 +31,7 @@ export interface ChartCardOptionsExternalConfig {
   modern_tooltip?: ChartCardModernTooltipExtConfig;
   header?: ChartCardHeaderExternalConfig;
   brush?: ChartCardBrushExtConfig;
+  zoom?: boolean;
   yaxis?: ChartCardYAxisExternal[];
 }
 
@@ -47,6 +48,7 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   };
   series: ChartCardSeriesExternalConfig[];
   range_selector?: ChartCardRangeSelectorExtConfig;
+  sync?: ChartCardSyncExtConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   style?: unknown;
   card_mod?: unknown;
@@ -64,6 +66,16 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   ll_priority?: number;
   index?: number;
   view_index?: number;
+}
+
+// Cards of the same `group` show the time hovered on one of them, and share their range_selector preset, its arrows,
+// and zoom/pan
+export interface ChartCardSyncExtConfig {
+  group: string;
+  // false: the other cards show only the crosshair and the highlighted points, without their tooltip
+  tooltip?: boolean;
+  // Takes the range_selector preset, arrows and zoom of the other cards, without giving its own
+  follow?: boolean;
 }
 
 // The tooltip with every series at the time under the mouse
@@ -91,10 +103,9 @@ export interface ChartCardRangeSelectorExtConfig {
 }
 
 export interface ChartCardRangeNavigationExtConfig {
-  step?: string;
   show_range?: boolean;
-  // How many steps the arrows can go past now, into the future
-  max?: number;
+  // The side of the presets the arrows are on
+  position?: 'start' | 'end';
 }
 
 export interface ChartCardRangePresetExtConfig {
@@ -102,6 +113,12 @@ export interface ChartCardRangePresetExtConfig {
   label?: string;
   icon?: string;
   range_label?: string;
+  // How far the arrows move this preset
+  step?: string;
+  // `EVAL:` code: (start, end, hass) => true for a window the arrows pass over
+  skip?: string;
+  // How many steps the arrows can go past now, into the future
+  max?: number;
   config?: ChartCardRangePresetConfig;
 }
 
@@ -232,7 +249,7 @@ export interface ActionsConfig {
 }
 
 // What `show.header_stats` and `show.chart_stats` can show: min, max, avg, time_avg, median, first, last, sum, diff,
-// range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
+// diff_pct, range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
 export type HeaderStat = string;
 
 export interface ChartCardSeriesShowConfigExt {
@@ -249,6 +266,7 @@ export interface ChartCardSeriesShowConfigExt {
   header_stats?: HeaderStat[];
   chart_stats?: HeaderStat[];
   header_color_threshold?: boolean;
+  header_stats_color?: boolean | 'inverted';
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
   hidden_by_default?: boolean;
@@ -280,6 +298,9 @@ export interface ChartCardHeaderExternalConfig {
   standard_format?: boolean;
   disable_actions?: boolean;
   states_align?: 'start' | 'center' | 'end' | 'spread' | 'axis';
+  position?: 'top' | 'bottom' | 'left' | 'right';
+  size?: 'small' | 'medium' | 'large';
+  mode?: 'stacked' | 'compact' | 'table';
   title_actions?: ActionsConfig;
 }
 

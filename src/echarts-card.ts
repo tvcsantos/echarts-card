@@ -14,9 +14,9 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { HomeAssistant } from 'custom-card-helpers';
+import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './history-cache';
-import { stateOnRight, statesAlignClass } from './header-states';
+import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header-states';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
 import {
@@ -56,7 +56,7 @@ import {
   timelineHeight,
   TimelineRowData,
 } from './chart-options';
-import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
+import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import { historyState, legendStates, rawState } from './series-state';
 import { nextUpdate } from './next-update';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
@@ -72,7 +72,18 @@ import {
   statisticIdsToLookUp,
   withStatisticEntities,
 } from './statistic-entity';
-import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import {
+  followedPreset,
+  parseRangeSelector,
+  presetConfig,
+  RangePreset,
+  rangeControls,
+  rangeLabel,
+  rangeNow,
+  RangeSelector,
+  rangeStep,
+} from './range-selector';
+import { joinSync, syncSend, SyncMember } from './sync';
 import { invertRange, rangeAreaConfigError } from './range-area';
 import { candlestickConfigError, invertCandles } from './candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
@@ -84,8 +95,8 @@ import './editor';
 import { stubConfig } from './stub-config';
 import { withCardDefaults } from './card-defaults';
 import { headerIsLegend } from './layouts/modern';
-import { gestureAction, TOGGLE_SERIES } from './series-toggle';
-import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
+import { gestureAction, ISOLATE_SERIES, TOGGLE_SERIES } from './series-toggle';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
@@ -119,7 +130,9 @@ import {
   HOUR_24,
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
-import { actionHandler } from './action-handler-directive';
+import { actionHandler, hideHoldIndicator, showHoldIndicator } from './action-handler-directive';
+import { touchGesture } from './touch-gesture';
+import { zoomConfigError, zoomOn } from './zoom';
 import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './color-threshold';
 
 /* eslint no-console: 0 */
@@ -283,6 +296,33 @@ class ChartsCard extends LitElement {
   // selection state of the series in the legend (name => visible)
   @property({ attribute: false }) private _legendSelected: Record<string, boolean> = {};
 
+  // `zoom`: the time window zoomed into (undefined when not zoomed), and the selection being drawn, in px of #graph
+  @property({ attribute: false }) private _zoomWindow?: [number, number];
+  @property({ attribute: false }) private _zoomSelection?: { from: number; to: number };
+  private _zoomBound = new WeakSet<HTMLElement>();
+  private _hoverBound = new WeakSet<HTMLElement>();
+
+  // `sync`: what the other cards of the group tell this one (see sync.ts)
+  private _leaveSync?: () => void;
+  // The pointer is over this card's chart: only then does its hovered time go to the others
+  private _pointerOver = false;
+  private _syncMember: SyncMember = {
+    hover: (time) => this._syncHover(time),
+    range: (value) => {
+      if (this._config?.sync?.follow) {
+        this._followRange(value);
+        return;
+      }
+      const { preset, shift } = value;
+      if (preset !== undefined && preset !== this._rangePreset) {
+        if (!this._rangeSelector?.presets.some((p) => p.name === preset)) return;
+        this._selectRangePreset(preset);
+      }
+      if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
+    },
+    zoom: (window) => this._zoomTo(window ? [window.min, window.max] : undefined, false),
+  };
+
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
 
@@ -303,6 +343,9 @@ class ChartsCard extends LitElement {
 
   // How far one step of the arrows moves the chart
   private _rangeStep?: Duration;
+  // The preset's `skip`: its code, and the function it gives
+  private _rangeSkipCode?: string;
+  private _rangeSkip?: (start: Date, end: Date, hass: HomeAssistant) => unknown;
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -454,7 +497,9 @@ class ChartsCard extends LitElement {
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
       // So does a color_threshold value that reads an entity or is a function
       const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
-      this._refreshForEval(bounds || thresholds || this._evalPending === 'update' ? 'update' : 'redraw');
+      // And the now marker, set by the update
+      const now = [this._config?.now?.label, this._config?.now?.color].some((v) => v?.trim().startsWith('EVAL:'));
+      this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
 
@@ -493,6 +538,8 @@ class ChartsCard extends LitElement {
   }
 
   private _destroyCharts() {
+    this._leaveSync?.();
+    this._leaveSync = undefined;
     this._evalPending = undefined;
     this._rerunUpdate = false;
     this._stateChanged = false;
@@ -579,7 +626,24 @@ class ChartsCard extends LitElement {
     } catch (e) {
       throw new Error(`range_selector preset '${preset.name}': ${e instanceof Error ? e.message : e}`);
     }
-    this._rangeStep = this._rangeSelector.navigation?.step ?? this._graphSpanDuration;
+    this._rangeStep = preset.step ?? rangeStep(this._graphSpanDuration, this._config?.span);
+    this._setRangeSkip(preset.skip);
+  }
+
+  private _setRangeSkip(code: string | undefined) {
+    this._rangeSkipCode = code;
+    this._rangeSkip = undefined;
+    if (!code || !this._evalHass) return;
+    try {
+      this._rangeSkip = evalString(code, this._evalHass.hass) as typeof this._rangeSkip;
+    } catch (e) {
+      log(e);
+    }
+  }
+
+  // How many steps the arrows of the preset shown can go past now
+  private _rangeMax(): number {
+    return this._rangeSelector?.presets.find((p) => p.name === this._rangePreset)?.max ?? 0;
   }
 
   // Reads a config whose templates are merged: throws on a mistake
@@ -601,6 +665,8 @@ class ChartsCard extends LitElement {
     if (candlestickError) throw new Error(candlestickError);
     const statsError = statsConfigError(configDup);
     if (statsError) throw new Error(statsError);
+    const zoomError = zoomConfigError(configDup);
+    if (zoomError) throw new Error(zoomError);
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
@@ -768,6 +834,8 @@ class ChartsCard extends LitElement {
 
   // Rebuilds the chart and reloads the data, after a new config
   private _rebuild() {
+    // A new window: the zoom into the old one is gone
+    this._zoomWindow = undefined;
     this._reset();
     if (this.isConnected) this._restartInterval();
     // Read the entities of the new config now instead of waiting for the next state change
@@ -790,7 +858,15 @@ class ChartsCard extends LitElement {
     }
     this._rangePreset = name;
     this._rangeShift = 0;
-    // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+    // A zoom into the old window is gone, on the other cards of the group too
+    if (this._zoomWindow) this._syncSend('zoom', undefined);
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._rebuildKeepingHeight();
+  }
+
+  // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+  private _rebuildKeepingHeight() {
     const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
     if (card) card.style.minHeight = `${card.offsetHeight}px`;
     this._rebuild();
@@ -798,10 +874,19 @@ class ChartsCard extends LitElement {
 
   // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
   private _moveRange(steps: number) {
-    const navigation = this._rangeSelector?.navigation;
     const shift = this._rangeShift + steps;
-    if (!navigation || shift > navigation.max) return;
+    if (!this._rangeSelector?.navigation || shift > this._rangeMax()) return;
     this._rangeShift = shift;
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._reloadWindow();
+  }
+
+  // The window moved: its data again
+  private _reloadWindow() {
+    // A zoom into the old window would stay there, without data: reset, on the other cards of the group too
+    if (this._zoomWindow) this._syncSend('zoom', undefined);
+    this._zoomWindow = undefined;
     // The brush selection starts again at the end of the new window
     this._brushRange = undefined;
     this._brushWindow = undefined;
@@ -816,7 +901,20 @@ class ChartsCard extends LitElement {
   // The "now" of the chart: the real now, moved by the arrows of the range_selector
   private _viewNow(now: number = Date.now()): number {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone);
+    const skipFn = this._rangeSkip;
+    const skip =
+      skipFn &&
+      ((ts: number) => {
+        const { start, end } = spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, timezone);
+        try {
+          return !!skipFn(start, new Date(end.getTime() - 1), this._evalHass?.hass as HomeAssistant);
+        } catch (e) {
+          // A mistake in the `skip` code: nothing is skipped
+          log(e);
+          return false;
+        }
+      });
+    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
   }
 
   // The arrows moved the chart to a window that has ended: its data won't change any more
@@ -874,11 +972,19 @@ class ChartsCard extends LitElement {
     const headerShown =
       !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
     // In the header, next to the title: above the chart when there is no header
-    const rangeInHeader = this._rangeSelector?.position === 'header' && headerShown;
+    // A `sync.follow` card, or a single preset without arrows, shows no range_selector
+    const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
+    const rangeInHeader = !!range && range.position === 'header' && headerShown;
+    // header.position: the states leave the header for their own place around the chart
+    const statesAt =
+      this._config.header?.show && this._config.header.show_states ? statesPosition(this._config.header) : 'top';
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': this._config.header?.show || true,
-      'range-bottom': this._rangeSelector?.position === 'bottom',
+      'range-bottom': !!range && range.position === 'bottom',
+      [`states-${statesAt}`]: statesAt !== 'top',
+      [`header-${this._config.header?.size}`]: !!this._config.header?.size,
+      'header-table': this._config.header?.mode === 'table',
     };
     const haCardClasses: ClassInfo = {
       section: this._config.section_mode || false,
@@ -900,13 +1006,14 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${headerShown ? this._renderHeader(rangeInHeader) : html``}
-          ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
+          ${headerShown ? this._renderHeader(rangeInHeader, statesAt === 'top') : html``}
+          ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
             ${legendOnTop ? this._renderLegend() : html``}
             <div id="graph"></div>
-            ${!legendOnTop ? this._renderLegend() : html``}
+            ${!legendOnTop ? this._renderLegend() : html``} ${this._renderZoom()}
           </div>
+          ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()}
       </ha-card>
@@ -955,6 +1062,18 @@ class ChartsCard extends LitElement {
     this._chart?.dispatchAction({ type: 'legendToggleSelect', name });
   }
 
+  // Shows only that series, or every series again when it already is the only one shown
+  private _isolateSeries(name: string) {
+    const names = (this._config?.series_in_graph || []).map((_, i) => this._chartSeriesName(i) as string);
+    const shown = (n: string) => this._legendSelected[n] !== false;
+    const others = names.filter((n) => n !== name);
+    const isolated = shown(name) && others.every((n) => !shown(n));
+    if (!shown(name)) this._chart?.dispatchAction({ type: 'legendSelect', name });
+    others
+      .filter((n) => !shown(n) === isolated)
+      .forEach((n) => this._chart?.dispatchAction({ type: isolated ? 'legendSelect' : 'legendUnSelect', name: n }));
+  }
+
   private _highlightSeries(name: string, highlight: boolean) {
     if (this._legendSelected[name] === false) return;
     const pie = this._config?.chart_type === 'pie' || this._config?.chart_type === 'donut';
@@ -979,18 +1098,19 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  private _renderHeader(withRange = false): TemplateResult {
+  private _renderHeader(withRange = false, withStates = true): TemplateResult {
     const classes: ClassInfo = {
       floating: this._config?.header?.floating || false,
     };
-    const title =
-      !this._config?.header?.standard_format && (this._config?.header?.title || this._config?.header?.icon)
-        ? this._renderTitle()
-        : html``;
+    const hasTitle =
+      !this._config?.header?.standard_format && !!(this._config?.header?.title || this._config?.header?.icon);
+    // The states went elsewhere (header.position): no empty header left above the chart
+    if (!withStates && !hasTitle && !withRange) return html``;
+    const title = hasTitle ? this._renderTitle() : html``;
     return html`
       <div id="header" class=${classMap(classes)}>
         ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
-        ${this._config?.header?.show_states ? this._renderStates() : html``}
+        ${withStates && this._config?.header?.show_states ? this._renderStates() : html``}
       </div>
     `;
   }
@@ -998,9 +1118,11 @@ class ChartsCard extends LitElement {
   // The presets of the range_selector, as buttons or a dropdown, and its arrows
   private _renderRangeSelector(): TemplateResult {
     const selector = this._rangeSelector;
-    if (!selector) return html``;
+    const controls = rangeControls(selector, !!this._config?.sync?.follow);
+    if (!selector || !controls) return html``;
     const navigation = selector.navigation;
-    const classes: ClassInfo = { [`align-${selector.align}`]: true };
+    const backToNow = () => this._moveRange(-this._rangeShift);
+    const classes: ClassInfo = { [`align-${selector.align}`]: true, 'nav-end': navigation?.position === 'end' };
     return html`
       <div id="range" class=${classMap(classes)}>
         ${navigation
@@ -1013,19 +1135,30 @@ class ChartsCard extends LitElement {
               >
                 <ha-icon icon="mdi:chevron-left"></ha-icon>
               </button>
-              ${navigation.show_range ? html`<span class="range-label">${this._rangeLabel()}</span>` : html``}
+              ${navigation.show_range
+                ? html`<button
+                    class="range-label"
+                    title="Back to now"
+                    ?disabled=${this._rangeShift === 0}
+                    @click=${backToNow}
+                  >
+                    ${this._rangeLabel()}
+                  </button>`
+                : html``}
               <button
                 class="range-arrow"
                 aria-label="Next period"
                 title="Next period"
-                ?disabled=${this._rangeShift >= navigation.max}
+                ?disabled=${this._rangeShift >= this._rangeMax()}
                 @click=${() => this._moveRange(1)}
               >
                 <ha-icon icon="mdi:chevron-right"></ha-icon>
               </button>
             </div>`
           : html``}
-        ${selector.type === 'dropdown'
+        ${!controls.presets
+          ? html``
+          : selector.type === 'dropdown'
           ? html`<select
               class="range-select"
               aria-label="Chart period"
@@ -1114,98 +1247,151 @@ class ChartsCard extends LitElement {
   }
 
   private _renderStates(): TemplateResult {
+    const header = this._config?.header;
+    const series = (this._config?.series || []).filter((serie) => this._stateShown(serie));
+    if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
-      <div id="header__states" class="${statesAlignClass(this._config?.header)}">
-        ${this._config?.series.map((serie, index) => {
-          const timeline = this._config?.chart_type === 'timeline';
-          const text = this._headerText[index];
-          if (
-            serie.show.in_header &&
-            (timeline
-              ? serie.show.null_in_header || !!text
-              : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
-                (serie.show.zero_in_header || this._headerState?.[index] !== 0))
-          ) {
-            // A statistic without an entity has no more-info to open on a tap. With layout: modern, the header is the
-            // legend: a tap hides or shows the series
-            const actions = headerActions(
-              serie.header_actions,
-              !!this._statisticEntities[serie.entity],
-              this._config?.layout === 'modern',
-            );
-            const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === index) ?? -1;
-            const chartName = inChart >= 0 ? this._chartSeriesName(inChart) : undefined;
-            const hidden = chartName !== undefined && this._legendSelected[chartName] === false;
-            const disabled =
-              this._config?.header?.disable_actions ||
-              (actions?.tap_action?.action === 'none' &&
-                (!actions?.hold_action?.action || actions?.hold_action?.action === 'none') &&
-                (!actions?.double_tap_action?.action || actions?.double_tap_action?.action === 'none'));
-            return html`
-              <div
-                id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${stateOnRight(
-                  this._config?.header,
-                  this._config?.yaxis,
-                  serie,
-                )
-                  ? ' right'
-                  : ''}"
-                @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
-                  this._handleAction(ev, actions, serie.entity, chartName);
-                }}
-                @mouseenter=${() =>
-                  chartName !== undefined &&
-                  !hidden &&
-                  serie.show.highlight_on_hover &&
-                  this._config?.layout === 'modern' &&
-                  this._highlightSeries(chartName, true)}
-                @mouseleave=${() => chartName !== undefined && this._highlightSeries(chartName, false)}
-                .actionHandler=${actionHandler({
-                  hasDoubleClick: hasAction(actions?.double_tap_action),
-                  hasHold: hasAction(actions?.hold_action),
-                })}
-              >
-                ${timeline
-                  ? html`<div id="state__value">
-                      <span
-                        id="state"
-                        style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
-                        >${text?.label ?? NO_VALUE}</span
-                      >
-                    </div>`
-                  : html`<div id="state__value">
-                      ${!serie.show.as_duration && serie.show.unit === 'before_value'
-                        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                        : ''}
-                      <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-                        >${this._headerState?.[index] === 0
-                          ? 0
-                          : serie.show.as_duration
-                          ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
-                          : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
-                      >
-                      ${!serie.show.as_duration && serie.show.unit === true
-                        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                        : ''}
-                    </div>`}
-                ${serie.show.name_in_header
-                  ? html`<div id="state__name">
-                      ${this._config && headerIsLegend(this._config)
-                        ? html`<span class="legend-dot" style="background: ${this._headerColors[index]}"></span>`
-                        : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
-                    </div>`
-                  : ''}
-                ${this._renderHeaderStats(serie, index)}
-                ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
-              </div>
-            `;
-          } else {
-            return html``;
-          }
+      <div id="header__states" class="${statesAlignClass(header)} mode-${header?.mode || 'stacked'}">
+        ${series.map((serie) => {
+          const entry = this._stateEntry(serie);
+          return html`
+            <div
+              id="states__state"
+              class="${entry.classes}"
+              @action=${entry.onAction}
+              @mouseenter=${entry.onEnter}
+              @mouseleave=${entry.onLeave}
+              .actionHandler=${entry.handler}
+            >
+              ${this._renderStateValue(serie)} ${this._renderStateName(serie)} ${this._renderHeaderStats(serie, serie.index)}
+              ${entry.disabled ? '' : html`<ha-ripple></ha-ripple>`}
+            </div>
+          `;
         })}
       </div>
     `;
+  }
+
+  // header.mode: table: a row per series, a column per stat
+  private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
+    const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
+    return html`
+      <table id="header__states" class="mode-table">
+        ${columns.length
+          ? html`<thead>
+              <tr>
+                <th></th>
+                <th></th>
+                ${columns.map((stat) => html`<th title="${statName(stat)}">${statSymbol(stat)}</th>`)}
+              </tr>
+            </thead>`
+          : ''}
+        <tbody>
+          ${series.map((serie) => {
+            const entry = this._stateEntry(serie);
+            const stats = serie.show.header_stats || [];
+            return html`<tr
+              id="states__state"
+              class="${entry.classes}"
+              @action=${entry.onAction}
+              @mouseenter=${entry.onEnter}
+              @mouseleave=${entry.onLeave}
+              .actionHandler=${entry.handler}
+            >
+              <td>${this._renderStateName(serie)}</td>
+              <td>${this._renderStateValue(serie)}</td>
+              ${columns.map((stat) => {
+                const i = stats.indexOf(stat);
+                return html`<td>
+                  ${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}
+                </td>`;
+              })}
+            </tr>`;
+          })}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // Whether the header shows the state of this series now
+  private _stateShown(serie: ChartCardSeriesConfig): boolean {
+    if (!serie.show.in_header) return false;
+    if (this._config?.chart_type === 'timeline') return !!serie.show.null_in_header || !!this._headerText[serie.index];
+    const state = this._headerState?.[serie.index];
+    return (!!serie.show.null_in_header || state !== null) && (!!serie.show.zero_in_header || state !== 0);
+  }
+
+  // What tapping and hovering the state of a series does, and its classes
+  private _stateEntry(serie: ChartCardSeriesConfig) {
+    // A statistic without an entity has no more-info to open on a tap. With layout: modern, the header is the
+    // legend: a tap hides or shows the series
+    const actions = headerActions(
+      serie.header_actions,
+      !!this._statisticEntities[serie.entity],
+      this._config?.layout === 'modern',
+    );
+    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === serie.index) ?? -1;
+    const chartName = inChart >= 0 ? this._chartSeriesName(inChart) : undefined;
+    const hidden = chartName !== undefined && this._legendSelected[chartName] === false;
+    const disabled =
+      !!this._config?.header?.disable_actions ||
+      (actions?.tap_action?.action === 'none' &&
+        (!actions?.hold_action?.action || actions?.hold_action?.action === 'none') &&
+        (!actions?.double_tap_action?.action || actions?.double_tap_action?.action === 'none'));
+    const right = stateOnRight(this._config?.header, this._config?.yaxis, serie);
+    return {
+      disabled,
+      classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
+      onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
+        this._handleAction(ev, actions, serie.entity, chartName),
+      onEnter: () =>
+        chartName !== undefined &&
+        !hidden &&
+        serie.show.highlight_on_hover &&
+        this._config?.layout === 'modern' &&
+        this._highlightSeries(chartName, true),
+      onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false),
+      handler: actionHandler({
+        hasDoubleClick: hasAction(actions?.double_tap_action),
+        hasHold: hasAction(actions?.hold_action),
+      }),
+    };
+  }
+
+  private _renderStateValue(serie: ChartCardSeriesConfig): TemplateResult {
+    const index = serie.index;
+    if (this._config?.chart_type === 'timeline') {
+      const text = this._headerText[index];
+      return html`<div id="state__value">
+        <span id="state" style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
+          >${text?.label ?? NO_VALUE}</span
+        >
+      </div>`;
+    }
+    return html`<div id="state__value">
+      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+        : ''}
+      <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
+        >${this._headerState?.[index] === 0
+          ? 0
+          : serie.show.as_duration
+          ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
+          : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
+      >
+      ${!serie.show.as_duration && serie.show.unit === true
+        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+        : ''}
+    </div>`;
+  }
+
+  private _renderStateName(serie: ChartCardSeriesConfig): TemplateResult | string {
+    if (!serie.show.name_in_header) return '';
+    return html`<div id="state__name">
+      ${this._config && headerIsLegend(this._config)
+        ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
+        : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
+    </div>`;
   }
 
   // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
@@ -1217,10 +1403,25 @@ class ChartsCard extends LitElement {
       ${stats.map(
         (stat, i) =>
           html`<span title="${statName(stat)}"
-            >${statSymbol(stat)} ${values[i] === null ? NO_VALUE : this._formatStat(serie, values[i], index)}</span
+            ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
           >`,
       )}
     </div>`;
+  }
+
+  // A value of header_stats, colored with header_stats_color: a `+` before a rise, `%` after diff_pct
+  private _renderStatValue(serie: ChartCardSeriesConfig, stat: string, value: number | null | undefined): TemplateResult {
+    const colored = serie.show.header_stats_color;
+    const color = colored && value !== undefined ? statColor(stat, value, colored === 'inverted') : undefined;
+    let text: string | number | null = NO_VALUE;
+    if (value !== null && value !== undefined) {
+      const sign = CHANGE_STATS.includes(stat) && value > 0 ? '+' : '';
+      text =
+        stat === 'diff_pct'
+          ? `${sign}${this._computeLastState(value, serie.index)}%`
+          : `${sign}${this._formatStat(serie, value, serie.index)}`;
+    }
+    return html`<span class="stat__value" style="color: ${color || 'inherit'}">${text}</span>`;
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
@@ -1276,9 +1477,239 @@ class ChartsCard extends LitElement {
       this._chart.on('legendselected', onSelection);
       this._chart.on('legendunselected', onSelection);
       this._observeResize();
+      this._zoomGestures(graph);
+      this._syncHoverEvents(this._chart, graph);
+      const chart = this._chart;
+      // The group may give it another range at once, which builds it again
+      const sync = this._config.sync;
+      if (sync) this._leaveSync = joinSync(sync.group, this._syncMember, !!sync.follow, this._syncRange());
+      if (this._chart !== chart) return;
       this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
       this._firstDataLoad();
     }
+  }
+
+  // `zoom`: the selection being drawn, and the button that zooms back out
+  private _renderZoom(): TemplateResult {
+    const graph = this.shadowRoot?.querySelector<HTMLElement>('#graph');
+    const selection = this._zoomSelection;
+    return html`
+      ${selection && graph
+        ? html`<div
+            id="zoom-selection"
+            style="left: ${graph.offsetLeft + Math.min(selection.from, selection.to)}px; top: ${graph.offsetTop}px;
+              width: ${Math.abs(selection.to - selection.from)}px; height: ${graph.offsetHeight}px"
+          ></div>`
+        : ''}
+      ${this._zoomWindow
+        ? html`<button id="zoom-reset" aria-label="Zoom out" title="Zoom out" @click=${() => this._zoomTo(undefined)}>
+            <ha-icon icon="mdi:magnify-minus-outline"></ha-icon>
+          </button>`
+        : ''}
+    `;
+  }
+
+  // Zooms the chart into `window`, or back out with undefined. `share`: on the other cards of the `sync` group too
+  private _zoomTo(window: [number, number] | undefined, share = true) {
+    this._zoomWindow = window;
+    if (share) this._syncSend('zoom', window ? { min: window[0], max: window[1] } : undefined);
+    // Not drawn yet: the first draw zooms it
+    if (!this._lastRenderData) return;
+    this._chart?.dispatchAction(
+      window
+        ? { type: 'dataZoom', dataZoomId: 'zoom', startValue: window[0], endValue: window[1] }
+        : { type: 'dataZoom', dataZoomId: 'zoom', start: 0, end: 100 },
+    );
+  }
+
+  /*
+    `zoom`: a drag over the plot selects the time window to zoom into. On a phone, a sweep shows the tooltip: the finger
+    is held still first (a circle and a vibration tell it started), then dragged. A sweep that first goes sideways
+    doesn't scroll the page under the tooltip; one that goes up or down scrolls it and hides the tooltip.
+  */
+  private _zoomGestures(graph: HTMLElement) {
+    // The chart is built again in the same element (new config, range preset): its listeners are already there
+    if (this._zoomBound.has(graph)) return;
+    this._zoomBound.add(graph);
+    const zoom = () => !!this._config && !this._config.series_in_brush.length && zoomOn(this._config);
+    const local = (clientX: number) => clientX - graph.getBoundingClientRect().left;
+    const inPlot = (clientX: number, clientY: number) => {
+      const rect = graph.getBoundingClientRect();
+      return !!this._chart?.containPixel({ gridIndex: 0 }, [clientX - rect.left, clientY - rect.top]);
+    };
+    let from: number | undefined;
+    const start = (clientX: number) => {
+      from = local(clientX);
+    };
+    const move = (clientX: number) => {
+      if (from === undefined) return;
+      const to = local(clientX);
+      if (this._zoomSelection || Math.abs(to - from) > 5) this._zoomSelection = { from, to };
+    };
+    const end = () => {
+      const selection = this._zoomSelection;
+      from = undefined;
+      this._zoomSelection = undefined;
+      if (!selection || !this._chart || Math.abs(selection.to - selection.from) <= 5) return;
+      const [a, b] = [selection.from, selection.to].map(
+        (x) => this._chart?.convertFromPixel({ xAxisIndex: 0 }, x) as unknown as number,
+      );
+      if (!isFinite(a) || !isFinite(b)) return;
+      this._zoomTo([Math.min(a, b), Math.max(a, b)]);
+    };
+    const hideTooltip = () => requestAnimationFrame(() => this._chart?.dispatchAction({ type: 'hideTip' }));
+
+    // The drag can leave the chart: followed on the page until the button is released
+    const onMove = (ev: MouseEvent) => move(ev.clientX);
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      end();
+    };
+    graph.addEventListener('mousedown', (ev) => {
+      if (ev.button === 0 && zoom() && inPlot(ev.clientX, ev.clientY)) {
+        start(ev.clientX);
+        // No text selected on the page while dragging
+        ev.preventDefault();
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      }
+    });
+
+    const gesture = touchGesture((x, y) => {
+      if (!zoom() || !inPlot(x, y)) return;
+      start(x);
+      showHoldIndicator(x, y);
+      // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
+      forwardHaptic('selection');
+      navigator.vibrate?.(50);
+    });
+    graph.addEventListener(
+      'touchstart',
+      (ev) => {
+        const { touches } = ev;
+        if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
+        else gesture.end();
+      },
+      { passive: true },
+    );
+    graph.addEventListener(
+      'touchmove',
+      (ev) => {
+        const touch = ev.touches[0];
+        gesture.move(touch.clientX, touch.clientY);
+        if (gesture.held) {
+          // The selection is drawn from here, the circle would hide it
+          hideHoldIndicator();
+          move(touch.clientX);
+        }
+        if (gesture.locked && ev.cancelable) ev.preventDefault();
+        if (gesture.scrolling) hideTooltip();
+      },
+      { passive: false },
+    );
+    ['touchend', 'touchcancel'].forEach((type) =>
+      graph.addEventListener(type, () => {
+        if (gesture.held) {
+          hideHoldIndicator();
+          end();
+        }
+        gesture.end();
+        hideTooltip();
+      }),
+    );
+    // Android's long-press menu
+    graph.addEventListener('contextmenu', (ev) => {
+      if (zoom() && (ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+    });
+  }
+
+  private _syncSend<K extends keyof SyncMember>(kind: K, value: Parameters<SyncMember[K]>[0]) {
+    const group = this._config?.sync?.group;
+    if (group) syncSend(group, this._syncMember, kind, value);
+  }
+
+  // The time hovered on another card of the group, undefined once it left: the crosshair and, unless
+  // `sync.tooltip: false`, the tooltip at that time on this card
+  private _syncHover(time: number | undefined) {
+    const chart = this._chart;
+    if (!chart || this._pointerOver) return;
+    const x = time === undefined ? undefined : (chart.convertToPixel({ xAxisIndex: 0 }, time) as unknown as number);
+    const graph = this.shadowRoot?.querySelector<HTMLElement>('#graph');
+    if (x === undefined || !isFinite(x) || !graph) {
+      chart.dispatchAction({ type: 'hideTip' });
+      chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+      return;
+    }
+    const y = graph.clientHeight / 2;
+    if (this._config?.sync?.tooltip === false) {
+      chart.dispatchAction({ type: 'hideTip' });
+      chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'mousemove', x, y });
+    } else {
+      chart.dispatchAction({ type: 'showTip', x, y });
+    }
+  }
+
+  // Tells the `sync` group the time under the pointer on this card, as the crosshair shows it
+  private _syncHoverEvents(chart: echarts.ECharts, graph: HTMLElement) {
+    if (!this._config?.sync) return;
+    // The chart is built again in the same element: its listeners are already there
+    if (!this._hoverBound.has(graph)) {
+      this._hoverBound.add(graph);
+      graph.addEventListener('pointerenter', () => (this._pointerOver = true));
+      graph.addEventListener('pointerleave', () => {
+        this._pointerOver = false;
+        this._syncSend('hover', undefined);
+      });
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    chart.on('updateAxisPointer', (event: any) => {
+      if (!this._pointerOver) return;
+      const value = event?.axesInfo?.find((info: { axisDim: string }) => info.axisDim === 'x')?.value;
+      this._syncSend('hover', typeof value === 'number' ? value : undefined);
+    });
+  }
+
+  // The range_selector preset shown and its arrows, for the `sync` group, with the window a follower needs
+  private _syncRange(): Parameters<SyncMember['range']>[0] | undefined {
+    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    if (!this._config || !this._rangeSelector || !preset) return undefined;
+    return {
+      preset: preset.name,
+      shift: this._rangeShift,
+      window: {
+        graph_span: this._config.graph_span,
+        span: this._config.span,
+        step: this._rangeStep,
+        skip: this._rangeSkipCode,
+        adapt: !!preset.builtIn && this._rangeSelector.adapt_period,
+      },
+    };
+  }
+
+  // `sync.follow`: the main card's preset and arrows. Its own preset of that name, else the main card's window
+  private _followRange({ preset, shift, window }: Parameters<SyncMember['range']>[0]) {
+    if (!this._rawConfig || preset === undefined) return;
+    const own = this._rangeSelector?.presets.find((p) => p.name === preset);
+    const changed = preset !== this._rangePreset;
+    if (changed) {
+      try {
+        if (own) this._applyPreset(own);
+        else if (window) this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt));
+        else return;
+      } catch (e) {
+        log(e);
+        return;
+      }
+      this._rangePreset = preset;
+    }
+    // The arrows move it by the main card's steps
+    if (window?.step) this._rangeStep = window.step;
+    if (window) this._setRangeSkip(window.skip);
+    const moved = shift !== this._rangeShift;
+    this._rangeShift = shift;
+    if (changed) this._rebuildKeepingHeight();
+    else if (moved) this._reloadWindow();
   }
 
   private _observeResize() {
@@ -1399,7 +1830,7 @@ class ChartsCard extends LitElement {
       this._lastUpdated = now;
       const editMode = getLovelace()?.editMode;
       // The cache only keeps the history up to now: not for a window the arrows moved
-      const caching = editMode === true || this._rangeShift !== 0 ? false : this._config.cache;
+      const caching = editMode === true || viewNow !== now.getTime() ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         const [from, to] = this._seriesWindow(index, start, end);
@@ -1523,6 +1954,7 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
         renderData.markPoints = this._computeMinMaxPointsAnnotations(start, end, theme);
+        renderData.zoomWindow = this._zoomWindow;
         renderData.statLines = this._config.series_in_graph.map((serie) =>
           serie.show.chart_stats?.length
             ? statLines(
@@ -1920,11 +2352,14 @@ class ChartsCard extends LitElement {
     // Once the arrows of the range_selector moved the chart, now shows only when it is in the window
     const real = Date.now();
     const nowShown = this._rangeShift === 0 || (real >= start.getTime() && real <= end.getTime());
-    if (this._config?.now?.show && nowShown) {
+    if (this._config?.now?.show && nowShown && this._evalHass) {
+      // `EVAL:` functions get the real time: `now` is in the chart's time zone
+      const { label, color } = this._config.now;
+      const hass = this._evalHass.hass;
       return {
         x: now.getTime(),
-        color: computeColor(this._config.now.color || 'var(--primary-color)', this),
-        label: this._config.now.label,
+        color: computeColor(evalText(color, hass, new Date(real)) || 'var(--primary-color)', this),
+        label: evalText(label, hass, new Date(real)),
       };
     }
     return undefined;
@@ -2145,9 +2580,14 @@ class ChartsCard extends LitElement {
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    // `toggle-series`, the card's own action: hides the series in the chart, or shows it again
-    if (gestureAction(actions, action)?.action === TOGGLE_SERIES) {
-      if (chartName !== undefined) this._toggleSeries(chartName);
+    // The card's own actions: `toggle-series` hides the series in the chart, or shows it again; `isolate-series`
+    // shows only that series, or every series again
+    const own = gestureAction(actions, action)?.action;
+    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES) {
+      if (chartName !== undefined) {
+        if (own === TOGGLE_SERIES) this._toggleSeries(chartName);
+        else this._isolateSeries(chartName);
+      }
       return;
     }
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });

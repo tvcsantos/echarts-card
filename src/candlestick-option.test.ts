@@ -99,12 +99,12 @@ describe('candlestick series', () => {
     expect(option.series[0].itemStyle).toMatchObject({ color: '#2196f3', color0: '#ff9800', borderWidth: 2 });
   });
 
-  it('lists the open, high, low and close in the tooltip, as the config gives them', () => {
+  it('lists the open, high, low and close in the tooltip, as the config gives them, and the change in percent', () => {
     const config = makeConfig([{ type: 'candlestick', invert: true }]);
     const option = buildChartOption(config, makeHass(config), undefined, renderData([invertCandles(CANDLES)]));
     const html: string = option.tooltip.formatter([{ seriesId: 'main-0', value: [START + H, -12] }]);
     const values = [...html.matchAll(/<span>(\w+)<\/span><strong>([^<]*)<\/strong>/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(values).toEqual(['Open 12 c€', 'High 13 c€', 'Low 7 c€', 'Close 8 c€']);
+    expect(values).toEqual(['Open 12 c€', 'High 13 c€', 'Low 7 c€', 'Close 8 c€', 'Change -33.3%']);
   });
 
   it('has no row in the tooltip in a gap', () => {
