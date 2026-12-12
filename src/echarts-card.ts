@@ -989,6 +989,7 @@ class ChartsCard extends LitElement {
     const haCardClasses: ClassInfo = {
       section: this._config.section_mode || false,
       modern: this._config.layout === 'modern',
+      'no-background': this._config.show?.background === false,
     };
     // The modern layout puts the legend at the top, like the minimal one; none when the header is the legend
     const legendOnTop = this._config.layout === 'minimal' || this._config.layout === 'modern';
