@@ -39,7 +39,7 @@ import {
   MODERN_LABEL_OPACITY,
   MODERN_STROKE_WIDTH,
 } from './modern';
-import { spansDays, timeTooltipOn, tooltipTimeFormatter } from '../interaction/time-tooltip';
+import { placeTooltip, spansDays, timeTooltipOn, tooltipTimeFormatter } from '../interaction/time-tooltip';
 
 /** Height (in px) reserved at the bottom of the chart for the brush */
 export const BRUSH_HEIGHT = 120;
@@ -119,6 +119,8 @@ export interface ChartRenderData {
   isVisible?: (name: string) => boolean;
   /** resolves a configured color (eg. `var(--accent-color)`) */
   resolveColor?: (color: string) => string;
+  /** how far the tooltip stays from the pointer, in px: further from a finger (see tooltipGap). 12 without it */
+  tooltipGap?: () => number;
   /** chart_type: timeline: one row per series shown in the chart, one bar per state */
   timeline?: TimelineRowData[];
 }
@@ -188,6 +190,19 @@ function baseOption(data: ChartRenderData, timeseries: boolean): any {
 function tooltipBase(data: ChartRenderData): any {
   return {
     confine: true,
+    // Beside the pointer, 12px from a mouse and 40px from a finger, which hid it 20px below (ECharts' default)
+    position: (
+      point: [number, number],
+      _params: unknown,
+      _dom: unknown,
+      _rect: unknown,
+      size: { contentSize: [number, number]; viewSize: [number, number] },
+    ) => {
+      const [width, height] = size.contentSize;
+      const box = { left: 0, top: 0, right: size.viewSize[0], bottom: size.viewSize[1] };
+      const place = placeTooltip({ width, height }, box, { x: point[0], y: point[1] }, data.tooltipGap?.() ?? 12);
+      return [place.left, place.top];
+    },
     backgroundColor: data.theme.background,
     borderColor: alpha(data.theme.text, 0.2),
     borderWidth: 1,

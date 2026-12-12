@@ -150,6 +150,7 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
 import { touchGesture } from './interaction/touch-gesture';
 import { zoomConfigError, zoomOn } from './interaction/zoom';
+import { tooltipGap } from './interaction/time-tooltip';
 import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './series/color-threshold';
 
 /* eslint no-console: 0 */
@@ -328,6 +329,10 @@ class ChartsCard extends LitElement {
   private _energyWindow?: EnergyWindow;
   // The pointer is over this card's chart: only then does its hovered time go to the others
   private _pointerOver = false;
+  // How far the tooltip stays from the pointer: further from a finger (see tooltipGap). A tooltip from the `sync` group
+  // has no pointer here: as for a mouse
+  private _tooltipGap = 12;
+  private _tooltipGapBound = new WeakSet<HTMLElement>();
   private _syncMember: SyncMember = {
     hover: (time) => this._syncHover(time),
     range: (value) => {
@@ -1864,6 +1869,7 @@ class ChartsCard extends LitElement {
       this._chart.on('legendunselected', onSelection);
       this._observeResize();
       this._zoomGestures(graph);
+      this._tooltipGapEvents(graph);
       this._syncHoverEvents(this._chart, graph);
       const chart = this._chart;
       // The group may give it another range at once, which builds it again
@@ -2008,6 +2014,17 @@ class ChartsCard extends LitElement {
     graph.addEventListener('contextmenu', (ev) => {
       if (zoom() && (ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
     });
+  }
+
+  // The tooltip's gap from the pointer that moves over the chart. Captured, before the chart shows the tooltip there
+  private _tooltipGapEvents(graph: HTMLElement) {
+    // The chart is built again in the same element: its listeners are already there
+    if (this._tooltipGapBound.has(graph)) return;
+    this._tooltipGapBound.add(graph);
+    const set = (ev: Event) => (this._tooltipGap = tooltipGap(ev));
+    graph.addEventListener('pointerdown', set, { capture: true, passive: true });
+    graph.addEventListener('pointermove', set, { capture: true, passive: true });
+    graph.addEventListener('pointerleave', () => (this._tooltipGap = 12));
   }
 
   private _syncSend<K extends keyof SyncMember>(kind: K, value: Parameters<SyncMember[K]>[0]) {
@@ -2238,6 +2255,7 @@ class ChartsCard extends LitElement {
         colors: computeColors(this._colors, this),
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
+        tooltipGap: () => this._tooltipGap,
         series: [],
         brushSeries: [],
         values: [],

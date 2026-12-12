@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChartCardConfig } from '../types/types';
-import { spansDays, timeTooltipOn, tooltipTimeFormatter } from './time-tooltip';
+import { placeTooltip, spansDays, timeTooltipOn, tooltipGap, tooltipTimeFormatter } from './time-tooltip';
 
 describe('spansDays', () => {
   const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
@@ -42,5 +42,42 @@ describe('tooltipTimeFormatter', () => {
     const config = { modern_tooltip: { time_format: 'EVAL:(t, hass) => t.getHours() + hass.x' } } as ChartCardConfig;
     const hass = { x: 'h' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
     expect(tooltipTimeFormatter(config, hass)?.(time)).toBe('14h');
+  });
+});
+
+describe('placeTooltip', () => {
+  // A chart from (0, 0) to (400, 300), the tooltip 12px from the pointer
+  const box = { left: 0, right: 400, top: 0, bottom: 300 };
+  const size = (width: number, height = 80) => ({ width, height });
+
+  it('puts it on the right of the pointer in the left half, on its left in the right half, centered on it', () => {
+    expect(placeTooltip(size(100), box, { x: 100, y: 150 }, 12)).toEqual({ left: 112, top: 110 });
+    expect(placeTooltip(size(100), box, { x: 300, y: 150 }, 12)).toEqual({ left: 188, top: 110 });
+  });
+
+  it('puts it above the pointer, or below it, centered on it, when it fits on neither side', () => {
+    expect(placeTooltip(size(300), box, { x: 200, y: 200 }, 12)).toEqual({ left: 50, top: 108 });
+    expect(placeTooltip(size(300), box, { x: 200, y: 60 }, 12)).toEqual({ left: 50, top: 72 });
+    // centered, but inside the chart
+    expect(placeTooltip(size(300), box, { x: 290, y: 200 }, 12)).toEqual({ left: 100, top: 108 });
+  });
+
+  it('keeps it inside the chart at the top and the bottom', () => {
+    expect(placeTooltip(size(100), box, { x: 100, y: 10 }, 12)).toEqual({ left: 112, top: 0 });
+    expect(placeTooltip(size(100), box, { x: 100, y: 290 }, 12)).toEqual({ left: 112, top: 220 });
+  });
+
+  it('stays further from a finger', () => {
+    expect(placeTooltip(size(100), box, { x: 100, y: 150 }, 40)).toEqual({ left: 140, top: 110 });
+    expect(placeTooltip(size(100), box, { x: 300, y: 150 }, 40)).toEqual({ left: 160, top: 110 });
+  });
+});
+
+describe('tooltipGap', () => {
+  it('is wider for a finger than for a mouse, so the finger does not hide the tooltip', () => {
+    expect(tooltipGap({ type: 'pointermove', pointerType: 'mouse' } as unknown as Event)).toBe(12);
+    expect(tooltipGap({ type: 'pointerdown', pointerType: 'touch' } as unknown as Event)).toBe(40);
+    expect(tooltipGap({ type: 'touchmove', touches: [] } as unknown as Event)).toBe(40);
+    expect(tooltipGap({ type: 'pointermove', pointerType: 'pen' } as unknown as Event)).toBe(12);
   });
 });

@@ -33,3 +33,27 @@ export function tooltipTimeFormatter(
   const fn = evalString(format, hass as HomeAssistant) as (time: Date, hass: HomeAssistant | undefined) => unknown;
   return (time) => String(fn(new Date(time), hass));
 }
+
+// How far the tooltip stays from the pointer: a finger covers more than a mouse's tip, and the tooltip went under it
+export function tooltipGap(ev: Event): number {
+  return 'touches' in ev || (ev as PointerEvent).pointerType === 'touch' ? 40 : 12;
+}
+
+// Where the tooltip of `size` goes, `gap` px from the pointer and inside `box` (the chart): beside the pointer,
+// vertically centered on it, on its right in the left half of the chart and on its left in the right half; above or
+// below it, centered on it, when it fits on neither side
+export function placeTooltip(
+  size: { width: number; height: number },
+  box: { left: number; right: number; top: number; bottom: number },
+  pointer: { x: number; y: number },
+  gap: number,
+): { left: number; top: number } {
+  const clampTop = (top: number) => Math.max(box.top, Math.min(top, box.bottom - size.height));
+  const side = pointer.x < (box.left + box.right) / 2 ? pointer.x + gap : pointer.x - gap - size.width;
+  if (side >= box.left && side + size.width <= box.right) {
+    return { left: side, top: clampTop(pointer.y - size.height / 2) };
+  }
+  const centered = Math.max(box.left, Math.min(pointer.x - size.width / 2, box.right - size.width));
+  const above = pointer.y - gap - size.height;
+  return { left: centered, top: above >= box.top ? above : clampTop(pointer.y + gap) };
+}
