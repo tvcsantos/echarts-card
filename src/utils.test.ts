@@ -109,6 +109,7 @@ describe('myFormatNumber', () => {
 describe('seriesShowWithDefaults', () => {
   const DEFAULTS = {
     in_legend: true,
+    in_tooltip: true,
     legend_value: true,
     in_chart: true,
     in_header: true,

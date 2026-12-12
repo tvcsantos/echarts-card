@@ -16,6 +16,7 @@ import {
 } from './types';
 import { HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './history-cache';
+import { stateOnRight, statesAlignClass } from './header-states';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
 import {
@@ -84,7 +85,7 @@ import { stubConfig } from './stub-config';
 import { withCardDefaults } from './card-defaults';
 import { headerIsLegend } from './layouts/modern';
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
-import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
+import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './tooltip-date-format';
@@ -598,6 +599,8 @@ class ChartsCard extends LitElement {
     if (rangeAreaError) throw new Error(rangeAreaError);
     const candlestickError = candlestickConfigError(configDup);
     if (candlestickError) throw new Error(candlestickError);
+    const statsError = statsConfigError(configDup);
+    if (statsError) throw new Error(statsError);
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
@@ -1112,7 +1115,7 @@ class ChartsCard extends LitElement {
 
   private _renderStates(): TemplateResult {
     return html`
-      <div id="header__states">
+      <div id="header__states" class="${statesAlignClass(this._config?.header)}">
         ${this._config?.series.map((serie, index) => {
           const timeline = this._config?.chart_type === 'timeline';
           const text = this._headerText[index];
@@ -1141,7 +1144,13 @@ class ChartsCard extends LitElement {
             return html`
               <div
                 id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
+                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${stateOnRight(
+                  this._config?.header,
+                  this._config?.yaxis,
+                  serie,
+                )
+                  ? ' right'
+                  : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
                   this._handleAction(ev, actions, serie.entity, chartName);
                 }}
@@ -1207,16 +1216,23 @@ class ChartsCard extends LitElement {
     return html`<div id="state__stats">
       ${stats.map(
         (stat, i) =>
-          html`<span title="${HEADER_STAT_NAMES[stat]}"
-            >${HEADER_STAT_SYMBOLS[stat]}
-            ${values[i] === null
-              ? NO_VALUE
-              : serie.show.as_duration
-                ? prettyPrintTime(values[i], serie.show.as_duration)
-                : this._computeLastState(values[i], index)}</span
+          html`<span title="${statName(stat)}"
+            >${statSymbol(stat)} ${values[i] === null ? NO_VALUE : this._formatStat(serie, values[i], index)}</span
           >`,
       )}
     </div>`;
+  }
+
+  private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
+    return serie.show.as_duration ? prettyPrintTime(value, serie.show.as_duration) : this._computeLastState(value, index);
+  }
+
+  // The stats of a series over the points the chart shows (see headerStats)
+  private _seriesStats(serie: ChartCardSeriesConfig, stats: string[] | undefined, start: Date, end: Date) {
+    const graph = this._graphs?.[serie.index];
+    if (!graph || !stats?.length || this._config?.chart_type === 'timeline') return [];
+    const [from, to] = this._seriesWindow(serie.index, start, end);
+    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw');
   }
 
   // The name of a series of the chart, by its position in `series_in_graph`, as the chart and its legend know it
@@ -1507,6 +1523,16 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
         renderData.markPoints = this._computeMinMaxPointsAnnotations(start, end, theme);
+        renderData.statLines = this._config.series_in_graph.map((serie) =>
+          serie.show.chart_stats?.length
+            ? statLines(
+                serie.show.chart_stats,
+                this._seriesStats(serie, serie.show.chart_stats, start, end),
+                (value) => this._formatStat(serie, value, serie.index),
+                serie.invert,
+              )
+            : [],
+        );
         renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
@@ -1545,16 +1571,7 @@ class ChartsCard extends LitElement {
           }
         });
       }
-      this._headerStats = this._config.series.map((serie, index) => {
-        const graph = this._graphs?.[index];
-        if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
-        return headerStats(
-          graph.history,
-          ...this._seriesWindow(index, start, end),
-          serie.show.header_stats,
-          serie.group_by.func === 'raw',
-        );
-      });
+      this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       this._lastRenderData = renderData;

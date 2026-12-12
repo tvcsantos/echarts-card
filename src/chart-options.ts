@@ -26,6 +26,7 @@ import {
 import GraphEntry from './graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from './tooltip-date-format';
 import { evalString } from './eval-hass';
+import { StatLine } from './header-stats';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from './timeline';
 import {
   MODERN_AREA_OPACITY,
@@ -98,6 +99,8 @@ export interface ChartRenderData {
   brushMinMax: MinMax[];
   /** markPoint data (extremas), indexed like `config.series_in_graph` */
   markPoints: any[][];
+  // `show.chart_stats` of each series of the chart
+  statLines?: StatLine[][];
   now?: NowMarker;
   xMin?: number;
   xMax?: number;
@@ -344,6 +347,48 @@ function formatRange(
     : `${minText} - ${formatSerieValue(config, hass, serie, index, max)}`;
 }
 
+/**
+ * A series at the hovered time, as `modern_tooltip.custom` gets it: `text` the value as the tooltip writes it, `point`
+ * the point as the card gave it to ECharts (with what a data_generator put after the value), `html` its default row
+ */
+export interface TooltipRow {
+  seriesIndex: number;
+  name: string;
+  color: string;
+  value: unknown;
+  text: string;
+  point: unknown;
+  html: string;
+}
+
+/**
+ * `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time that returns the tooltip's
+ * HTML. undefined without it, or when it returns nothing or fails: the usual tooltip then
+ */
+export function customTooltip(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+): ((context: { title: string; time: Date; rows: TooltipRow[]; points: TooltipRow[] }) => string | undefined) | undefined {
+  const code = config.modern_tooltip?.custom;
+  if (!code) return undefined;
+  let fn: (context: unknown) => unknown;
+  try {
+    fn = evalString(code, hass as HomeAssistant) as (context: unknown) => unknown;
+  } catch (e) {
+    console.error('echarts-card: modern_tooltip.custom failed', e);
+    return undefined;
+  }
+  return (context) => {
+    try {
+      const html = fn({ ...context, hass });
+      return html ? String(html) : undefined;
+    } catch (e) {
+      console.error('echarts-card: modern_tooltip.custom failed', e);
+      return undefined;
+    }
+  };
+}
+
 function tooltipRow(color: string, name: string, value: string): string {
   return (
     `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
@@ -426,6 +471,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       brush: false,
       totals: totals[index],
       markPoints: alignEdgeLabels(data.markPoints[index], data.xMin, data.xMax),
+      statLines: data.statLines?.[index],
       theme,
       resolveColor: data.resolveColor,
     });
@@ -555,6 +601,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   const xFormatter =
     tooltipTimeFormatter(config, hass) ??
     getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
+  const custom = customTooltip(config, hass);
   option.grid = grids;
   option.xAxis = xAxes;
   option.yAxis = yAxes;
@@ -577,35 +624,43 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       if (!list.length) return '';
       const x: number = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
       // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
-      const rows = config.series_in_graph.flatMap((serie, index) => {
+      const points = config.series_in_graph.flatMap((serie, index): TooltipRow[] => {
         if (data.isVisible && !data.isVisible(names[index])) return [];
+        const color = data.colors[index];
+        const name = names[index].replace(/\u200b/g, '');
+        const row = (value: unknown, text: string, point: unknown, html = tooltipRow(color, name, text)) => [
+          { seriesIndex: index, name, color, value, text, point, html },
+        ];
         if (serie.type === 'rangeArea') {
-          const band = nearestPoint(data.ranges?.[index], x)?.[1];
+          const point = nearestPoint(data.ranges?.[index], x);
+          const band = point?.[1];
           if (!band || band[0] === null || band[1] === null) return [];
-          return [tooltipRow(data.colors[index], names[index], formatRange(config, hass, serie, index, [band[0], band[1]]))];
+          const value = serie.invert ? [-band[0], -band[1]] : [band[0], band[1]];
+          return row(value, formatRange(config, hass, serie, index, [band[0], band[1]]), point);
         }
         if (serie.type === 'candlestick') {
-          const candle = nearestPoint(data.candles?.[index], x)?.[1];
+          const point = nearestPoint(data.candles?.[index], x);
+          const candle = point?.[1];
           if (!candle || candle.some((value) => value === null)) return [];
-          return [
-            candleTooltipRow(
-              config,
-              hass,
-              serie,
-              index,
-              data.colors[index],
-              names[index],
-              candle as [number, number, number, number],
-            ),
-          ];
+          const [o, h, l, c] = candle as [number, number, number, number];
+          const value = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
+          const text = value.map((v) => formatSerieValue(config, hass, serie, index, v)).join(' / ');
+          const html = candleTooltipRow(config, hass, serie, index, color, name, [o, h, l, c]);
+          return row(value, text, point, html);
         }
         const point = nearestPoint(data.series[index], x);
         let value = point?.[1];
         if (value === null || value === undefined) return [];
         if (serie.invert && value) value = -value;
-        return [tooltipRow(data.colors[index], names[index], formatSerieValue(config, hass, serie, index, value))];
+        return row(value, formatSerieValue(config, hass, serie, index, value), point);
       });
-      return `<div style="font-weight:500;margin-bottom:4px;">${escapeHtml(xFormatter(x))}</div>${rows.join('')}`;
+      // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
+      const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex].show.in_tooltip !== false);
+      const title = escapeHtml(xFormatter(x));
+      const html = custom?.({ title, time: new Date(x), rows, points });
+      if (html !== undefined) return html;
+      if (!rows.length) return '';
+      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map((r) => r.html).join('')}`;
     },
   };
   return option;
@@ -647,13 +702,43 @@ function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOpt
     emphasis: { focus: 'none' },
   };
   if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
+  // `show.in_tooltip: false`: ECharts' own tooltip leaves it out too
+  if (serie.show.in_tooltip === false) s.tooltip = { show: false };
   if (opts.brush) {
     s.silent = true;
     s.tooltip = { show: false };
-  } else if (opts.markPoints && opts.markPoints.length > 0) {
-    s.markPoint = { silent: true, animation: false, symbol: 'circle', symbolSize: 8, data: opts.markPoints };
+  } else {
+    if (opts.markPoints && opts.markPoints.length > 0) {
+      s.markPoint = { silent: true, animation: false, symbol: 'circle', symbolSize: 8, data: opts.markPoints };
+    }
+    statMarkLine(s, opts);
   }
   return serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+}
+
+/**
+ * `show.chart_stats`: a dashed line across the chart in the series' color at each stat, its value on the right. On the
+ * series, so it is hidden with it from the legend or the header
+ */
+function statMarkLine(s: any, opts: SerieBuildOptions): void {
+  if (!opts.statLines?.length) return;
+  const color = typeof opts.color === 'string' ? opts.color : opts.theme.text;
+  s.markLine = {
+    silent: true,
+    animation: false,
+    symbol: ['none', 'none'],
+    lineStyle: { color, type: 'dashed', width: 1 },
+    label: {
+      position: 'insideEndTop',
+      color: computeTextColor(color),
+      backgroundColor: color,
+      padding: [2, 4],
+      borderRadius: 2,
+      fontSize: 11,
+    },
+    // a function so that the label is displayed as it is written (no `{b}` templates)
+    data: opts.statLines.map(({ y, text }) => ({ yAxis: y, label: { formatter: () => text } })),
+  };
 }
 
 /** An empty series that draws the `now` marker, a dashed vertical line */
@@ -729,6 +814,7 @@ interface SerieBuildOptions {
   brush: boolean;
   totals?: Map<number, number>;
   markPoints?: any[];
+  statLines?: StatLine[];
   theme: ChartTheme;
   resolveColor?: (color: string) => string;
 }
@@ -827,6 +913,8 @@ function buildTimeseriesSerie(
   }
   // `z_index`: a series with a higher one is drawn in front of the others, whatever its type (ECharts' default z is 2)
   if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
+  // `show.in_tooltip: false`: ECharts' own tooltip leaves it out too
+  if (serie.show.in_tooltip === false) s.tooltip = { show: false };
 
   if (band) {
     s.stack = `band-${opts.id}`;
@@ -896,6 +984,7 @@ function buildTimeseriesSerie(
         data: opts.markPoints,
       };
     }
+    statMarkLine(s, opts);
   }
 
   const result = serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;

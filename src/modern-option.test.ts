@@ -127,6 +127,48 @@ describe('modern_tooltip', () => {
   });
 });
 
+describe('show.in_tooltip and modern_tooltip.custom', () => {
+  const hover = [{ seriesId: 'main-0', value: [START + H, 12], axisValue: START + H }];
+  const out = { in_tooltip: false } as ChartCardSeriesConfig['show'];
+
+  it('leaves a series with in_tooltip: false out of the rows, and of ECharts own tooltip', () => {
+    const built = option([{ name: 'A' }, { name: 'B', show: out }]);
+    const html = built.tooltip.formatter(hover);
+    expect(html).toContain('A:');
+    expect(html).not.toContain('B:');
+    expect(built.series[0].tooltip).toBeUndefined();
+    expect(built.series[1].tooltip).toEqual({ show: false });
+  });
+
+  it('gives custom the title, the rows and every point, and shows what it returns', () => {
+    const custom =
+      "EVAL:({ title, rows, points }) => `${title}|${rows.map((r) => r.name).join()}|${points.map((p) => p.text).join()}`";
+    const html = option([{ name: 'A' }, { name: 'B', show: out }], { modern_tooltip: { custom } }).tooltip.formatter(hover);
+    const [title, ...rest] = html.split('|');
+    expect(title).toContain('01:00');
+    expect(rest).toEqual(['A', '12,12']);
+  });
+
+  it('keeps the usual tooltip when custom returns nothing or fails', () => {
+    for (const custom of ['EVAL:() => undefined', 'EVAL:() => { throw new Error("x"); }']) {
+      const html = option([{ name: 'A' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);
+      expect(html).toContain('A:');
+    }
+  });
+});
+
+describe('show.chart_stats', () => {
+  it('draws a dashed mark line on the series at each stat, labelled with its text', () => {
+    const data = { ...renderData(1), statLines: [[{ y: 10, text: '⌀ 10' }]] };
+    const built = buildChartOption(makeConfig([{}]), hass, undefined, data);
+    const markLine = built.series[0].markLine;
+    expect(markLine.lineStyle).toMatchObject({ color: '#ff0000', type: 'dashed' });
+    expect(markLine.data).toHaveLength(1);
+    expect(markLine.data[0].yAxis).toBe(10);
+    expect(markLine.data[0].label.formatter()).toBe('⌀ 10');
+  });
+});
+
 describe('headerIsLegend', () => {
   it('is true with the modern layout when the header shows the state of every series of the chart', () => {
     expect(headerIsLegend(makeConfig([{}, {}], withCardDefaults({}) as Partial<ChartCardConfig>))).toBe(true);

@@ -290,9 +290,11 @@ A `name` in a series replaces the one from `all_series_config`.
 | `highlight_on_hover` | boolean | `true` | NEXT_VERSION | Only with the [`modern` layout](#layouts) and `in_header` enabled. Hovering the series in the header fades the other series of the chart. If `false`, hovering it doesn't |
 | `null_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is null |
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
-| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in this order: `min` (↓), `avg` (⌀), `max` (↑), `sum` (Σ) and `diff` (Δ, the last value minus the first). They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. `avg` is the mean of those points. Eg. `header_stats: [min, avg, max]` |
+| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. Eg. `header_stats: [min, avg, max]`. Each stat:<ul><li>`min` (↓), `max` (↑)</li><li>`avg` (⌀): the mean of the points</li><li>`time_avg` (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than `avg` for a sensor that reports more often at some times than others</li><li>`median` (x̃)</li><li>`first` (⇤), `last` (⇥): the first and the last value the chart shows</li><li>`sum` (Σ)</li><li>`diff` (Δ): the last value minus the first</li><li>`range` (↕): the max minus the min</li><li>`p<N>` (P<N>): the Nth percentile, from `p0` to `p100`, decimals allowed. Eg. `p95` is the value 95% of the points are below</li></ul> |
+| `chart_stats` | array | | NEXT_VERSION | Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as `header_stats`, except `sum`, `diff` and `range` which are not a level of the series. Eg. `chart_stats: [avg]` for an average line, `chart_stats: [p5, p95]` for the band most values stay in. The lines of a series hidden from the legend or the header are hidden too. Not with `stacked: true` nor `chart_type: timeline` |
 | `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and the series has a `color_threshold`, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
+| `in_tooltip` | boolean | `true` | NEXT_VERSION | If `false`, leaves the series out of the tooltip, the card's and ECharts' own (`modern_tooltip.enabled: false`). Only on time charts, not with `chart_type: timeline` |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
 | `hidden_by_default` | boolean | `false` | v1.6.0 | See [hidden_by_default](#hidden_by_default-feature) |
 | `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since NEXT_VERSION, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
@@ -563,6 +565,7 @@ series:
 | `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
 | `show_states` | boolean | `true` | v1.1.0 | Show or hide the states in the header. `false` by default before NEXT_VERSION |
 | `colorize_states` | boolean | `true` | v1.1.0 | Colorize the states based on the color of the series. `false` by default before NEXT_VERSION |
+| `states_align` | string | `spread` | NEXT_VERSION | Where the states sit in the header: `spread` (the default, over the whole width), `start` (on the left), `center`, `end` (on the right), or `axis`: the states of the series on an `opposite: true` y-axis on the right, the others on the left |
 | `standard_format` | boolean | `false` | v1.8.0 | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | v1.10.0 | If `true`, disable all header actions |
 
@@ -586,6 +589,7 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 | ---- | :--: | :-----: | :---: | ----------- |
 | `enabled` | boolean | `true` | NEXT_VERSION | `false` shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both |
 | `time_format` | string | | NEXT_VERSION | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format` |
+| `custom` | string | | NEXT_VERSION | `EVAL:` code giving a function that returns the tooltip's HTML, see below. If it returns nothing, or fails, the tooltip is the usual one |
 
 ```yaml
 type: custom:echarts-card
@@ -593,6 +597,55 @@ modern_tooltip:
   time_format: ddd D MMM, HH:mm
 series:
   - entity: sensor.temperature
+```
+
+#### Custom tooltip
+
+`custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse. To only change how values are written, use the series' `float_precision`, `unit` or `show.as_duration`.
+
+The function gets one object with:
+
+| Name | Description |
+| ---- | ----------- |
+| `title` | The time at the top of the tooltip, formatted (see `time_format`) |
+| `time` | That time, a `Date` |
+| `rows` | The series the tooltip lists, in their order |
+| `points` | Every visible series at that time, those with `show.in_tooltip: false` too: use it to show a series inside another one's row, or to compute something from several series |
+| `hass` | Home Assistant's `hass`, eg. `hass.states['sensor.voltage'].state` (its state now, not at that time) |
+
+Each entry of `rows` and `points` has:
+
+| Name | Description |
+| ---- | ----------- |
+| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count) |
+| `name`, `color` | The series' name and color |
+| `value` | The value, a number. `[low, high]` for a range band, `[open, high, low, close]` for a candle |
+| `text` | The value as the tooltip writes it, with the unit when the series shows it |
+| `point` | The point as the card gave it to ECharts, eg. `[time, value, { label: 'Peak' }]` with what a [`data_generator`](#data_generator-option) put after the value |
+| `html` | The default HTML of the row |
+
+The default tooltip is the title followed by `rows.map((r) => r.html).join('')`: start from it to change only a part. A `<div class="tooltip-sub">` shows under a row, smaller and dimmer.
+
+A line under a series' row, from a series left out of the tooltip:
+
+```yaml
+type: custom:echarts-card
+graph_span: 12h
+series:
+  - entity: sensor.living_room_temperature
+    name: Living room
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+    show:
+      in_tooltip: false
+modern_tooltip:
+  custom: |
+    EVAL:({ title, rows, points }) => {
+      const bedroom = points.find((p) => p.seriesIndex === 1);
+      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>` +
+        rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
+          ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
+    }
 ```
 
 ### `group_by` Options

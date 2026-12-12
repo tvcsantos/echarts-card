@@ -99,16 +99,25 @@ const actions = single([
   { name: 'entity', selector: { entity: {} } },
 ]);
 
+// The stats offered in the editor that are a level of the series (chart_stats draws those)
+const LEVEL_STATS = ['min', 'avg', 'time_avg', 'median', 'max', 'first', 'last', 'p5', 'p95'];
+
 const show = single([
   { name: 'in_chart', selector: boolean, default: true },
   { name: 'in_legend', selector: boolean, default: true },
+  { name: 'in_tooltip', selector: boolean, default: true },
   { name: 'legend_value', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'in_header', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'name_in_header', selector: boolean, default: true },
   { name: 'highlight_on_hover', selector: boolean, default: true },
   { name: 'null_in_header', selector: boolean, default: true },
   { name: 'zero_in_header', selector: boolean, default: true },
-  { name: 'header_stats', selector: { select: { multiple: true, mode: 'list', options: ['min', 'avg', 'max', 'sum', 'diff'] } } },
+  // custom_value: a percentile, `p95`
+  {
+    name: 'header_stats',
+    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'range'] } },
+  },
+  { name: 'chart_stats', selector: { select: { multiple: true, custom_value: true, options: LEVEL_STATS } } },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
@@ -179,6 +188,7 @@ export const configForm = {
       { name: 'icon', selector: { icon: {} } },
       { name: 'show_states', selector: boolean, default: true },
       { name: 'colorize_states', selector: boolean, default: true },
+      { name: 'states_align', selector: select('start', 'center', 'end', 'spread', 'axis'), default: 'spread' },
       { name: 'floating', selector: boolean },
       { name: 'standard_format', selector: boolean },
       { name: 'disable_actions', selector: boolean },
@@ -267,6 +277,7 @@ export const configForm = {
     section('modern_tooltip', [
       { name: 'enabled', selector: boolean },
       { name: 'time_format', selector: text },
+      { name: 'custom', selector: multiline },
     ]),
     { name: 'update_interval', selector: text },
     { name: 'update_delay', selector: text },

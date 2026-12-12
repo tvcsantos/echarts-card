@@ -72,6 +72,8 @@ export interface ChartCardModernTooltipExtConfig {
   enabled?: boolean;
   // The time in its title: a moment format, or EVAL: a function of the time and hass
   time_format?: string;
+  // EVAL: a function of the series at that time (see TooltipContext) giving the tooltip's HTML
+  custom?: string;
 }
 
 // Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time
@@ -229,12 +231,14 @@ export interface ActionsConfig {
   entity?: string;
 }
 
-// What `show.header_stats` can show under the value of a series in the header
-export type HeaderStat = 'min' | 'max' | 'avg' | 'sum' | 'diff';
+// What `show.header_stats` and `show.chart_stats` can show: min, max, avg, time_avg, median, first, last, sum, diff,
+// range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
+export type HeaderStat = string;
 
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
   in_legend?: boolean;
+  in_tooltip?: boolean;
   legend_value?: boolean | 'raw' | 'before_now' | 'after_now';
   in_header?: boolean | 'raw' | 'before_now' | 'after_now';
   unit?: boolean | 'before_value';
@@ -243,6 +247,7 @@ export interface ChartCardSeriesShowConfigExt {
   null_in_header?: boolean;
   zero_in_header?: boolean;
   header_stats?: HeaderStat[];
+  chart_stats?: HeaderStat[];
   header_color_threshold?: boolean;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
@@ -274,6 +279,7 @@ export interface ChartCardHeaderExternalConfig {
   colorize_states?: boolean;
   standard_format?: boolean;
   disable_actions?: boolean;
+  states_align?: 'start' | 'center' | 'end' | 'spread' | 'axis';
   title_actions?: ActionsConfig;
 }
 
