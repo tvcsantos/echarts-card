@@ -174,7 +174,8 @@ Newest first.
 - Upstream range: `08a6eb0` (2.5.1) to `d56ebe7` (3.0.0-dev.9), on upstream's dev. Upstream's breaking defaults are
   taken (the modern layout and the header shown by default), so the fork's next release is a major one.
 - Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9). Then
-  `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here.
+  `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
+  also left out here at first, has its own entry above.
 
 #### Ported
 
@@ -186,6 +187,8 @@ Newest first.
   Assistant load the build of the main checkout or of any worktree (see the 2.3.0 to 2.5.1 entry).
 - dev.5 and dev.6: `show.in_tooltip`, `show.chart_stats`, the new header stats, `modern_tooltip.custom`,
   `header.states_align`.
+- dev.5 to dev.9: the documentation website, in `11892a3` (see the entry above). It was left out at first, to keep
+  the README as the docs.
 - dev.7 to dev.9: range_selector `step`, `skip` and `max` per preset (breaking), header `position`, `mode` and `size`,
   `diff_pct` and `header_stats_color`, `isolate-series`, `zoom`, `sync`.
 
@@ -207,8 +210,6 @@ Newest first.
   fork draws timelines with an ECharts custom series on a normal time axis, which doesn't have that problem.
 - **The touchmove tooltip handling (dev.2 to dev.4).** It drives ApexCharts' tooltip on touch. The fork's tooltip
   follows touch through ECharts and the card's own gesture handling.
-- **The documentation website (dev.5 to dev.9).** Left out at the time to keep the README as the docs; ported later
-  (see the entry above).
 - **Esc to reset the zoom (dev.7).** It comes from ApexCharts' built-in zoom (see Open items).
 - **The release commits.** They hold upstream's changelog and version.
 
