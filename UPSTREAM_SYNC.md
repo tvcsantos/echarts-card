@@ -195,9 +195,11 @@ Newest first.
   series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
   that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, its highlight action,
   and each series' `z`. Upstream's code that edits ApexCharts' SVG isn't, because the fork has no use for it.
-- **The brush fix for sections views (a778aec).** In upstream the brush is a second ApexCharts chart, which the main
-  chart pushed out of the card. In the fork the brush is a slider inside the same ECharts chart, so it can't be pushed
-  out.
+- **The brush fix for sections views (a778aec, #966).** In upstream the brush is a second ApexCharts chart, in its own
+  box under the main chart. In a sections view the main chart filled the whole card, which pushed that box out of it;
+  the fix makes the main chart fill only the room the brush leaves. In the fork the brush is a slider (`dataZoom`)
+  drawn inside the same ECharts chart, in a strip the chart keeps at its bottom. There's no second box to push out, so
+  the fork never had the bug.
 - **`timelineAxisRange` (dev.2 to dev.4).** It works around how ApexCharts' timeline bar chart draws its time axis. The
   fork draws timelines with an ECharts custom series on a normal time axis, which doesn't have that problem.
 - **The touchmove tooltip handling (dev.2 to dev.4).** It drives ApexCharts' tooltip on touch. The fork's tooltip
