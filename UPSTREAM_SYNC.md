@@ -23,6 +23,8 @@ git log --oneline 9834ed0..upstream/dev
 git log --oneline 08a6eb0..upstream/master
 ```
 
+`716d698` (the folders, #1285, 3.0.0-dev.11) is already ported, ahead of its release: the next sync skips it.
+
 ## How to sync and keep this log up to date
 
 1. Port each upstream change to ECharts as its own fork commit, crediting the upstream PR (for example
@@ -89,7 +91,8 @@ Newest first.
 - Upstream range: `d56ebe7` (3.0.0-dev.9) to `9834ed0` (3.0.0-dev.10), on upstream's dev.
 - Fork: one commit per upstream change, the merge record `47430d4`, then `ffcdc5b` (the reorganisation) and
   `6253b9d` (the main picture). The merge record's message still lists those two as not taken: they were ported after
-  it.
+  it. The reorganisation is upstream's `716d698` (#1285), which came after this range, in 3.0.0-dev.11: it was taken
+  ahead, so that the files line up with upstream's for the next sync.
 
 #### Ported
 
@@ -105,8 +108,9 @@ Newest first.
 - The card's own texts in 60 languages, and offsets written in the language (#1281).
 - The header title styled like Home Assistant's Heading card title (#1282).
 - CI: the docs build in its own workflow, and the card build skipped for docs-only changes (#1284).
-- The source grouped into folders by feature: `src/card`, `data`, `series`, `header`, `interaction`, `layouts`,
-  `editor`, `i18n`, `types` and `utils` (#1285). Lint now covers the subfolders.
+- From 3.0.0-dev.11, ahead of the rest of it: the source grouped into folders by feature: `src/card`, `data`,
+  `series`, `header`, `interaction`, `layouts`, `editor`, `i18n`, `types` and `utils` (#1285). Lint now covers the
+  subfolders.
 - The pictures of the new features, retaken with echarts-card: calendar, calendar pop-up, range bar, compare, energy
   date. Upstream's are ApexCharts screenshots.
 - The main picture, `Header.png`, showing the new header title (#1283): upstream's two cards in a dark and a light
@@ -192,7 +196,7 @@ Newest first.
   `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
   also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270), `1b710d1`
   (Esc to reset the zoom), `de39833` (the tooltip's points, #1229) and `606fef1` (fading the other series, #1230),
-  also first left out here.
+  also first left out here, and `366dea2` (`dataPointIndex` for `modern_tooltip.custom`, #1254), first missed here.
 
 #### Ported
 
@@ -208,6 +212,8 @@ Newest first.
   Assistant load the build of the main checkout or of any worktree (see the 2.3.0 to 2.5.1 entry).
 - dev.5 and dev.6: `show.in_tooltip`, `show.chart_stats`, the new header stats, `modern_tooltip.custom`,
   `header.states_align`.
+- dev.6: the point's index in its series (`dataPointIndex`) in each row `modern_tooltip.custom` gets (#1254), in
+  `366dea2`. The first port of `custom` left it out.
 - dev.5 to dev.9: the documentation website, in `11892a3` (see the entry above). It was left out at first, to keep
   the README as the docs.
 - dev.7 to dev.9: range_selector `step`, `skip` and `max` per preset (breaking), header `position`, `mode` and `size`,
@@ -253,6 +259,10 @@ Newest first.
 - **Fading the other series (#1230):** each series fades the others when highlighted (`emphasis.focus`), and the
   card's marks of the tooltip's points don't (`notBlur`). Upstream fades them through ApexCharts' legend classes.
   ECharts' blur also fades a pie's other slices when hovering a slice itself.
+- **`modern_tooltip.custom` (#1254):** gets no `w`, which upstream passes as ApexCharts' chart object: the fork has
+  none to give, and the rows and points carry what a tooltip needs. The rest is upstream's: `title`, `time`, `rows`,
+  `points`, `hass`, and in each row `seriesIndex`, `dataPointIndex`, `name`, `color`, `value`, `text`, `point` and
+  `html`.
 
 ---
 
