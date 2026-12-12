@@ -173,7 +173,8 @@ Newest first.
 
 - Upstream range: `08a6eb0` (2.5.1) to `d56ebe7` (3.0.0-dev.9), on upstream's dev. Upstream's breaking defaults are
   taken (the modern layout and the header shown by default), so the fork's next release is a major one.
-- Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9).
+- Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9). Then
+  `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here.
 
 #### Ported
 
@@ -181,6 +182,8 @@ Newest first.
   `header.icon`, `modern_tooltip`. color_threshold, brush and hidden_by_default leave experimental.
 - dev.2 to dev.4: the span starting exactly graph_span before its end, the history cache module, data_generator points
   with `fillColor`, the chart end from statistics buckets, and the card's height kept while a preset rebuilds the chart.
+  Also `scripts/test-worktree.sh`, with its `--serve` option (#1247), in `cb4ac50`: it makes the dev container's Home
+  Assistant load the build of the main checkout or of any worktree (see the 2.3.0 to 2.5.1 entry).
 - dev.5 and dev.6: `show.in_tooltip`, `show.chart_stats`, the new header stats, `modern_tooltip.custom`,
   `header.states_align`.
 - dev.7 to dev.9: range_selector `step`, `skip` and `max` per preset (breaking), header `position`, `mode` and `size`,
@@ -204,7 +207,6 @@ Newest first.
   fork draws timelines with an ECharts custom series on a normal time axis, which doesn't have that problem.
 - **The touchmove tooltip handling (dev.2 to dev.4).** It drives ApexCharts' tooltip on touch. The fork's tooltip
   follows touch through ECharts and the card's own gesture handling.
-- **`scripts/test-worktree.sh` (dev.2 to dev.4).** A helper for upstream's own dev setup. It doesn't touch the card.
 - **The documentation website (dev.5 to dev.9).** Left out at the time to keep the README as the docs; ported later
   (see the entry above).
 - **Esc to reset the zoom (dev.7).** It comes from ApexCharts' built-in zoom (see Open items).
