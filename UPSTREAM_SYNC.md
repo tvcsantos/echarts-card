@@ -252,9 +252,20 @@ Newest first.
 
 #### Left out
 
-- **ApexCharts layouts, axis helpers and `seriesUpdates` (2.4.0-dev.2).** `generateYAxes`, `withSeriesNames`,
-  `hiddenSeries`, legend clustering and `seriesUpdates` build ApexCharts' options and update calls. The fork builds
-  ECharts options in `chart-options.ts`.
+- **ApexCharts layouts, axis helpers and `seriesUpdates` (2.4.0-dev.2).** Glue that only drives ApexCharts. Multiple
+  y axes, hiding series, `hidden_by_default` and the legend's order all work in the fork, done another way:
+  - The layouts (`apex-layouts.ts`) are ApexCharts' default options for each `layout`. The fork's are ECharts options,
+    in `chart-options.ts`.
+  - `generateYAxes` turns the card's `yaxis` into ApexCharts y axes, and writes in the names of each axis's series:
+    ApexCharts links a series to its axis by name, and hides the axis once all of them are hidden. In ECharts a series
+    points at its axis by number (`yAxisIndex`), which the card works out once.
+  - `withSeriesNames` writes those names in again on every update, since the links break if the names change. Links
+    by number can't go out of sync.
+  - `hiddenSeries` and `seriesUpdates` re-send which series are hidden on every update, because ApexCharts forgets the
+    series hidden from the legend when new data comes in, and goes back to `hidden_by_default`. The card keeps track
+    of the hidden series itself (`_legendSelected`) and sets them on ECharts' legend when it rebuilds the chart.
+  - Legend clustering: ApexCharts' legend groups series by stack group or y axis, which reorders them, so upstream
+    turns that off unless stack groups are used. The fork draws its own legend in HTML, always in the config's order.
 - **`forceNiceScale` rounding (`niceMinMax`, 2.4.0-dev.2) and its four test cards (#738).** It feeds an ApexCharts
   option that rounds a computed y-axis range to round numbers. ECharts has no such option, so the cards would test
   nothing (see Open items).
