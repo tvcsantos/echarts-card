@@ -12,4 +12,4 @@ A layout changes the look of the chart. You can still change anything with `echa
 
     ![minimal](../images/minimal.png)
 
-For code junkies, you'll find the default options I use in [`src/chart-options.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/chart-options.ts)
+For code junkies, you'll find the default options I use in [`src/layouts/chart-options.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts)

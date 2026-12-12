@@ -13,12 +13,12 @@ import {
   CandlePoint,
   YAxisBound,
   ActionHandlerDetail,
-} from './types';
+} from './types/types';
 import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
-import { historyCache } from './history-cache';
-import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header-states';
+import { historyCache } from './data/history-cache';
+import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import * as pjson from '../package.json';
-import { computeColor, computeColors } from './color';
+import { computeColor, computeColors } from './series/color';
 import {
   computeName,
   computeTextColor,
@@ -38,9 +38,9 @@ import {
   isUsingServerTimezone,
   serverTimeToChartTime,
   seriesShowWithDefaults,
-} from './utils';
-import echarts, { ECharts } from './echarts';
-import { stylesCard } from './styles';
+} from './utils/utils';
+import echarts, { ECharts } from './card/echarts';
+import { stylesCard } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   BRUSH_HEIGHT,
@@ -55,16 +55,16 @@ import {
   stackName,
   timelineHeight,
   TimelineRowData,
-} from './chart-options';
-import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
-import { historyState, legendStates, rawState } from './series-state';
-import { nextUpdate } from './next-update';
-import { CardKey, formatOffset, localize } from './localize';
-import { entityNameFormatterChanged, withSeriesName } from './entity-name';
-import { getEntitySuggestion } from './entity-suggestion';
-import { fireEvent } from './fire-event';
-import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
-import GraphEntry from './graphEntry';
+} from './layouts/chart-options';
+import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './data/eval-hass';
+import { historyState, legendStates, rawState } from './series/series-state';
+import { nextUpdate } from './data/next-update';
+import { CardKey, formatOffset, localize } from './i18n/localize';
+import { entityNameFormatterChanged, withSeriesName } from './series/entity-name';
+import { getEntitySuggestion } from './editor/entity-suggestion';
+import { fireEvent } from './card/fire-event';
+import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
+import GraphEntry from './data/graphEntry';
 import {
   headerActions,
   lookUpStatistics,
@@ -72,7 +72,7 @@ import {
   StatisticEntities,
   statisticIdsToLookUp,
   withStatisticEntities,
-} from './statistic-entity';
+} from './data/statistic-entity';
 import {
   findPreset,
   followedPreset,
@@ -84,7 +84,7 @@ import {
   rangeNow,
   RangeSelector,
   rangeStep,
-} from './range-selector';
+} from './interaction/range-selector';
 import {
   autoSampling,
   CalendarFields,
@@ -95,29 +95,29 @@ import {
   presetWindow,
   samplingOptions,
   syncedPeriod,
-} from './range-calendar';
-import { joinSync, syncSend, SyncMember, SyncWindow } from './sync';
-import { invertRange, rangeAreaConfigError } from './range-area';
-import { candlestickConfigError, invertCandles } from './candlestick';
-import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
-import { chartBuckets, columnBucketDuration, padColumnBuckets } from './column-buckets';
-import { alignBuckets, groupedChartEnd } from './bucket-align';
-import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
-import { sectionGridOptions, sectionMode } from './section-mode';
-import { checkRangeBar, isRangeBar } from './range-bar';
-import { compareChange, compareConfigError, compareSeries } from './compare';
-import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './energy-date';
-import './editor';
-import { stubConfig } from './stub-config';
-import { withCardDefaults } from './card-defaults';
+} from './interaction/range-calendar';
+import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
+import { invertRange, rangeAreaConfigError } from './series/range-area';
+import { candlestickConfigError, invertCandles } from './series/candlestick';
+import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './series/yaxis';
+import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
+import { alignBuckets, groupedChartEnd } from './data/bucket-align';
+import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
+import { sectionGridOptions, sectionMode } from './card/section-mode';
+import { checkRangeBar, isRangeBar } from './series/range-bar';
+import { compareChange, compareConfigError, compareSeries } from './data/compare';
+import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
+import './editor/editor';
+import { stubConfig } from './card/stub-config';
+import { withCardDefaults } from './card/card-defaults';
 import { headerIsLegend } from './layouts/modern';
-import { gestureAction, ISOLATE_SERIES, TOGGLE_SERIES } from './series-toggle';
-import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
-import { spanDates } from './span';
+import { gestureAction, ISOLATE_SERIES, TOGGLE_SERIES } from './series/series-toggle';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header/header-stats';
+import { spanDates } from './data/span';
 import { createCheckers } from 'ts-interface-checker';
-import { validateTooltipDateFormat } from './tooltip-date-format';
-import { timeAxisMin } from './time-axis';
-import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './config-templates';
+import { validateTooltipDateFormat } from './interaction/tooltip-date-format';
+import { timeAxisMin } from './data/time-axis';
+import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './card/config-templates';
 import {
   ActionConfig,
   ActionsConfig,
@@ -125,8 +125,8 @@ import {
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
   StatisticsPeriod,
-} from './types-config';
-import exportedTypeSuite from './types-config-ti';
+} from './types/types-config';
+import exportedTypeSuite from './types/types-config-ti';
 import {
   stateLabel,
   StateColors,
@@ -135,8 +135,8 @@ import {
   timelineSeries,
   TimelineRow,
   toSegments,
-} from './timeline';
-import { DEFAULT_FILL_RAW, DEFAULT_UPDATE_DELAY, NO_VALUE, TIMESERIES_TYPES } from './const';
+} from './series/timeline';
+import { DEFAULT_FILL_RAW, DEFAULT_UPDATE_DELAY, NO_VALUE, TIMESERIES_TYPES } from './card/const';
 import {
   DEFAULT_COLORS,
   DEFAULT_DURATION,
@@ -145,12 +145,12 @@ import {
   DEFAULT_GRAPH_SPAN,
   DEFAULT_SERIE_TYPE,
   HOUR_24,
-} from './const';
+} from './card/const';
 import { TinyColor } from '@ctrl/tinycolor';
-import { actionHandler, hideHoldIndicator, showHoldIndicator } from './action-handler-directive';
-import { touchGesture } from './touch-gesture';
-import { zoomConfigError, zoomOn } from './zoom';
-import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './color-threshold';
+import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
+import { touchGesture } from './interaction/touch-gesture';
+import { zoomConfigError, zoomOn } from './interaction/zoom';
+import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './series/color-threshold';
 
 /* eslint no-console: 0 */
 console.info(

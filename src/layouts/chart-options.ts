@@ -1,0 +1,1853 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatOffset, localize } from '../i18n/localize';
+import { HomeAssistant } from 'custom-card-helpers';
+import parse from 'parse-duration';
+import { TinyColor } from '@ctrl/tinycolor';
+import {
+  DEFAULT_FLOAT_PRECISION,
+  HOUR_24,
+  NO_VALUE,
+  PLAIN_COLOR_TYPES,
+  TIMESERIES_TYPES,
+} from '../card/const';
+import { CandlePoint, ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
+import { computeColor } from '../series/color';
+import { ColorThreshold, defaultOpacity, findThresholdIndex } from '../series/color-threshold';
+import {
+  computeName,
+  computeTextColor,
+  computeUom,
+  getLang,
+  is12Hour,
+  myFormatNumber,
+  pointObjectOptions,
+  prettyPrintTime,
+  uniqueSeriesNames,
+} from '../utils/utils';
+import GraphEntry from '../data/graphEntry';
+import { keepsAComponent, tooltipDateFormatOptions } from '../interaction/tooltip-date-format';
+import { evalString } from '../data/eval-hass';
+import { changePct, StatLine } from '../header/header-stats';
+import { zoomOn } from '../interaction/zoom';
+import { downsampleThreshold } from '../data/downsample';
+import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
+import {
+  MODERN_AREA_OPACITY,
+  MODERN_BAR_RADIUS,
+  MODERN_GRID_OPACITY,
+  MODERN_LABEL_FONT_SIZE,
+  MODERN_LABEL_OPACITY,
+  MODERN_STROKE_WIDTH,
+} from './modern';
+import { spansDays, timeTooltipOn, tooltipTimeFormatter } from '../interaction/time-tooltip';
+
+/** Height (in px) reserved at the bottom of the chart for the brush */
+export const BRUSH_HEIGHT = 120;
+/** Default width / height ratio of the chart when no `height` is configured */
+export const DEFAULT_ASPECT_RATIO = 1.618;
+
+const BRUSH_GRID_BOTTOM = 22;
+const BRUSH_GRID_HEIGHT = BRUSH_HEIGHT - BRUSH_GRID_BOTTOM - 14;
+const GRID_LEFT = 8;
+const GRID_RIGHT = 12;
+const MULTI_YAXIS_OFFSET = 50;
+const COLOR_THRESHOLD_SAMPLES = 48;
+
+export interface ChartTheme {
+  text: string;
+  background: string;
+  fontFamily: string;
+}
+
+export interface MinMax {
+  min?: number;
+  max?: number;
+}
+
+export interface NowMarker {
+  x: number;
+  color: string;
+  label?: string;
+}
+
+/** Everything that changes between two updates of the chart */
+export interface ChartRenderData {
+  theme: ChartTheme;
+  /** resolved colors, indexed like `config.series_in_graph` */
+  colors: string[];
+  /** resolved colors, indexed like `config.series_in_brush` */
+  brushColors: string[];
+  /** timeseries data, indexed like `config.series_in_graph` */
+  series: EntityCachePoints[];
+  /** timeseries data, indexed like `config.series_in_brush` */
+  brushSeries: EntityCachePoints[];
+  /** the bands of the `rangeArea` series, indexed like `config.series_in_graph` (undefined for other series) */
+  ranges?: (RangePoint[] | undefined)[];
+  /** the candles of the `candlestick` series, indexed like `config.series_in_graph` (undefined for other series) */
+  candles?: (CandlePoint[] | undefined)[];
+  /** the candles of the `candlestick` series, indexed like `config.series_in_brush` */
+  brushCandles?: (CandlePoint[] | undefined)[];
+  /** the bands of the `rangeArea` series, indexed like `config.series_in_brush` */
+  brushRanges?: (RangePoint[] | undefined)[];
+  /**
+   * the value the legend shows, indexed like `config.series`, when it doesn't come from the chart's data
+   * (`legend_value: raw|before_now|after_now`, and `rangeArea` series), see `legendStates()`
+   */
+  legendStates?: (number | null | undefined)[];
+  /** single values for pie/donut/radialBar, indexed like `config.series_in_graph` */
+  values: number[];
+  /** min/max of the original (not inverted) data, indexed like `config.series_in_graph` */
+  seriesMinMax: MinMax[];
+  /** min/max of the original (not inverted) data, indexed like `config.series_in_brush` */
+  brushMinMax: MinMax[];
+  /** markPoint data (extremas), indexed like `config.series_in_graph` */
+  markPoints: any[][];
+  // `show.chart_stats` of each series of the chart
+  statLines?: StatLine[][];
+  // `zoom`: the time window zoomed into, when it is
+  zoomWindow?: [number, number];
+  now?: NowMarker;
+  xMin?: number;
+  xMax?: number;
+  /** min/max per configured yaxis, indexed like `config.yaxis` */
+  yAxisMinMax?: MinMax[];
+  /** index of the yaxis for each serie, indexed like `config.series_in_graph` */
+  seriesYAxisIndex: number[];
+  /** selected range of the brush */
+  brushWindow?: [number, number];
+  /** whether a serie (by its ECharts name) is currently displayed (not hidden from the legend) */
+  isVisible?: (name: string) => boolean;
+  /** resolves a configured color (eg. `var(--accent-color)`) */
+  resolveColor?: (color: string) => string;
+  /** chart_type: timeline: one row per series shown in the chart, one bar per state */
+  timeline?: TimelineRowData[];
+}
+
+/** A row of a timeline: its name in the chart, and its bars */
+export interface TimelineRowData {
+  name: string;
+  data: TimelinePoint[];
+}
+
+/**
+ * Names used by ECharts to identify the series (legend, hide/show).
+ * They need to be unique, so duplicates are suffixed with zero-width spaces.
+ */
+export function getSeriesNames(config: ChartCardConfig, hass: HomeAssistant | undefined): string[] {
+  return uniqueSeriesNames(
+    config.series_in_graph.map((serie, index) =>
+      computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
+    ),
+  );
+}
+
+export function buildChartOption(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  graphs: (GraphEntry | undefined)[] | undefined,
+  data: ChartRenderData,
+): any {
+  let option: any;
+  if (TIMESERIES_TYPES.includes(config.chart_type)) {
+    option = buildTimeseriesOption(config, hass, data);
+  } else if (config.chart_type === 'timeline') {
+    option = buildTimelineOption(config, hass, data);
+  } else if (config.chart_type === 'radialBar') {
+    option = buildRadialBarOption(config, hass, data);
+  } else {
+    option = buildPieOption(config, hass, graphs, data);
+  }
+  if (config.echarts_config) {
+    const { dataZoom, ...rest } = config.echarts_config;
+    option = mergeEChartsConfig(option, rest);
+    if (dataZoom !== undefined) {
+      if (option.dataZoom?.some((zoom: any) => zoom?.id === 'brush')) {
+        // the brush owns the first dataZoom (use `brush.echarts_config` to change it), the user's ones come after it
+        option.dataZoom = [...option.dataZoom, ...(Array.isArray(dataZoom) ? dataZoom : [dataZoom]).map(cloneConfig)];
+      } else {
+        option = mergeEChartsConfig(option, { dataZoom });
+      }
+    }
+  }
+  return option;
+}
+
+function baseOption(data: ChartRenderData, timeseries: boolean): any {
+  return {
+    backgroundColor: 'transparent',
+    animation: true,
+    animationDurationUpdate: timeseries ? 0 : 500,
+    color: data.colors,
+    textStyle: {
+      color: data.theme.text,
+      fontFamily: data.theme.fontFamily,
+    },
+  };
+}
+
+function tooltipBase(data: ChartRenderData): any {
+  return {
+    confine: true,
+    backgroundColor: data.theme.background,
+    borderColor: alpha(data.theme.text, 0.2),
+    borderWidth: 1,
+    textStyle: {
+      color: data.theme.text,
+      fontFamily: data.theme.fontFamily,
+      fontSize: 12,
+    },
+    extraCssText: 'box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);',
+  };
+}
+
+export interface LegendItem {
+  /** name of the series in ECharts */
+  name: string;
+  displayName: string;
+  color: string;
+  value?: string;
+}
+
+/** Items of the (HTML) legend rendered by the card */
+export function getLegendItems(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  data: ChartRenderData,
+): LegendItem[] {
+  // A timeline shows the name of each series next to its row
+  if (config.chart_type === 'timeline') return [];
+  const names = getSeriesNames(config, hass);
+  return config.series_in_graph.flatMap((serie, index) =>
+    serie.show.in_legend
+      ? [
+          {
+            name: names[index],
+            displayName: names[index].replace(/\u200b/g, ''),
+            color: data.colors[index],
+            value: serie.show.legend_value ? legendValue(config, hass, data, index) : undefined,
+          },
+        ]
+      : [],
+  );
+}
+
+/*
+  The legend is rendered in HTML by the card (it wraps nicely), the ECharts legend is
+  only kept, hidden, to handle the selection (show/hide) of the series.
+*/
+function hiddenLegend(names: string[], theme: ChartTheme): any {
+  return {
+    show: false,
+    data: names,
+    // used when the legend is handed over to ECharts with `echarts_config.legend.show: true`
+    textStyle: { color: theme.text },
+    inactiveColor: alpha(theme.text, 0.35),
+  };
+}
+
+function legendValue(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  data: ChartRenderData,
+  index: number,
+): string {
+  const serie = config.series_in_graph[index];
+  const uom =
+    config.chart_type === 'radialBar'
+      ? '%'
+      : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
+  // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true` for a
+  // rangeArea series, whose chart data is only its band. That value was never inverted.
+  const state = data.legendStates?.[serie.index];
+  if (state !== undefined) {
+    if (state === null) return withUnit(serie, NO_VALUE, uom);
+    if (serie.show.as_duration) return prettyPrintTime(state, serie.show.as_duration);
+    return withUnit(serie, myFormatNumber(state, hass?.locale, serie.float_precision) || '', uom);
+  }
+  let value: number | string | null | undefined = TIMESERIES_TYPES.includes(config.chart_type)
+    ? data.series[index]?.slice(-1)[0]?.[1]
+    : data.values[index];
+  if (serie.invert && TIMESERIES_TYPES.includes(config.chart_type) && value) {
+    value = -value;
+  }
+  if (value === undefined || value === null) {
+    return withUnit(serie, NO_VALUE, uom);
+  }
+  if (serie.show.as_duration) {
+    return prettyPrintTime(value, serie.show.as_duration);
+  }
+  return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
+}
+
+/** A value with its unit, as `show.unit` places it: after the value (true), before it, or not at all (false) */
+function withUnit(serie: ChartCardSeriesConfig, value: string, uom: string): string {
+  if (serie.show.unit === false) return value;
+  return (serie.show.unit === 'before_value' ? `${uom} ${value}` : `${value} ${uom}`).trim();
+}
+
+function formatSerieValue(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  index: number,
+  value: number,
+  uomOverride?: string,
+): string {
+  if (serie.show.as_duration) {
+    return prettyPrintTime(value, serie.show.as_duration);
+  }
+  const uom =
+    uomOverride !== undefined
+      ? uomOverride
+      : computeUom(index, config.series_in_graph, undefined, hass?.states[serie.entity]);
+  return withUnit(serie, myFormatNumber(value, hass?.locale, serie.float_precision) || '', uom);
+}
+
+/*
+  The open, high, low and close of a candle, as the config gives them (not inverted), one per row: on one line, the
+  tooltip overflows the chart
+*/
+function candleTooltipRow(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  index: number,
+  color: string,
+  name: string,
+  [o, h, l, c]: [number, number, number, number],
+): string {
+  // `invert` negated each value and swapped the high and the low (see `invertCandles()`)
+  const values = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
+  const lang = getLang(config, hass);
+  const labels = (['candle.open', 'candle.high', 'candle.low', 'candle.close'] as const).map((key) => localize(lang, key));
+  let rows = labels
+    .map(
+      (label, i) =>
+        `<span>${label}</span><strong>${escapeHtml(formatSerieValue(config, hass, serie, index, values[i]))}</strong>`,
+    )
+    .join('');
+  // The change from the open to the close, like header_stats' diff_pct, of the real values (not the drawn ones)
+  const change = changePct(values[0], values[3]);
+  if (change !== null) {
+    const text = `${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%`;
+    rows += `<span>${escapeHtml(localize(lang, 'candle.change'))}</span><strong>${escapeHtml(text)}</strong>`;
+  }
+  return (
+    `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.6;">` +
+    `<span style="display:inline-block;width:10px;height:10px;margin-top:5px;border-radius:50%;background-color:${color};"></span>` +
+    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}:</span>` +
+    `<span style="margin-left:auto;padding-left:12px;display:inline-grid;grid-template-columns:auto auto;column-gap:6px;">` +
+    `${rows}</span></div>`
+  );
+}
+
+/** The band of a rangeArea series at a point, `min - max`, as the config gives it (not inverted) */
+function formatRange(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  index: number,
+  [lo, hi]: [number, number],
+): string {
+  // `invert` negated each edge (see `invertRange()`)
+  const [min, max] = serie.invert ? [-lo, -hi] : [lo, hi];
+  if (serie.show.as_duration) {
+    return `${prettyPrintTime(min, serie.show.as_duration)} - ${prettyPrintTime(max, serie.show.as_duration)}`;
+  }
+  const minText = myFormatNumber(min, hass?.locale, serie.float_precision) || '';
+  return serie.show.unit === 'before_value'
+    ? `${formatSerieValue(config, hass, serie, index, min)} - ${myFormatNumber(max, hass?.locale, serie.float_precision)}`
+    : `${minText} - ${formatSerieValue(config, hass, serie, index, max)}`;
+}
+
+/**
+ * A series at the hovered time, as `modern_tooltip.custom` gets it: `text` the value as the tooltip writes it, `point`
+ * the point as the card gave it to ECharts (with what a data_generator put after the value), `html` its default row
+ */
+export interface TooltipRow {
+  seriesIndex: number;
+  name: string;
+  color: string;
+  value: unknown;
+  text: string;
+  point: unknown;
+  html: string;
+}
+
+/**
+ * `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time that returns the tooltip's
+ * HTML. undefined without it, or when it returns nothing or fails: the usual tooltip then
+ */
+export function customTooltip(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+): ((context: { title: string; time: Date; rows: TooltipRow[]; points: TooltipRow[] }) => string | undefined) | undefined {
+  const code = config.modern_tooltip?.custom;
+  if (!code) return undefined;
+  let fn: (context: unknown) => unknown;
+  try {
+    fn = evalString(code, hass as HomeAssistant) as (context: unknown) => unknown;
+  } catch (e) {
+    console.error('echarts-card: modern_tooltip.custom failed', e);
+    return undefined;
+  }
+  return (context) => {
+    try {
+      const html = fn({ ...context, hass });
+      return html ? String(html) : undefined;
+    } catch (e) {
+      console.error('echarts-card: modern_tooltip.custom failed', e);
+      return undefined;
+    }
+  };
+}
+
+function tooltipRow(color: string, name: string, value: string): string {
+  return (
+    `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
+    `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${color};"></span>` +
+    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}:</span>` +
+    `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
+  );
+}
+
+// A series drawn over a previous period of another (see compareSeries): that series' index in the chart, the
+// offset, and how it's drawn: a line with its `dash` and `width`, else a column of that `opacity`
+export interface ComparedSeries {
+  of: number;
+  label: string;
+  color: string;
+  dash?: number | number[];
+  width?: number;
+  opacity?: number;
+}
+
+/** The compared periods of the chart's series, by their index in the chart: undefined for the others */
+export function comparedSeries(
+  config: ChartCardConfig,
+  colors: string[],
+  lang?: string,
+): (ComparedSeries | undefined)[] {
+  return config.series_in_graph.map((serie, index) => {
+    if (serie.compare_of === undefined) return undefined;
+    const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
+    if (of < 0 || !serie.offset) return undefined;
+    const line = serie.stroke_dash !== undefined;
+    return {
+      of,
+      label: formatOffset(serie.offset, lang),
+      color: colors[index] ?? serie.color ?? '',
+      dash: serie.stroke_dash,
+      width: serie.stroke_width,
+      opacity: line ? undefined : serie.opacity,
+    };
+  });
+}
+
+// A sample of how a compared period is drawn, the size of the dots: a bit of its line, or a square of its column
+function compareSwatch({ color, dash, width, opacity }: ComparedSeries): string {
+  const fill = escapeHtml(color);
+  const shape =
+    dash !== undefined
+      ? `<line x1="0" y1="5" x2="10" y2="5" stroke="${fill}" stroke-width="${Math.max(1.5, width ?? 2)}" ` +
+        `stroke-dasharray="${[dash].flat().join(' ')}"/>`
+      : `<rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="${fill}" fill-opacity="${opacity ?? 1}"/>`;
+  return `<svg width="10" height="10" viewBox="0 0 10 10" style="display:block;">${shape}</svg>`;
+}
+
+// A previous period of a series, under its row: its offset and its value, smaller and dimmer
+function compareTooltipRow(sub: ComparedSeries, value: string): string {
+  return (
+    `<div class="compare-row" style="display:flex;align-items:center;gap:6px;line-height:1.5;font-size:0.9em;opacity:0.7;">` +
+    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}:</span>` +
+    `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
+  );
+}
+
+/* ------------------------------------------------------------------------- */
+/* Timeseries (line, area, column, scatter)                                  */
+/* ------------------------------------------------------------------------- */
+
+function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): any {
+  const minimal = config.layout === 'minimal';
+  const hasBrush = config.series_in_brush.length > 0;
+  const brushHeight = hasBrush ? BRUSH_HEIGHT : 0;
+  const names = getSeriesNames(config, hass);
+  const theme = data.theme;
+  const lang = getLang(config, hass);
+  const hours12 = is12Hour(config, hass);
+  const hasColumn = config.series_in_graph.some((serie) => serie.type === 'column');
+
+  const option = baseOption(data, true);
+
+  const timeFormatter = getTimeAxisLabelFormatter(lang, hours12);
+  // ECharts lays the grid out around the labels and then computes the ticks again, which can put a
+  // label of the time axis right at its edge: keep room for half a label on each side
+  const halfLabel = Math.ceil(timeLabelWidth(timeFormatter, theme.fontFamily, parse(config.graph_span) || 0) / 2);
+  const gridLeft = Math.max(GRID_LEFT, halfLabel);
+  const gridRight = Math.max(GRID_RIGHT, halfLabel);
+
+  const grids: any[] = [
+    {
+      left: minimal ? 0 : gridLeft,
+      right: minimal ? 0 : gridRight,
+      top: (minimal ? 4 : 12) + labelsHeadroom(config),
+      bottom: brushHeight + (minimal ? 0 : 4),
+      outerBoundsMode: 'same',
+      // labels and names of the axis (eg. `yAxis.name` in `echarts_config`) stay in the card
+      outerBoundsContain: 'all',
+    },
+  ];
+
+  const modern = config.layout === 'modern';
+  const axisLineColor = alpha(theme.text, 0.3);
+  const splitLineColor = alpha(theme.text, modern ? MODERN_GRID_OPACITY : 0.12);
+
+  const xAxes: any[] = [
+    {
+      type: 'time',
+      gridIndex: 0,
+      min: data.xMin,
+      max: data.xMax,
+      axisLabel: { show: !minimal, ...axisLabelStyle(config, theme), hideOverlap: true, formatter: timeFormatter },
+      axisLine: { show: !minimal && !modern, lineStyle: { color: axisLineColor } },
+      axisTick: { show: !minimal && !modern, lineStyle: { color: axisLineColor } },
+      splitLine: { show: false },
+    },
+  ];
+
+  const yAxes: any[] = buildYAxes(config, hass, data, minimal, hasColumn, axisLineColor, splitLineColor);
+
+  const series: any[] = [];
+  const visualMaps: any[] = [];
+
+  // Main series
+  const totals = computeStackTotals(config, data);
+  config.series_in_graph.forEach((serie, index) => {
+    const yAxisIndex = data.seriesYAxisIndex[index] || 0;
+    const built = buildTimeseriesSerie(config, hass, serie, {
+      id: `main-${index}`,
+      name: names[index],
+      points: data.series[index] || [],
+      range: data.ranges?.[index],
+      candles: data.candles?.[index],
+      color: data.colors[index],
+      xAxisIndex: 0,
+      yAxisIndex,
+      brush: false,
+      totals: totals[index],
+      markPoints: alignEdgeLabels(data.markPoints[index], data.xMin, data.xMax),
+      statLines: data.statLines?.[index],
+      theme,
+      resolveColor: data.resolveColor,
+    });
+    const visualMap = buildColorThresholdVisualMap(
+      config,
+      serie,
+      data.colors[index],
+      data.seriesMinMax[index],
+      data.resolveColor,
+    );
+    // the series that shows the values comes last (a band is drawn on top of its lower edge)
+    series.push(...built);
+    if (visualMap) {
+      visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
+    }
+  });
+
+  let dataZoom: any[] | undefined = undefined;
+
+  // Brush
+  if (hasBrush) {
+    const brush: any = {
+      grid: {
+        left: gridLeft,
+        right: gridRight,
+        bottom: BRUSH_GRID_BOTTOM,
+        height: BRUSH_GRID_HEIGHT,
+        outerBoundsMode: 'none',
+      },
+      xAxis: {
+        type: 'time',
+        gridIndex: 1,
+        min: data.xMin,
+        max: data.xMax,
+        axisLabel: { color: theme.text, hideOverlap: true, formatter: timeFormatter },
+        axisLine: { lineStyle: { color: axisLineColor } },
+        axisTick: { lineStyle: { color: axisLineColor } },
+        splitLine: { show: false },
+        axisPointer: { show: false, triggerTooltip: false },
+      },
+      yAxis: {
+        type: 'value',
+        gridIndex: 1,
+        scale: !config.series_in_brush.some((serie) => serie.type === 'column'),
+        axisLabel: { show: false },
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { show: true, lineStyle: { type: 'dashed', color: splitLineColor } },
+        axisPointer: { show: false, triggerTooltip: false },
+      },
+      dataZoom: {
+        type: 'slider',
+        id: 'brush',
+        xAxisIndex: 0,
+        filterMode: 'weakFilter',
+        left: gridLeft,
+        right: gridRight,
+        bottom: BRUSH_GRID_BOTTOM,
+        height: BRUSH_GRID_HEIGHT,
+        startValue: data.brushWindow?.[0],
+        endValue: data.brushWindow?.[1],
+        showDetail: false,
+        showDataShadow: false,
+        brushSelect: true,
+        realtime: true,
+        backgroundColor: 'transparent',
+        borderColor: alpha(theme.text, 0.25),
+        fillerColor: alpha(theme.text, 0.1),
+        handleSize: '45%',
+        handleStyle: { color: theme.background, borderColor: alpha(theme.text, 0.6) },
+        moveHandleSize: 6,
+        moveHandleStyle: { color: alpha(theme.text, 0.4) },
+        emphasis: {
+          handleStyle: { borderColor: theme.text },
+          moveHandleStyle: { color: alpha(theme.text, 0.7) },
+        },
+      },
+      series: config.series_in_brush.map((serie, index) =>
+        buildTimeseriesSerie(config, hass, serie, {
+          id: `brush-${index}`,
+          name: `brush:${index}`,
+          points: data.brushSeries[index] || [],
+          range: data.brushRanges?.[index],
+          candles: data.brushCandles?.[index],
+          color: data.brushColors[index],
+          xAxisIndex: 1,
+          yAxisIndex: 0, // fixed below
+          brush: true,
+          theme,
+          resolveColor: data.resolveColor,
+        }),
+      ),
+    };
+    const merged = config.brush?.echarts_config ? mergeEChartsConfig(brush, config.brush.echarts_config) : brush;
+    grids.push(merged.grid);
+    xAxes.push(merged.xAxis);
+    const brushYAxisIndex = yAxes.length;
+    yAxes.push(merged.yAxis);
+    dataZoom = [merged.dataZoom];
+    merged.series.forEach((built: any, index: number) => {
+      // `brush.echarts_config` can replace a series by a single object
+      const list: any[] = Array.isArray(built) ? built : [built];
+      list.forEach((s) => {
+        s.yAxisIndex = brushYAxisIndex;
+      });
+      series.push(...list);
+      const serie = config.series_in_brush[index];
+      const visualMap = serie
+        ? buildColorThresholdVisualMap(
+            config,
+            serie,
+            data.brushColors[index],
+            data.brushMinMax[index],
+            data.resolveColor,
+          )
+        : undefined;
+      if (visualMap) {
+        visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
+      }
+    });
+  }
+
+  // Annotations (now marker)
+  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
+
+  // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
+  const xFormatter =
+    tooltipTimeFormatter(config, hass) ??
+    getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
+  const custom = customTooltip(config, hass);
+  // The copies drawn over previous periods (see compareSeries), listed under their series
+  const compared = comparedSeries(config, data.colors, getLang(config, hass));
+  option.grid = grids;
+  option.xAxis = xAxes;
+  option.yAxis = yAxes;
+  option.series = series;
+  option.legend = hiddenLegend(names, data.theme);
+  option.visualMap = visualMaps;
+  // `zoom`: the card draws the selection (a drag, or a hold then a drag on a phone) and zooms with this dataZoom, which
+  // does nothing on its own: no wheel, no pan. It keeps the points out of the window, so the lines reach the edges
+  if (!hasBrush && zoomOn(config)) {
+    dataZoom = [
+      ...(dataZoom || []),
+      {
+        id: 'zoom',
+        type: 'inside',
+        xAxisIndex: [0],
+        // with `downsample`, the points out of the window are left out, so that zooming in samples fewer points again
+        filterMode: downsampleThreshold(config) === undefined ? 'none' : 'weakFilter',
+        zoomOnMouseWheel: false,
+        moveOnMouseMove: false,
+        moveOnMouseWheel: false,
+        preventDefaultMouseMove: false,
+        ...(data.zoomWindow ? { startValue: data.zoomWindow[0], endValue: data.zoomWindow[1] } : { start: 0, end: 100 }),
+      },
+    ];
+  }
+  if (dataZoom) option.dataZoom = dataZoom;
+  option.tooltip = {
+    ...tooltipBase(data),
+    trigger: 'axis',
+    axisPointer: {
+      type: 'line',
+      lineStyle: { color: alpha(theme.text, 0.4), type: 'dashed' },
+    },
+    // `modern_tooltip.enabled: false`: ECharts' own tooltip, for the series having a point at the hovered time
+    formatter: !timeTooltipOn(config) ? undefined : (params: any) => {
+      const list = (Array.isArray(params) ? params : [params]).filter(
+        (p) => typeof p.seriesId === 'string' && p.seriesId.startsWith('main-'),
+      );
+      if (!list.length) return '';
+      const x: number = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
+      // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
+      const points = config.series_in_graph.flatMap((serie, index): TooltipRow[] => {
+        if (data.isVisible && !data.isVisible(names[index])) return [];
+        const color = data.colors[index];
+        const name = names[index].replace(/\u200b/g, '');
+        const row = (value: unknown, text: string, point: unknown, html = tooltipRow(color, name, text)) => [
+          { seriesIndex: index, name, color, value, text, point, html },
+        ];
+        if (serie.type === 'rangeArea') {
+          const point = nearestPoint(data.ranges?.[index], x);
+          const band = point?.[1];
+          if (!band || band[0] === null || band[1] === null) return [];
+          const value = serie.invert ? [-band[0], -band[1]] : [band[0], band[1]];
+          return row(value, formatRange(config, hass, serie, index, [band[0], band[1]]), point);
+        }
+        if (serie.type === 'candlestick') {
+          const point = nearestPoint(data.candles?.[index], x);
+          const candle = point?.[1];
+          if (!candle || candle.some((value) => value === null)) return [];
+          const [o, h, l, c] = candle as [number, number, number, number];
+          const value = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
+          const text = value.map((v) => formatSerieValue(config, hass, serie, index, v)).join(' / ');
+          const html = candleTooltipRow(config, hass, serie, index, color, name, [o, h, l, c]);
+          return row(value, text, point, html);
+        }
+        const point = nearestPoint(data.series[index], x);
+        let value = point?.[1];
+        if (value === null || value === undefined) return [];
+        if (serie.invert && value) value = -value;
+        return row(value, formatSerieValue(config, hass, serie, index, value), point);
+      });
+      // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
+      const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex].show.in_tooltip !== false);
+      const title = escapeHtml(xFormatter(x));
+      const html = custom?.({ title, time: new Date(x), rows, points });
+      if (html !== undefined) return html;
+      if (!rows.length) return '';
+      // The compared periods of a series listed under it, with their offset
+      const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
+      const rowHtml = ({ seriesIndex, html, text }: TooltipRow) => {
+        const sub = compared[seriesIndex];
+        return sub && listed.has(sub.of) ? compareTooltipRow(sub, text) : html;
+      };
+      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map(rowHtml).join('')}`;
+    },
+  };
+  return option;
+}
+
+// The colors of the candles closing higher than they opened (up) and lower (down), ApexCharts' ones
+export const CANDLE_UP_COLOR = '#00B746';
+export const CANDLE_DOWN_COLOR = '#EF403C';
+
+/*
+  A candlestick series: ECharts' own, on the time axis. A candle is drawn in the up color when it closes higher than
+  it opened, in the down color otherwise; `echarts_config` changes them (`itemStyle.color`, `color0`,
+  `borderColor` and `borderColor0`). The series' color is its color in the legend and the header.
+*/
+function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOptions): any {
+  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  const s: any = {
+    id: opts.id,
+    name: opts.name,
+    type: 'candlestick',
+    xAxisIndex: opts.xAxisIndex,
+    yAxisIndex: opts.yAxisIndex,
+    // ECharts' order: open, close, lowest, highest. A gap has no candle.
+    data: (opts.candles || []).map(([x, [o, h, l, c]]) =>
+      o === null || h === null || l === null || c === null ? [x, '-', '-', '-', '-'] : [x, o, c, l, h],
+    ),
+    encode: { x: 0, y: [1, 2, 3, 4] },
+    color: opts.color,
+    barMaxWidth: 24,
+    itemStyle: {
+      color: CANDLE_UP_COLOR,
+      color0: CANDLE_DOWN_COLOR,
+      borderColor: CANDLE_UP_COLOR,
+      borderColor0: CANDLE_DOWN_COLOR,
+      // the wick of the candles
+      borderWidth: serie.stroke_width !== undefined ? serie.stroke_width : 1,
+      opacity,
+    },
+    emphasis: { focus: 'none' },
+  };
+  if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
+  // `show.in_tooltip: false`: ECharts' own tooltip leaves it out too
+  if (serie.show.in_tooltip === false) s.tooltip = { show: false };
+  if (opts.brush) {
+    s.silent = true;
+    s.tooltip = { show: false };
+  } else {
+    if (opts.markPoints && opts.markPoints.length > 0) {
+      s.markPoint = { silent: true, animation: false, symbol: 'circle', symbolSize: 8, data: opts.markPoints };
+    }
+    statMarkLine(s, opts);
+  }
+  return serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+}
+
+/**
+ * `show.chart_stats`: a dashed line across the chart in the series' color at each stat, its value on the right. On the
+ * series, so it is hidden with it from the legend or the header
+ */
+function statMarkLine(s: any, opts: SerieBuildOptions): void {
+  if (!opts.statLines?.length) return;
+  const color = typeof opts.color === 'string' ? opts.color : opts.theme.text;
+  s.markLine = {
+    silent: true,
+    animation: false,
+    symbol: ['none', 'none'],
+    lineStyle: { color, type: 'dashed', width: 1 },
+    label: {
+      position: 'insideEndTop',
+      color: computeTextColor(color),
+      backgroundColor: color,
+      // outlined in the card's background, to stand out from the bars behind it
+      borderColor: opts.theme.background,
+      borderWidth: 2,
+      padding: [2, 4],
+      borderRadius: 2,
+      fontSize: 11,
+    },
+    // a function so that the label is displayed as it is written (no `{b}` templates)
+    data: opts.statLines.map(({ y, text }) => ({ yAxis: y, label: { formatter: () => text } })),
+  };
+}
+
+/** An empty series that draws the `now` marker, a dashed vertical line */
+function nowMarkerSeries(now: NowMarker, theme: ChartTheme): any {
+  return {
+    id: 'annotations',
+    name: 'annotations',
+    type: 'line',
+    data: [],
+    xAxisIndex: 0,
+    yAxisIndex: 0,
+    silent: true,
+    tooltip: { show: false },
+    markLine: {
+      silent: true,
+      animation: false,
+      symbol: ['none', 'none'],
+      lineStyle: { color: now.color, type: 'dashed', width: 1 },
+      label: {
+        show: !!now.label,
+        // a function so that the label is displayed as it is written (no `{a}` templates)
+        formatter: () => now.label || '',
+        position: 'insideEndTop',
+        color: computeTextColor(now.color),
+        backgroundColor: now.color,
+        borderColor: theme.background,
+        borderWidth: 2,
+        padding: [2, 4],
+        borderRadius: 2,
+        fontSize: 11,
+      },
+      data: [{ xAxis: now.x }],
+    },
+  };
+}
+
+/* Labels of the points close to the sides of the chart are drawn towards the inside so that they are not cut */
+function alignEdgeLabels(
+  points: any[] | undefined,
+  xMin: number | undefined,
+  xMax: number | undefined,
+): any[] | undefined {
+  if (!points || xMin === undefined || xMax === undefined || xMax <= xMin) return points;
+  return points.map((point) => {
+    const x = Array.isArray(point?.coord) ? point.coord[0] : undefined;
+    if (typeof x !== 'number' || !point.label) return point;
+    const ratio = (x - xMin) / (xMax - xMin);
+    const align = ratio < 0.1 ? 'left' : ratio > 0.9 ? 'right' : undefined;
+    if (!align) return point;
+    return { ...point, label: { ...point.label, align, offset: [align === 'left' ? -6 : 6, 0] } };
+  });
+}
+
+/* Room for the labels drawn above the points (extremas, datalabels) so that they don't get cut at the top of the chart */
+function labelsHeadroom(config: ChartCardConfig): number {
+  const extremas = config.series_in_graph.map((serie) => serie.show.extremas).filter((e) => !!e);
+  if (extremas.length) {
+    return extremas.some((e) => e === 'time' || e === 'min+time' || e === 'max+time') ? 36 : 20;
+  }
+  // datalabels of the columns are drawn inside them
+  return config.series_in_graph.some((serie) => serie.show.datalabels && serie.type !== 'column') ? 16 : 0;
+}
+
+interface SerieBuildOptions {
+  id: string;
+  name: string;
+  points: EntityCachePoints;
+  /** the band of a `rangeArea` series */
+  range?: RangePoint[];
+  /** the candles of a `candlestick` series */
+  candles?: CandlePoint[];
+  color: string;
+  xAxisIndex: number;
+  yAxisIndex: number;
+  brush: boolean;
+  totals?: Map<number, number>;
+  markPoints?: any[];
+  statLines?: StatLine[];
+  theme: ChartTheme;
+  resolveColor?: (color: string) => string;
+}
+
+/*
+  The ECharts series of a series of the card. A `rangeArea` series is a band: its lower edge, and on top of it,
+  stacked, the height of the band, filled. Both have the series' name, so the legend shows and hides them together.
+*/
+function buildTimeseriesSerie(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  serie: ChartCardSeriesConfig,
+  opts: SerieBuildOptions,
+): any[] {
+  if (serie.type === 'candlestick' && !config.chart_type) return [buildCandlestickSerie(serie, opts)];
+  const type = config.chart_type === 'scatter' ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
+  const isArea = serie.type === 'area' || serie.type === 'rangeArea';
+  const band = serie.type === 'rangeArea' && type === 'line';
+  const modern = config.layout === 'modern';
+  // The modern layout fades areas out from their opacity at the top: from a higher one than the classic flat fill
+  const opacity =
+    serie.opacity !== undefined
+      ? serie.opacity
+      : modern && serie.type === 'area'
+        ? MODERN_AREA_OPACITY
+        : defaultOpacity(serie.type);
+  // The edges of the band, from the lowest one: an inverted band has its low edge above its high one
+  const edges = (opts.range || []).map(([x, [lo, hi]]): [number, number | null, number | null] =>
+    lo === null || hi === null ? [x, null, null] : [x, Math.min(lo, hi), Math.max(lo, hi)],
+  );
+  const s: any = {
+    id: opts.id,
+    name: opts.name,
+    type,
+    xAxisIndex: opts.xAxisIndex,
+    yAxisIndex: opts.yAxisIndex,
+    data: band
+      ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo])
+      : (opts.points || []).map(styledPoint),
+    color: opts.color,
+    emphasis: { focus: 'none' },
+  };
+  // `downsample`: a long line, area or column series is drawn with about one point per pixel, its peaks kept. Not a
+  // band, whose two stacked series would be sampled apart
+  const threshold = downsampleThreshold(config);
+  if (!band && threshold !== undefined && s.data.length > threshold) s.sampling = 'lttb';
+
+  if (type === 'line') {
+    const strokeWidth =
+      serie.stroke_width !== undefined
+        ? serie.stroke_width
+        : [undefined, 'line', 'area'].includes(serie.type)
+          ? modern
+            ? MODERN_STROKE_WIDTH
+            : 5
+          : 0;
+    s.showSymbol = false;
+    s.symbol = 'circle';
+    s.symbolSize = 6;
+    s.connectNulls = false;
+    switch (serie.curve || 'smooth') {
+      case 'straight':
+        s.smooth = false;
+        break;
+      case 'stepline':
+        s.step = 'end';
+        break;
+      case 'monotoneCubic':
+        s.smooth = true;
+        s.smoothMonotone = 'x';
+        break;
+      default:
+        s.smooth = true;
+        break;
+    }
+    s.lineStyle = {
+      width: strokeWidth,
+      type: strokeDash(serie.stroke_dash),
+      opacity: isArea ? 1 : opacity,
+    };
+    if (isArea) {
+      s.areaStyle = { opacity };
+      // An area of the modern layout fades out towards the bottom, in its own color. Not with color_threshold, whose
+      // visualMap colors it, nor a band, stacked on its lower edge
+      if (modern && serie.type === 'area' && !serie.thresholds?.length) {
+        s.areaStyle = { opacity: 1, color: fadingFill(opts.color, opacity, opts.resolveColor) };
+      }
+    }
+  } else if (type === 'bar') {
+    s.itemStyle = { opacity };
+    // Rounded at their end in the modern layout, unless stacked: only the top of a stack would be
+    if (modern && !s.stack && !config.stacked) {
+      s.itemStyle.borderRadius = serie.invert
+        ? [0, 0, MODERN_BAR_RADIUS, MODERN_BAR_RADIUS]
+        : [MODERN_BAR_RADIUS, MODERN_BAR_RADIUS, 0, 0];
+    }
+  } else {
+    s.symbolSize = 8;
+    s.itemStyle = { opacity };
+  }
+  // `z_index`: a series with a higher one is drawn in front of the others, whatever its type (ECharts' default z is 2)
+  if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
+  // `show.in_tooltip: false`: ECharts' own tooltip leaves it out too
+  if (serie.show.in_tooltip === false) s.tooltip = { show: false };
+
+  if (band) {
+    s.stack = `band-${opts.id}`;
+    // the height of the band goes on its lower edge even when that edge is below 0 (ECharts' default only stacks
+    // values of the same sign)
+    s.stackStrategy = 'all';
+  } else if (config.stacked) {
+    s.stack = stackName(serie, type);
+  }
+
+  // color_threshold on plain color series: each point gets the color of its threshold
+  if (
+    (PLAIN_COLOR_TYPES.includes(config.chart_type as string) || serie.type === 'column') &&
+    serie.thresholds &&
+    serie.thresholds.length > 0
+  ) {
+    const thresholds = serie.thresholds;
+    const defColor = opts.color;
+    s.itemStyle = {
+      ...(s.itemStyle || {}),
+      color: (params: any) => {
+        const value = Array.isArray(params.value) ? params.value[1] : params.value;
+        return thresholdStepColor(thresholds, value, defColor, opts.resolveColor);
+      },
+    };
+  }
+
+  if (opts.brush) {
+    s.silent = true;
+    s.tooltip = { show: false };
+    s.lineStyle && (s.lineStyle.width = Math.min(s.lineStyle.width, 2));
+  } else {
+    if (serie.show.datalabels && !band) {
+      const totals = opts.totals;
+      s.label = {
+        show: true,
+        position: type === 'bar' ? 'inside' : 'top',
+        color: computeTextColor(opts.color),
+        backgroundColor: opts.color,
+        padding: [2, 4],
+        borderRadius: 2,
+        fontSize: 11,
+        formatter: (params: any) => {
+          const x = Array.isArray(params.value) ? params.value[0] : undefined;
+          let value = Array.isArray(params.value) ? params.value[1] : params.value;
+          if (serie.show.datalabels === 'total') {
+            const total = totals?.get(x);
+            return total === undefined ? '' : myFormatNumber(total, hass?.locale, serie.float_precision) || '';
+          }
+          if (value === null || value === undefined) return '';
+          if (serie.invert && value) value = -value;
+          return myFormatNumber(value, hass?.locale, serie.float_precision) || '';
+        },
+      };
+      s.labelLayout = { hideOverlap: true };
+      if (type === 'line') {
+        // ECharts only draws the labels of a line on its symbols: they are kept, invisible, except on hover
+        s.showSymbol = true;
+        s.itemStyle = { ...(s.itemStyle || {}), opacity: 0 };
+        s.emphasis = { ...s.emphasis, itemStyle: { opacity: 1 } };
+        s.label.opacity = 1;
+      }
+    }
+    if (opts.markPoints && opts.markPoints.length > 0) {
+      s.markPoint = {
+        silent: true,
+        animation: false,
+        symbol: 'circle',
+        symbolSize: 8,
+        data: opts.markPoints,
+      };
+    }
+    statMarkLine(s, opts);
+  }
+
+  const result = serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+  if (!band) return [result];
+  // The lower edge of the band, under it: drawn like the band's top edge, never in the tooltip
+  const lower: any = {
+    id: `${opts.id}-low`,
+    name: opts.name,
+    type: 'line',
+    xAxisIndex: opts.xAxisIndex,
+    yAxisIndex: result.yAxisIndex,
+    stack: s.stack,
+    stackStrategy: s.stackStrategy,
+    data: edges.map(([x, lo]) => [x, lo]),
+    color: opts.color,
+    showSymbol: false,
+    connectNulls: false,
+    smooth: s.smooth,
+    smoothMonotone: s.smoothMonotone,
+    step: s.step,
+    lineStyle: { ...s.lineStyle },
+    z: result.z,
+    silent: true,
+    tooltip: { show: false },
+    emphasis: { disabled: true },
+  };
+  return [lower, result];
+}
+
+function buildYAxes(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  data: ChartRenderData,
+  minimal: boolean,
+  hasColumn: boolean,
+  axisLineColor: string,
+  splitLineColor: string,
+): any[] {
+  // The modern layout's grid lines are solid and faint
+  const modern = config.layout === 'modern';
+  const splitLineType = modern ? 'solid' : 'dashed';
+  const labelFormatter = (decimals: number) => (value: number) => myFormatNumber(value, hass?.locale, decimals) || '';
+  // ticks closer than the displayed precision would show the same label several times
+  const minInterval = (decimals: number) => Math.pow(10, -decimals);
+  if (!config.yaxis) {
+    return [
+      {
+        type: 'value',
+        gridIndex: 0,
+        show: !minimal,
+        scale: !hasColumn,
+        minInterval: minInterval(DEFAULT_FLOAT_PRECISION),
+        axisLabel: {
+          ...axisLabelStyle(config, data.theme),
+          hideOverlap: true,
+          formatter: labelFormatter(DEFAULT_FLOAT_PRECISION),
+        },
+        axisLine: { show: false },
+        splitLine: { show: !minimal, lineStyle: { type: splitLineType, color: splitLineColor } },
+      },
+    ];
+  }
+  const sideCount = { left: 0, right: 0 };
+  return config.yaxis.map((yaxis, index) => {
+    const position = yaxis.opposite ? 'right' : 'left';
+    const offset = sideCount[position] * MULTI_YAXIS_OFFSET;
+    sideCount[position] += 1;
+    const minMax = data.yAxisMinMax?.[index];
+    const decimals = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
+    const axis: any = {
+      type: 'value',
+      gridIndex: 0,
+      position,
+      offset,
+      // An axis no series uses (e.g. all of them have `in_chart: false`) has nothing to show
+      show: minimal ? false : (yaxis.show === undefined ? true : yaxis.show) && data.seriesYAxisIndex.includes(index),
+      scale: !hasColumn,
+      // null (and not undefined) so that a previous value is cleared when the option is merged
+      min: minMax?.min ?? null,
+      max: minMax?.max ?? null,
+      minInterval: minInterval(decimals),
+      axisLabel: {
+        ...axisLabelStyle(config, data.theme),
+        hideOverlap: true,
+        formatter: labelFormatter(decimals),
+      },
+      axisLine: { show: !modern && (config.yaxis?.length || 0) > 1, lineStyle: { color: axisLineColor } },
+      splitLine: { show: !minimal && index === 0, lineStyle: { type: splitLineType, color: splitLineColor } },
+    };
+    if (yaxis.echarts_config) {
+      return mergeEChartsConfig(axis, yaxis.echarts_config);
+    }
+    return axis;
+  });
+}
+
+function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Map<number, number> | undefined)[] {
+  if (!config.series_in_graph.some((serie) => serie.show.datalabels === 'total')) {
+    return [];
+  }
+  const stackKey = (serie: ChartCardSeriesConfig) =>
+    !config.stacked ? `serie-${serie.index}` : stackName(serie, serie.type === 'column' ? 'bar' : 'line');
+  const byStack: Record<string, Map<number, number>> = {};
+  config.series_in_graph.forEach((serie, index) => {
+    const key = stackKey(serie);
+    const map = byStack[key] || (byStack[key] = new Map<number, number>());
+    (data.series[index] || []).forEach(([x, y]) => {
+      if (y === null) return;
+      map.set(x, (map.get(x) || 0) + (serie.invert ? -y : y));
+    });
+  });
+  return config.series_in_graph.map((serie) => byStack[stackKey(serie)]);
+}
+
+/** Each type of series stacks on its own: columns (by `stack_group`) with columns, areas with areas, lines with lines */
+export function stackName(serie: ChartCardSeriesConfig, type: string): string {
+  if (type === 'bar') return `bar-${serie.stack_group || ''}`;
+  return serie.type === 'area' ? 'area' : type;
+}
+
+function strokeDash(dash: number | number[] | undefined): string | number[] {
+  if (dash === undefined) return 'solid';
+  if (Array.isArray(dash)) return dash.length && dash.some((d) => d > 0) ? dash : 'solid';
+  return dash > 0 ? [dash, dash] : 'solid';
+}
+
+/* ------------------------------------------------------------------------- */
+/* color_threshold                                                           */
+/* ------------------------------------------------------------------------- */
+
+function buildColorThresholdVisualMap(
+  config: ChartCardConfig,
+  serie: ChartCardSeriesConfig,
+  defColor: string,
+  minMax: MinMax | undefined,
+  resolveColor?: (color: string) => string,
+): any | undefined {
+  if (
+    PLAIN_COLOR_TYPES.includes(config.chart_type as string) ||
+    serie.type === 'column' ||
+    // the band is stacked on its lower edge: its values are the heights of the band
+    serie.type === 'rangeArea' ||
+    // a candle is drawn in the up or the down color
+    serie.type === 'candlestick' ||
+    !serie.thresholds ||
+    serie.thresholds.length === 0 ||
+    minMax?.min === undefined ||
+    minMax?.max === undefined ||
+    minMax.min === null ||
+    minMax.max === null
+  ) {
+    return undefined;
+  }
+  const opacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  // data is inverted, but thresholds are expressed on the original value
+  const lo = serie.invert ? -minMax.max : minMax.min;
+  const hi = serie.invert ? -minMax.min : minMax.max;
+  const thresholds = serie.thresholds;
+  const colorAt = (displayed: number) =>
+    thresholdGradientColor(thresholds, serie.invert ? -displayed : displayed, defColor, opacity, resolveColor);
+  if (hi <= lo) {
+    return {
+      type: 'piecewise',
+      show: false,
+      dimension: 1,
+      pieces: [{ min: -Infinity, max: Infinity, color: colorAt(lo) }],
+    };
+  }
+  const colors: string[] = [];
+  for (let i = 0; i < COLOR_THRESHOLD_SAMPLES; i++) {
+    colors.push(colorAt(lo + ((hi - lo) * i) / (COLOR_THRESHOLD_SAMPLES - 1)));
+  }
+  return {
+    type: 'continuous',
+    show: false,
+    dimension: 1,
+    min: lo,
+    max: hi,
+    inRange: { color: colors },
+    outOfRange: { color: colors[colors.length - 1] },
+  };
+}
+
+/** Color (with opacity) of a value, interpolated between the 2 surrounding thresholds */
+export function thresholdGradientColor(
+  thresholds: ColorThreshold[],
+  value: number,
+  defColor: string,
+  defaultOpacity: number,
+  resolveColor: (color: string) => string = computeColor,
+): string {
+  const color = (thres: ColorThreshold) => new TinyColor(resolveColor(thres.color || defColor));
+  const opacity = (thres: ColorThreshold) => (thres.opacity === undefined ? defaultOpacity : thres.opacity);
+  const index = thresholds.findIndex((thres) => thres.value > value);
+  let result: TinyColor;
+  let op: number;
+  if (index < 0) {
+    result = color(thresholds[thresholds.length - 1]);
+    op = opacity(thresholds[thresholds.length - 1]);
+  } else if (index === 0) {
+    result = color(thresholds[0]);
+    op = opacity(thresholds[0]);
+  } else {
+    const prev = thresholds[index - 1];
+    const next = thresholds[index];
+    const factor = (value - prev.value) / (next.value - prev.value);
+    result = color(prev).mix(color(next), factor * 100);
+    op = opacity(prev) + (opacity(next) - opacity(prev)) * factor;
+  }
+  return result.setAlpha(op).toRgbString();
+}
+
+/**
+ * Color of the threshold that applies to the value: the highest one lower than or equal to it (a threshold applies
+ * from its value upward). Below the first threshold, the color of the first one.
+ */
+export function thresholdStepColor(
+  thresholds: ColorThreshold[],
+  value: number,
+  defColor: string,
+  resolveColor: (color: string) => string = computeColor,
+): string {
+  const index = Math.max(findThresholdIndex(thresholds, value), 0);
+  return resolveColor(thresholds[index].color || defColor);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Pie / Donut                                                               */
+/* ------------------------------------------------------------------------- */
+
+function buildPieOption(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  graphs: (GraphEntry | undefined)[] | undefined,
+  data: ChartRenderData,
+): any {
+  const names = getSeriesNames(config, hass);
+  const option = baseOption(data, false);
+  option.legend = hiddenLegend(names, data.theme);
+  option.series = [
+    {
+      id: 'pie',
+      type: 'pie',
+      radius: config.chart_type === 'donut' ? ['48%', '85%'] : '85%',
+      center: ['50%', '50%'],
+      itemStyle: { borderColor: data.theme.background, borderWidth: 2 },
+      labelLine: { show: false },
+      label: {
+        show: true,
+        position: 'inside',
+        color: '#fff',
+        textBorderColor: 'rgba(0, 0, 0, 0.45)',
+        textBorderWidth: 2,
+        fontSize: 12,
+        formatter: (params: any) => {
+          const serie = config.series_in_graph[params.dataIndex];
+          if (!serie || serie.show.datalabels === false) return '';
+          if (serie.show.datalabels === 'percent') {
+            return `${myFormatNumber(params.percent, hass?.locale, serie.float_precision)}%`;
+          }
+          return myFormatNumber(graphs?.[serie.index]?.lastState, hass?.locale, serie.float_precision) || '';
+        },
+      },
+      data: config.series_in_graph.map((serie, index) => {
+        const item = {
+          name: names[index],
+          value: data.values[index],
+          itemStyle: {
+            color: plainColor(serie, data.colors[index], data.values[index], data.resolveColor),
+          },
+        };
+        // a pie is a single ECharts series: the options of a serie apply to its item
+        return serie.echarts_config ? mergeEChartsConfig(item, serie.echarts_config) : item;
+      }),
+    },
+  ];
+  option.tooltip = {
+    ...tooltipBase(data),
+    trigger: 'item',
+    formatter: (params: any) => {
+      const serie = config.series_in_graph[params.dataIndex];
+      if (!serie) return '';
+      return tooltipRow(
+        data.colors[params.dataIndex],
+        names[params.dataIndex],
+        formatSerieValue(config, hass, serie, params.dataIndex, params.value),
+      );
+    },
+  };
+  return option;
+}
+
+/* ------------------------------------------------------------------------- */
+/* RadialBar                                                                 */
+/* ------------------------------------------------------------------------- */
+
+function buildRadialBarOption(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): any {
+  const names = getSeriesNames(config, hass);
+  const option = baseOption(data, false);
+  const count = config.series_in_graph.length;
+  const center = ['50%', '50%'];
+  // category 0 is the innermost ring, series 0 is drawn as the outermost one
+  const categories = names.map((_, index) => names[count - 1 - index]);
+  const ringIndex = (index: number) => count - 1 - index;
+  option.legend = hiddenLegend(names, data.theme);
+  option.polar = { radius: ['28%', '80%'], center };
+  option.angleAxis = { type: 'value', min: 0, max: 100, startAngle: 90, clockwise: true, show: false };
+  option.radiusAxis = { type: 'category', data: categories, show: false };
+  option.series = [
+    {
+      id: 'track',
+      name: 'track',
+      type: 'bar',
+      coordinateSystem: 'polar',
+      data: categories.map(() => 100),
+      roundCap: true,
+      barGap: '-100%',
+      barCategoryGap: '30%',
+      silent: true,
+      animation: false,
+      z: 1,
+      tooltip: { show: false },
+      itemStyle: { color: 'rgba(128, 128, 128, 0.2)' },
+    },
+    ...config.series_in_graph.map((serie, index) => {
+      const value = data.values[index];
+      const s: any = {
+        id: `main-${index}`,
+        name: names[index],
+        type: 'bar',
+        coordinateSystem: 'polar',
+        roundCap: true,
+        barGap: '-100%',
+        barCategoryGap: '30%',
+        z: 2,
+        color: data.colors[index],
+        data: categories.map((_, cat) =>
+          cat === ringIndex(index)
+            ? {
+                value: Math.max(0, Math.min(100, value || 0)),
+                itemStyle: { color: plainColor(serie, data.colors[index], value, data.resolveColor) },
+              }
+            : '-',
+        ),
+      };
+      return serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+    }),
+  ];
+  if (count === 1) {
+    const serie = config.series_in_graph[0];
+    // An empty gauge is the simplest way to display a label centered on the polar
+    option.series.push({
+      id: 'center-label',
+      type: 'gauge',
+      center,
+      radius: '0%',
+      silent: true,
+      animation: false,
+      pointer: { show: false },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false },
+      axisLabel: { show: false },
+      title: { show: false },
+      detail: {
+        offsetCenter: [0, 0],
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: data.theme.text,
+        formatter: () => `${myFormatNumber(data.values[0], hass?.locale, serie.float_precision)}%`,
+      },
+      data: [{ value: data.values[0] }],
+    });
+  }
+  option.tooltip = {
+    ...tooltipBase(data),
+    trigger: 'item',
+    formatter: (params: any) => {
+      if (typeof params.seriesId !== 'string' || !params.seriesId.startsWith('main-')) return '';
+      const index = Number(params.seriesId.slice(5));
+      const serie = config.series_in_graph[index];
+      if (!serie) return '';
+      return tooltipRow(
+        data.colors[index],
+        names[index],
+        formatSerieValue(config, hass, serie, index, data.values[index], '%'),
+      );
+    },
+  };
+  return option;
+}
+
+function plainColor(
+  serie: ChartCardSeriesConfig,
+  color: string,
+  value: number,
+  resolveColor?: (color: string) => string,
+): string {
+  if (serie.thresholds && serie.thresholds.length > 0) {
+    return thresholdStepColor(serie.thresholds, value, color, resolveColor);
+  }
+  return color;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Formatters                                                                */
+/* ------------------------------------------------------------------------- */
+
+function getTimeAxisLabelFormatter(lang: string, hours12: boolean): (value: number) => string {
+  const hourCycle: any = hours12 ? { hour12: true, hour: 'numeric' } : { hourCycle: 'h23', hour: '2-digit' };
+  const fYear = new Intl.DateTimeFormat(lang, { year: 'numeric' });
+  const fMonth = new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' });
+  const fDay = new Intl.DateTimeFormat(lang, { day: '2-digit', month: 'short' });
+  const fMinute = new Intl.DateTimeFormat(lang, { ...hourCycle, minute: '2-digit' });
+  const fSecond = new Intl.DateTimeFormat(lang, { ...hourCycle, minute: '2-digit', second: '2-digit' });
+  return (value: number) => {
+    const date = new Date(value);
+    if (date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 && date.getMilliseconds() === 0) {
+      if (date.getDate() === 1) {
+        return date.getMonth() === 0 ? fYear.format(date) : fMonth.format(date);
+      }
+      return fDay.format(date);
+    }
+    if (date.getSeconds() !== 0 || date.getMilliseconds() !== 0) {
+      return fSecond.format(date);
+    }
+    return fMinute.format(date);
+  };
+}
+
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+/* Width (in px) of the widest label the time axis is likely to display */
+function timeLabelWidth(formatter: (value: number) => string, fontFamily: string, span: number): number {
+  if (measureContext === undefined) {
+    measureContext = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  }
+  if (!measureContext) return 0;
+  measureContext.font = `12px ${fontFamily}`;
+  const samples = [
+    new Date(2000, 11, 28, 22, 58).getTime(),
+    new Date(2000, 11, 28).getTime(),
+    new Date(2000, 10, 1).getTime(),
+  ];
+  // labels with seconds only appear on short spans
+  if (span <= 15 * 60 * 1000) samples.push(new Date(2000, 11, 28, 22, 58, 58).getTime());
+  const context = measureContext;
+  return Math.max(...samples.map((sample) => context.measureText(formatter(sample)).width));
+}
+
+/** The formatters of the date of the tooltip, by language and options: the chart options are built at each update */
+const tooltipDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+// `withDay`: the date shows too, when the chart covers more than one day
+function getXTooltipFormatter(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  withDay = false,
+): (value: number) => string {
+  const lang = getLang(config, hass);
+  const context = {
+    format: config.tooltip_date_format,
+    hours12: is12Hour(config, hass),
+    timeOnly: !withDay && (parse(config.graph_span) || 0) < HOUR_24 && !config.span?.offset,
+  };
+  const options = tooltipDateFormatOptions(context);
+  // The key holds the time zone of the browser, which can change: a formatter keeps the one it was created with. It
+  // holds `timeOnly` too: the fallback below depends on it. Building it costs about 20µs per update, which is less than
+  // `keepsAComponent()`
+  const key = JSON.stringify([lang, options, context.timeOnly, new Intl.DateTimeFormat().resolvedOptions().timeZone]);
+  let format = tooltipDateFormatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(lang, options);
+    // none of the options of `tooltip_date_format` is supported by the browser: the default format, with its 12h/24h
+    if (!keepsAComponent(options, format)) {
+      const hours = { hour12: context.format?.hour12, hourCycle: context.format?.hourCycle };
+      format = new Intl.DateTimeFormat(lang, tooltipDateFormatOptions({ ...context, format: hours }));
+    }
+    // a few formats in a dashboard, but the configuration can be edited many times
+    if (tooltipDateFormatters.size >= 50) tooltipDateFormatters.clear();
+    tooltipDateFormatters.set(key, format);
+  }
+  const formatter = format;
+  return (value: number) => formatter.format(value);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Timeline                                                                  */
+/* ------------------------------------------------------------------------- */
+
+// Share of the height of a row taken by its bars
+const TIMELINE_BAR_HEIGHT = 0.7;
+// A bar narrower than this has no room for its label
+const TIMELINE_MIN_LABEL_WIDTH = 16;
+
+/*
+  chart_type: timeline: one row per series, drawn against a category axis, and one bar per state, drawn by a custom
+  series. The rows are in the order of the series, from the top.
+*/
+function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): any {
+  const minimal = config.layout === 'minimal';
+  const theme = data.theme;
+  const rows = data.timeline || [];
+  const names = getSeriesNames(config, hass);
+  // a row per series in the chart, even before its states are known
+  const rowNames = names.length ? names : rows.map((row) => row.name);
+  const lang = getLang(config, hass);
+  const hours12 = is12Hour(config, hass);
+  const timeFormatter = getTimeAxisLabelFormatter(lang, hours12);
+  const xFormatter = getXTooltipFormatter(config, hass);
+  const axisLineColor = alpha(theme.text, 0.3);
+  const splitLineColor = alpha(theme.text, 0.12);
+  const halfLabel = Math.ceil(timeLabelWidth(timeFormatter, theme.fontFamily, parse(config.graph_span) || 0) / 2);
+
+  const bars: (TimelinePoint & { row: number })[] = rows.flatMap((row, index) =>
+    row.data.map((point) => ({ ...point, row: index })),
+  );
+
+  const option = baseOption(data, true);
+  option.grid = [
+    {
+      left: minimal ? 0 : GRID_LEFT,
+      right: minimal ? 0 : Math.max(GRID_RIGHT, halfLabel),
+      top: minimal ? 0 : 8,
+      bottom: minimal ? 0 : 4,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+    },
+  ];
+  option.xAxis = [
+    {
+      type: 'time',
+      gridIndex: 0,
+      min: data.xMin,
+      max: data.xMax,
+      axisLabel: { show: !minimal, color: theme.text, hideOverlap: true, formatter: timeFormatter },
+      axisLine: { show: !minimal, lineStyle: { color: axisLineColor } },
+      axisTick: { show: !minimal, lineStyle: { color: axisLineColor } },
+      splitLine: { show: !minimal, lineStyle: { type: 'dashed', color: splitLineColor } },
+    },
+  ];
+  option.yAxis = [
+    {
+      type: 'category',
+      gridIndex: 0,
+      inverse: true,
+      show: !minimal,
+      data: rowNames,
+      axisLabel: { color: theme.text, formatter: (name: string) => name.replace(/\u200b/g, '') },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false },
+    },
+  ];
+  const series: any[] = [
+    {
+      id: 'timeline',
+      name: 'timeline',
+      type: 'custom',
+      xAxisIndex: 0,
+      yAxisIndex: 0,
+      // the bars are cut at the edges of the chart in renderItem
+      clip: false,
+      encode: { x: [1, 2], y: 0 },
+      data: bars.map((bar) => [bar.row, bar.y[0], bar.y[1]]),
+      renderItem: (params: any, api: any) => {
+        const bar = bars[params.dataIndex];
+        if (!bar) return null;
+        const start = api.coord([bar.y[0], bar.row]);
+        const end = api.coord([bar.y[1], bar.row]);
+        const height = api.size([0, 1])[1] * TIMELINE_BAR_HEIGHT;
+        const area = params.coordSys;
+        const x1 = Math.max(start[0], area.x);
+        const x2 = Math.min(end[0], area.x + area.width);
+        if (x2 <= x1) return null;
+        const width = x2 - x1;
+        // show.datalabels: the state written on its bars, when it fits. The rows are the series in the chart.
+        const label = !!config.series_in_graph[bar.row]?.show.datalabels && width >= TIMELINE_MIN_LABEL_WIDTH;
+        return {
+          type: 'rect',
+          shape: { x: x1, y: start[1] - height / 2, width, height },
+          style: { fill: bar.fillColor },
+          textContent: label
+            ? {
+                style: {
+                  text: bar.label,
+                  fill: bar.textColor,
+                  fontFamily: theme.fontFamily,
+                  fontSize: 12,
+                  width: width - 6,
+                  overflow: 'truncate',
+                  ellipsis: '…',
+                },
+              }
+            : undefined,
+          textConfig: label ? { position: 'inside' } : undefined,
+        };
+      },
+    },
+  ];
+  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
+  option.series = series;
+  option.tooltip = {
+    ...tooltipBase(data),
+    trigger: 'item',
+    formatter: (params: any) => {
+      const bar = params?.seriesId === 'timeline' ? bars[params.dataIndex] : undefined;
+      if (!bar) return '';
+      const [start, end] = bar.y;
+      const duration = prettyPrintTime(Math.round((end - start) / 1000), 'second');
+      return (
+        `<div style="font-weight:500;margin-bottom:4px;">${escapeHtml(bar.x.replace(/\u200b/g, ''))}</div>` +
+        `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
+        `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${bar.fillColor};"></span>` +
+        `<strong>${escapeHtml(bar.label)}</strong></div>` +
+        `<div>${escapeHtml(xFormatter(start))} – ${escapeHtml(xFormatter(end))} (${escapeHtml(duration)})</div>`
+      );
+    },
+  };
+  return option;
+}
+
+/** Default height of a timeline chart, in px: a row per series in the chart, and room for the time axis */
+export function timelineHeight(config: ChartCardConfig): number {
+  return Math.max(config.series_in_graph.length, 1) * TIMELINE_ROW_HEIGHT + TIMELINE_AXIS_HEIGHT;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Helpers                                                                   */
+/* ------------------------------------------------------------------------- */
+
+/** Point of the (sorted) data closest to `x` */
+function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number, T] | undefined {
+  if (!points || !points.length) return undefined;
+  let lo = 0;
+  let hi = points.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid][0] < x) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && Math.abs(points[lo - 1][0] - x) <= Math.abs(points[lo][0] - x)) return points[lo - 1];
+  return points[lo];
+}
+
+// A data_generator point given as an object, `{ x, y, fillColor }` (ApexCharts' format): its own color, for a column or
+// a marker. Any other point is left as it is
+function styledPoint(point: any): any {
+  const options = Array.isArray(point) ? pointObjectOptions(point) : undefined;
+  if (!options) return point;
+  const itemStyle: Record<string, unknown> = {};
+  if (typeof options.fillColor === 'string') itemStyle.color = options.fillColor;
+  if (typeof options.strokeColor === 'string') itemStyle.borderColor = options.strokeColor;
+  return { value: [point[0], point[1]], ...(Object.keys(itemStyle).length ? { itemStyle } : {}) };
+}
+
+// The labels of the axes: smaller and muted in the modern layout
+function axisLabelStyle(config: ChartCardConfig, theme: ChartTheme): { color: string; fontSize?: number } {
+  return config.layout === 'modern'
+    ? { color: alpha(theme.text, MODERN_LABEL_OPACITY), fontSize: MODERN_LABEL_FONT_SIZE }
+    : { color: theme.text };
+}
+
+// A vertical gradient from `color` at `opacity` at the top of the area to transparent at its bottom
+function fadingFill(color: string, opacity: number, resolveColor?: (color: string) => string): any {
+  const base = resolveColor ? resolveColor(color) : color;
+  return {
+    type: 'linear',
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: alpha(base, opacity) },
+      { offset: 1, color: alpha(base, 0) },
+    ],
+  };
+}
+
+function alpha(color: string, value: number): string {
+  return new TinyColor(color).setAlpha(value).toRgbString();
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* Only object literals: class instances (eg. `new echarts.graphic.LinearGradient()`) are kept as they are */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function cloneConfig(value: any): any {
+  if (Array.isArray(value)) return value.map(cloneConfig);
+  if (isPlainObject(value)) {
+    const result: Record<string, unknown> = {};
+    Object.keys(value).forEach((key) => (result[key] = cloneConfig(value[key])));
+    return result;
+  }
+  return value;
+}
+
+/**
+ * Merges a user provided ECharts configuration into a generated option.
+ * - objects are merged recursively
+ * - arrays are merged item by item (null items are skipped)
+ * - an object merged into an array is merged into every item of the array
+ *   (eg. `yAxis: { ... }` applies to every Y axis)
+ * The source is never mutated.
+ */
+export function mergeEChartsConfig(target: any, source: any): any {
+  if (Array.isArray(source)) {
+    if (Array.isArray(target)) {
+      source.forEach((item, index) => {
+        if (item === null || item === undefined) return;
+        target[index] = index < target.length ? mergeEChartsConfig(target[index], item) : cloneConfig(item);
+      });
+      return target;
+    }
+    return cloneConfig(source);
+  }
+  if (isPlainObject(source)) {
+    if (Array.isArray(target)) {
+      return target.map((item) => mergeEChartsConfig(item, source));
+    }
+    if (isPlainObject(target)) {
+      Object.keys(source).forEach((key) => {
+        target[key] = key in target ? mergeEChartsConfig(target[key], source[key]) : cloneConfig(source[key]);
+      });
+      return target;
+    }
+    return cloneConfig(source);
+  }
+  return source;
+}
+
+/**
+ * Returns a copy of an `echarts_config` with its `EVAL:` strings replaced by their result. The card calls it once per
+ * config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are taken as they are and
+ * never walked into.
+ * A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the card's or
+ * ECharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is kept, so that the other
+ * values keep their position (and a `null` item leaves the generated one as it is, see `mergeEChartsConfig()`).
+ * The code of `EVAL:` can read `hass` (see `liveHass()`).
+ */
+export function evalConfig<T>(config: T, hass?: HomeAssistant): T {
+  return evalValue(config, hass) as T;
+}
+
+function evalValue(value: unknown, hass: HomeAssistant | undefined): unknown {
+  if (typeof value === 'string') return evalString(value, hass as HomeAssistant);
+  if (Array.isArray(value)) return value.map((item) => evalValue(item, hass));
+  if (!isPlainObject(value)) return value;
+  const result: Record<string, unknown> = {};
+  Object.entries(value).forEach(([key, item]) => {
+    if (item !== null) result[key] = evalValue(item, hass);
+  });
+  return result;
+}

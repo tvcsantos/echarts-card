@@ -1,4 +1,4 @@
-import { ChartCardConfig } from '../types';
+import { ChartCardConfig } from '../types/types';
 
 // `layout: modern`: the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom,
 // rounded columns, faint solid horizontal grid lines, axes without lines or ticks and small, muted labels. The card
