@@ -127,6 +127,42 @@ describe('modern_tooltip', () => {
   });
 });
 
+describe('compared periods in the tooltip', () => {
+  const hover = [{ seriesId: 'main-0', value: [START + H, 12], axisValue: START + H }];
+  // A series and its copy over the previous period, as compareSeries makes them
+  const series: Partial<ChartCardSeriesConfig>[] = [
+    { name: 'Power', type: 'line' },
+    { name: 'Power', type: 'line', offset: '-1d', compare_of: 0, stroke_dash: [6, 4], stroke_width: 2 },
+  ];
+
+  it('lists a copy under its series, with its offset and a sample of its dashed line', () => {
+    const html = option(series).tooltip.formatter(hover);
+    expect(html).toContain('Power:');
+    expect(html).toContain('class="compare-row"');
+    expect(html).toContain('-1d:');
+    expect(html).toContain('stroke-dasharray="6 4"');
+    expect(html.indexOf('Power:')).toBeLessThan(html.indexOf('-1d:'));
+  });
+
+  it('a column copy shows a square of its opacity', () => {
+    const columns = [
+      { name: 'Energy', type: 'column' },
+      { name: 'Energy', type: 'column', offset: '-1d', compare_of: 0, opacity: 0.35 },
+    ] as Partial<ChartCardSeriesConfig>[];
+    const html = option(columns).tooltip.formatter(hover);
+    expect(html).toContain('fill-opacity="0.35"');
+  });
+
+  it('a copy whose series is hidden is a row of its own', () => {
+    const built = buildChartOption(makeConfig(series), hass, undefined, {
+      ...renderData(2),
+      isVisible: (name: string) => !name.startsWith('Power') || name.includes('-1d'),
+    });
+    const html = built.tooltip.formatter(hover);
+    expect(html).not.toContain('class="compare-row"');
+  });
+});
+
 describe('show.in_tooltip and modern_tooltip.custom', () => {
   const hover = [{ seriesId: 'main-0', value: [START + H, 12], axisValue: START + H }];
   const out = { in_tooltip: false } as ChartCardSeriesConfig['show'];

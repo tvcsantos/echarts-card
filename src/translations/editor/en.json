@@ -141,6 +141,8 @@
   "downsample.threshold": { "label": "Threshold", "helper": "Only series with more points than this. Default: 1000" },
   "downsample.points": { "label": "Points", "helper": "Not used by echarts-card: ECharts draws about one point per pixel" },
   "sync": { "label": "Synchronized cards" },
+  "energy_date_selection": { "label": "Energy date picker", "helper": "Shows the period of Home Assistant's energy date picker on this dashboard" },
+  "energy_date_selection.collection_key": { "label": "Collection key", "helper": "The picker's own collection_key, if it has one (energy_…)" },
   "sync.group": { "label": "Group", "helper": "Cards with the same group share the hovered time, range selector and zoom" },
   "sync.tooltip": { "label": "Tooltip on the other cards", "helper": "Off: they show only the crosshair" },
   "sync.follow": { "label": "Follow", "helper": "Takes the range selector and zoom of the other cards, without giving its own" },

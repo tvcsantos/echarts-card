@@ -101,9 +101,11 @@ import { candlestickConfigError, invertCandles } from './candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './yaxis';
 import { chartBuckets, columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
-import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
+import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import { checkRangeBar, isRangeBar } from './range-bar';
+import { compareChange } from './compare';
+import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './energy-date';
 import './editor';
 import { stubConfig } from './stub-config';
 import { withCardDefaults } from './card-defaults';
@@ -327,6 +329,11 @@ class ChartsCard extends LitElement {
 
   // `sync`: what the other cards of the group tell this one (see sync.ts)
   private _leaveSync?: () => void;
+
+  // energy_date_selection: the collection followed, and the period it shows
+  private _energyKey?: string;
+  private _energyUnsub?: () => void;
+  private _energyWindow?: EnergyWindow;
   // The pointer is over this card's chart: only then does its hovered time go to the others
   private _pointerOver = false;
   private _syncMember: SyncMember = {
@@ -348,6 +355,8 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
+  // Compared periods: the change of each series' header value, see _compareChangesAt
+  private _compareChanges: (number | null)[] = [];
 
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
@@ -401,6 +410,7 @@ class ChartsCard extends LitElement {
     if (this._chart) {
       this._observeResize();
     }
+    if (this._sourceHass) this._followEnergy(this._sourceHass);
     if (this._config?.update_interval) {
       window.requestAnimationFrame(() => {
         this._updateOnInterval();
@@ -411,6 +421,9 @@ class ChartsCard extends LitElement {
 
   disconnectedCallback() {
     this._stopInterval();
+    this._energyUnsub?.();
+    this._energyUnsub = undefined;
+    this._energyKey = undefined;
     this._updating = false;
     // ECharts keeps every chart in a global registry until it is disposed, so a chart left alive here keeps the
     // whole card in memory after HA discards it (dashboard save or navigation). connectedCallback rebuilds it
@@ -470,6 +483,7 @@ class ChartsCard extends LitElement {
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
+    if (hass) this._followEnergy(hass);
     if (!this._config || !this._graphs || !hass) return;
     this._lookUpStatistics(hass);
     hass = withStatisticEntities(hass, this._statisticEntities);
@@ -627,6 +641,7 @@ class ChartsCard extends LitElement {
         ChartCardExternalConfig.strictCheck(configDup);
       }
       checkRangeBar(configDup);
+      checkEnergyDate(configDup);
       this._rawConfig = configDup;
       this._rangeSelector = configDup.range_selector ? parseRangeSelector(configDup.range_selector) : undefined;
       this._rangeShift = 0;
@@ -654,7 +669,11 @@ class ChartsCard extends LitElement {
         }
       } else {
         this._rangePreset = undefined;
-        this._applyConfig(configDup);
+        const energy = configDup.energy_date_selection ? this._energyWindow : undefined;
+        // _applyConfig fills in the defaults: the raw config keeps the buckets left to the energy picker unset
+        if (configDup.energy_date_selection) this._applyConfig(energyConfig(configDup, energy, this._timezone()));
+        else this._applyConfig(configDup);
+        this._rangePeriod = energy?.period;
       }
       this._givenConfig = config;
     } catch (e) {
@@ -936,6 +955,45 @@ class ChartsCard extends LitElement {
     return true;
   }
 
+  // energy_date_selection: follows the collection of Home Assistant's energy date picker, once it exists
+  private _followEnergy(hass: HomeAssistant) {
+    const option = this._rawConfig?.energy_date_selection;
+    const key = option && this.isConnected ? energyCollectionKey(option, (hass as { panelUrl?: string }).panelUrl) : undefined;
+    if (key === this._energyKey && (this._energyUnsub || !key)) return;
+    this._energyUnsub?.();
+    this._energyUnsub = undefined;
+    this._energyKey = key;
+    const collection = key
+      ? (hass.connection as unknown as Record<string, { subscribe?: (cb: (state: EnergyState) => void) => () => void }>)[key]
+      : undefined;
+    // No picker on the dashboard yet: tried again with the next hass
+    if (collection?.subscribe) this._energyUnsub = collection.subscribe((state) => this._energyChanged(state));
+  }
+
+  private _energyChanged(state: EnergyState) {
+    const window = energyWindow(state);
+    const shown = this._energyWindow;
+    if (
+      shown &&
+      shown.period.start === window.period.start &&
+      shown.period.end === window.period.end &&
+      shown.compare === window.compare
+    ) {
+      return;
+    }
+    this._energyWindow = window;
+    if (!this._rawConfig) return;
+    try {
+      this._applyConfig(energyConfig(this._rawConfig, window, this._timezone()));
+    } catch (e) {
+      log(e);
+      return;
+    }
+    this._rangePeriod = window.period;
+    this._rangeShift = 0;
+    this._rebuildKeepingHeight();
+  }
+
   private _timezone(): string | undefined {
     return isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
   }
@@ -1165,29 +1223,49 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  private _toggleSeries(name: string) {
-    this._chart?.dispatchAction({ type: 'legendToggleSelect', name });
+  // Hides the series in the chart, or shows it again. `companions` (its compared periods) follow it: those in the
+  // state it was in change with it
+  private _toggleSeries(name: string, companions: string[] = []) {
+    const shown = (n: string) => this._legendSelected[n] !== false;
+    const was = shown(name);
+    [name, ...companions.filter((n) => shown(n) === was)].forEach((n) =>
+      this._chart?.dispatchAction({ type: 'legendToggleSelect', name: n }),
+    );
   }
 
-  // Shows only that series, or every series again when it already is the only one shown
-  private _isolateSeries(name: string) {
+  // Shows only that series, or every series again when it already is the only one shown. Its `companions` (its
+  // compared periods) are kept with it
+  private _isolateSeries(name: string, companions: string[] = []) {
     const names = (this._config?.series_in_graph || []).map((_, i) => this._chartSeriesName(i) as string);
     const shown = (n: string) => this._legendSelected[n] !== false;
-    const others = names.filter((n) => n !== name);
+    const kept = [name, ...companions];
+    const others = names.filter((n) => !kept.includes(n));
     const isolated = shown(name) && others.every((n) => !shown(n));
-    if (!shown(name)) this._chart?.dispatchAction({ type: 'legendSelect', name });
+    if (!isolated) kept.filter((n) => !shown(n)).forEach((n) => this._chart?.dispatchAction({ type: 'legendSelect', name: n }));
     others
       .filter((n) => !shown(n) === isolated)
       .forEach((n) => this._chart?.dispatchAction({ type: isolated ? 'legendSelect' : 'legendUnSelect', name: n }));
   }
 
-  private _highlightSeries(name: string, highlight: boolean) {
-    if (this._legendSelected[name] === false) return;
+  // `companions`: the series' compared periods, highlighted with it
+  private _highlightSeries(name: string, highlight: boolean, companions: string[] = []) {
     const pie = this._config?.chart_type === 'pie' || this._config?.chart_type === 'donut';
-    this._chart?.dispatchAction({
-      type: highlight ? 'highlight' : 'downplay',
-      ...(pie ? { name } : { seriesName: name }),
-    });
+    [name, ...companions]
+      .filter((n) => this._legendSelected[n] !== false)
+      .forEach((n) =>
+        this._chart?.dispatchAction({
+          type: highlight ? 'highlight' : 'downplay',
+          ...(pie ? { name: n } : { seriesName: n }),
+        }),
+      );
+  }
+
+  // The chart names of the compared periods of the series at `index` in the config (see compareSeries)
+  private _comparedInChart(index: number | undefined): string[] {
+    if (index === undefined) return [];
+    return (this._config?.series_in_graph ?? []).flatMap((s, i) =>
+      s.compare_of === index ? [this._chartSeriesName(i) as string] : [],
+    );
   }
 
   private _renderWarnings(): TemplateResult {
@@ -1516,14 +1594,18 @@ class ChartsCard extends LitElement {
   // header.mode: table: a row per series, a column per stat
   private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
     const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
+    // Compared periods: a last column with the change against the previous period, which all the series share
+    const copyOf = (serie: ChartCardSeriesConfig) => this._config?.series.find((s) => s.compare_of === serie.index);
+    const compared = series.map(copyOf).find((copy) => copy)?.offset;
     return html`
       <table id="header__states" class="mode-table">
-        ${columns.length
+        ${columns.length || compared
           ? html`<thead>
               <tr>
                 <th></th>
                 <th></th>
                 ${columns.map((stat) => html`<th title="${statName(stat)}">${statSymbol(stat)}</th>`)}
+                ${compared ? html`<th title="${statName('diff_pct')}">vs ${compared}</th>` : ''}
               </tr>
             </thead>`
           : ''}
@@ -1547,6 +1629,11 @@ class ChartsCard extends LitElement {
                   ${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}
                 </td>`;
               })}
+              ${compared
+                ? html`<td>
+                    ${copyOf(serie) ? this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index]) : ''}
+                  </td>`
+                : ''}
             </tr>`;
           })}
         </tbody>
@@ -1584,14 +1671,14 @@ class ChartsCard extends LitElement {
       disabled,
       classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
       onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-        this._handleAction(ev, actions, serie.entity, chartName),
+        this._handleAction(ev, actions, serie.entity, chartName, serie.index),
       onEnter: () =>
         chartName !== undefined &&
         !hidden &&
         serie.show.highlight_on_hover &&
         this._config?.layout === 'modern' &&
-        this._highlightSeries(chartName, true),
-      onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false),
+        this._highlightSeries(chartName, true, this._comparedInChart(serie.index)),
+      onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false, this._comparedInChart(serie.index)),
       handler: actionHandler({
         hasDoubleClick: hasAction(actions?.double_tap_action),
         hasHold: hasAction(actions?.hold_action),
@@ -1635,18 +1722,49 @@ class ChartsCard extends LitElement {
     </div>`;
   }
 
-  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
+  // Compared periods: each series' header value against its copy's, at the same moment of the previous period, by
+  // series index
+  private _compareChangesAt(at: number): (number | null)[] {
+    const changes: (number | null)[] = [];
+    this._config?.series.forEach((copy, index) => {
+      const offset = this._seriesOffsetDuration[index];
+      const graph = this._graphs?.[index];
+      // The previous period: the first copy of the series
+      if (copy.compare_of === undefined || copy.compare_of in changes || !offset || !graph) return;
+      const compared = graph.nowValue(addDuration(at, offset, this._timezone()), true);
+      changes[copy.compare_of] = compareChange(this._headerState[copy.compare_of], compared);
+    });
+    return changes;
+  }
+
+  // Compared periods: the change against the previous period, after the series' header_stats: `-12.5% vs -1w`
+  private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
+    const copy = this._config?.series.find((s) => s.compare_of === serie.index);
+    if (!copy) return '';
+    return html`<span title="${statName('diff_pct')}"
+      >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}<span class="stat__symbol">
+        vs ${copy.offset}</span
+      ></span
+    >`;
+  }
+
+  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`, then the change against the
+  // compared period (see _renderCompareChange)
   private _renderHeaderStats(serie: ChartCardSeriesConfig, index: number): TemplateResult | string {
     const stats = serie.show.header_stats;
     const values = this._headerStats[index];
-    if (!stats?.length || !values?.length) return '';
+    const compare = this._renderCompareChange(serie);
+    const shown = !!stats?.length && !!values?.length;
+    if (!shown && !compare) return '';
     return html`<div id="state__stats">
-      ${stats.map(
-        (stat, i) =>
-          html`<span title="${statName(stat)}"
-            ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
-          >`,
-      )}
+      ${shown
+        ? stats.map(
+            (stat, i) =>
+              html`<span title="${statName(stat)}"
+                ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
+              >`,
+          )
+        : ''}${compare}
     </div>`;
   }
 
@@ -2192,11 +2310,15 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].type === 'column') {
             const bucket = columnBucketDuration(this._config.series[index]);
             if (bucket) {
+              // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
+              const serie = this._config.series[index];
+              const timezone = serie.statistics && !isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
               data = padColumnBuckets(
                 data,
                 bucket,
                 this._chartTime(start.getTime()),
                 this._findEndOfChart(new Date(this._chartTime(end.getTime())), false, false),
+                timezone,
               );
             }
           }
@@ -2260,6 +2382,7 @@ class ChartsCard extends LitElement {
         });
       }
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
+      this._compareChanges = this._compareChangesAt(Math.min(viewNow, now.getTime()));
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       this._lastRenderData = renderData;
@@ -2834,6 +2957,7 @@ class ChartsCard extends LitElement {
     actions: ActionsConfig | undefined,
     entity: string,
     chartName?: string,
+    index?: number,
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
@@ -2842,8 +2966,10 @@ class ChartsCard extends LitElement {
     const own = gestureAction(actions, action)?.action;
     if (own === TOGGLE_SERIES || own === ISOLATE_SERIES) {
       if (chartName !== undefined) {
-        if (own === TOGGLE_SERIES) this._toggleSeries(chartName);
-        else this._isolateSeries(chartName);
+        // The series' compared periods go with it
+        const compared = this._comparedInChart(index);
+        if (own === TOGGLE_SERIES) this._toggleSeries(chartName, compared);
+        else this._isolateSeries(chartName, compared);
       }
       return;
     }

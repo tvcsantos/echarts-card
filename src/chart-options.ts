@@ -408,6 +408,55 @@ function tooltipRow(color: string, name: string, value: string): string {
   );
 }
 
+// A series drawn over a previous period of another (see compareSeries): that series' index in the chart, the
+// offset, and how it's drawn: a line with its `dash` and `width`, else a column of that `opacity`
+export interface ComparedSeries {
+  of: number;
+  label: string;
+  color: string;
+  dash?: number | number[];
+  width?: number;
+  opacity?: number;
+}
+
+/** The compared periods of the chart's series, by their index in the chart: undefined for the others */
+export function comparedSeries(config: ChartCardConfig, colors: string[]): (ComparedSeries | undefined)[] {
+  return config.series_in_graph.map((serie, index) => {
+    if (serie.compare_of === undefined) return undefined;
+    const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
+    if (of < 0 || !serie.offset) return undefined;
+    const line = serie.stroke_dash !== undefined;
+    return {
+      of,
+      label: serie.offset,
+      color: colors[index] ?? serie.color ?? '',
+      dash: serie.stroke_dash,
+      width: serie.stroke_width,
+      opacity: line ? undefined : serie.opacity,
+    };
+  });
+}
+
+// A sample of how a compared period is drawn, the size of the dots: a bit of its line, or a square of its column
+function compareSwatch({ color, dash, width, opacity }: ComparedSeries): string {
+  const fill = escapeHtml(color);
+  const shape =
+    dash !== undefined
+      ? `<line x1="0" y1="5" x2="10" y2="5" stroke="${fill}" stroke-width="${Math.max(1.5, width ?? 2)}" ` +
+        `stroke-dasharray="${[dash].flat().join(' ')}"/>`
+      : `<rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="${fill}" fill-opacity="${opacity ?? 1}"/>`;
+  return `<svg width="10" height="10" viewBox="0 0 10 10" style="display:block;">${shape}</svg>`;
+}
+
+// A previous period of a series, under its row: its offset and its value, smaller and dimmer
+function compareTooltipRow(sub: ComparedSeries, value: string): string {
+  return (
+    `<div class="compare-row" style="display:flex;align-items:center;gap:6px;line-height:1.5;font-size:0.9em;opacity:0.7;">` +
+    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}:</span>` +
+    `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
+  );
+}
+
 /* ------------------------------------------------------------------------- */
 /* Timeseries (line, area, column, scatter)                                  */
 /* ------------------------------------------------------------------------- */
@@ -612,6 +661,8 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     tooltipTimeFormatter(config, hass) ??
     getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
   const custom = customTooltip(config, hass);
+  // The copies drawn over previous periods (see compareSeries), listed under their series
+  const compared = comparedSeries(config, data.colors);
   option.grid = grids;
   option.xAxis = xAxes;
   option.yAxis = yAxes;
@@ -689,7 +740,13 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       const html = custom?.({ title, time: new Date(x), rows, points });
       if (html !== undefined) return html;
       if (!rows.length) return '';
-      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map((r) => r.html).join('')}`;
+      // The compared periods of a series listed under it, with their offset
+      const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
+      const rowHtml = ({ seriesIndex, html, text }: TooltipRow) => {
+        const sub = compared[seriesIndex];
+        return sub && listed.has(sub.of) ? compareTooltipRow(sub, text) : html;
+      };
+      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map(rowHtml).join('')}`;
     },
   };
   return option;
