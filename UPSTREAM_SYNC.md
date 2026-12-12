@@ -142,7 +142,8 @@ Newest first.
 
 - Upstream range: the docs of 3.0.0-dev.5 to 3.0.0-dev.9 (`docs/source`, Zensical), which those syncs had left out.
 - Fork: `11892a3`. Then `cb4ac50`, which ported the screenshot tooling and the "Docs screenshots" views first left
-  out here, and `522ab37`, which retook the 13 older pictures.
+  out here, and `522ab37`, which retook the 13 older pictures. Later `ace024c`, which ported the removal of
+  NEXT_VERSION (#1265, dev.8), first missed here.
 
 #### Ported
 
@@ -158,6 +159,8 @@ Newest first.
   views (upstream's are ApexCharts screenshots). The new pages got theirs in `11892a3`. The 13 older ones carried over
   from the README (aggregate_func, candlestick, charts_type, color_threshold, minimal, modern, multi-graph,
   multi_y_axis, now-marker, range_area, range_selector, sections, timeline) in `522ab37`.
+- No NEXT_VERSION in the docs (#1265), in `ace024c`: the dev docs, published with each pre-release, showed it as is,
+  because the release script fills in the version for stable releases only.
 
 #### Left out
 
@@ -170,6 +173,9 @@ Newest first.
   docs, which already have echarts-card options.
 - **`test/docs-examples.py`** keeps the views that come after the generated one. Upstream's drops them, and its test
   dashboard already has views after it (Downsample, Range calendar and later).
+- **The versions in the docs (#1265):** the fork's own. Every upstream feature since 2.3.0 first comes in the fork's
+  4.0.0, so the notes say "since v4.0.0" where upstream's say v2.4.0, v2.5.0 or v2.5.1, and "before 4.0.0" where
+  upstream's say "before 3.0.0". Like upstream, the features of its 3.0.0 have no note.
 
 #### Fixed along the way
 
@@ -183,13 +189,18 @@ Newest first.
   taken (the modern layout and the header shown by default), so the fork's next release is a major one.
 - Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9). Then
   `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
-  also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270) and `1b710d1`
-  (Esc to reset the zoom), also first left out here.
+  also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270), `1b710d1`
+  (Esc to reset the zoom), `de39833` (the tooltip's points, #1229) and `606fef1` (fading the other series, #1230),
+  also first left out here.
 
 #### Ported
 
 - dev.1: the modern layout as the default, the header as the legend, `toggle-series`, `show.header_stats`, `z_index`,
   `header.icon`, `modern_tooltip`. color_threshold, brush and hidden_by_default leave experimental.
+- dev.1: which points the tooltip lists, in `de39833` (#1229): a column or a candle only when the time is in its slot,
+  not across a gap in its data, and every listed point marked on the chart.
+- dev.1: hovering a series in the header or the legend fades the others, in `606fef1` (#1230). The docs already said
+  so, but nothing faded.
 - dev.2 to dev.4: the span starting exactly graph_span before its end, the history cache module, data_generator points
   with `fillColor`, the chart end from statistics buckets, and the card's height kept while a preset rebuilds the chart.
   Also `scripts/test-worktree.sh`, with its `--serve` option (#1247), in `cb4ac50`: it makes the dev container's Home
@@ -207,21 +218,21 @@ Newest first.
 
 #### Left out
 
-- **The tooltip's markup, highlight and dot fixes (dev.1, dev.5 to dev.9).** They fix the HTML upstream injects into
-  ApexCharts' tooltip box. The fork writes its own tooltip through ECharts' formatter. The tooltip features themselves
-  were ported, and so was its placement (see Ported and Adapted).
+- **The tooltip's markup fixes (dev.1, dev.5 to dev.9).** They fix the HTML upstream injects into ApexCharts' tooltip
+  box, and its CSS, such as the dot of a candle's row on the series name's line (#1257). The fork writes its own
+  tooltip HTML through ECharts' formatter, with that dot already on the name's line. The tooltip's features, the points
+  it lists and marks, and its placement were ported (see Ported and Adapted).
 - **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** ApexCharts has no API to hide a
   series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
-  that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, its highlight action,
-  and each series' `z`. Upstream's code that edits ApexCharts' SVG isn't, because the fork has no use for it.
+  that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, the highlight action
+  with each series' `emphasis.focus` (the fading, in `606fef1`), and each series' `z`. Upstream's code that edits
+  ApexCharts' SVG isn't, because the fork has no use for it.
 - **The brush fix for sections views (a778aec, #966).** In upstream the brush is a second ApexCharts chart, in its own
   box under the main chart. In a sections view the main chart filled the whole card, which pushed that box out of it;
   the fix makes the main chart fill only the room the brush leaves. In the fork the brush is a slider (`dataZoom`)
   drawn inside the same ECharts chart, in a strip the chart keeps at its bottom. There's no second box to push out, so
   the fork never had the bug.
-- **`timelineAxisRange` (dev.2 to dev.4).** It works around how ApexCharts' timeline bar chart draws its time axis. The
-  fork draws timelines with an ECharts custom series on a normal time axis, which doesn't have that problem.
-- **The touchmove tooltip handling (dev.2 to dev.4).** It drives ApexCharts' tooltip on touch. The fork's tooltip
+- **The touchmove tooltip handling (dev.3, #1240).** It drives ApexCharts' tooltip on touch. The fork's tooltip
   follows touch through ECharts and the card's own gesture handling.
 - **The release commits.** They hold upstream's changelog and version.
 
@@ -234,6 +245,13 @@ Newest first.
   pointer events on the chart, captured before ECharts shows the tooltip.
 - **Esc to reset the zoom:** written for the fork's zoom. A drag leaves the focus on the chart, and Esc also drops the
   selection being drawn.
+- **The tooltip's points (#1229):** the tooltip and the marks share one list of the points at the time in the
+  tooltip's title, the time of the nearest point (upstream uses the time under the pointer). The marks are ECharts'
+  highlight of each point, where upstream draws its own dots over ApexCharts' chart. A band gets no mark, since it is
+  two stacked series.
+- **Fading the other series (#1230):** each series fades the others when highlighted (`emphasis.focus`), and the
+  card's marks of the tooltip's points don't (`notBlur`). Upstream fades them through ApexCharts' legend classes.
+  ECharts' blur also fades a pie's other slices when hovering a slice itself.
 
 ---
 
@@ -291,8 +309,10 @@ Newest first.
 - **`forceNiceScale` rounding (`niceMinMax`, 2.4.0-dev.2) and its four test cards (#738).** It feeds an ApexCharts
   option that rounds a computed y-axis range to round numbers. ECharts has no such option, so the cards would test
   nothing (see Open items).
-- **The timeline's ApexCharts tooltip markup and axis rounding (2.4.0-dev.2).** The fork's timeline is an ECharts
-  custom series with its own tooltip.
+- **The timeline's ApexCharts tooltip markup and axis rounding (`timelineAxisRange`, 2.4.0-dev.2, #1170).** ApexCharts
+  rounds the end of a horizontal bar chart's time axis, leaving an empty space after now, which upstream works
+  around. The fork's timeline is an ECharts custom series on a normal time axis that ends where the card says, with its
+  own tooltip.
 - **The colours of `color_threshold` on a rangeArea band (2.4.0-dev.3).** See Open items.
 - **The brush dash fix (#1172).** It fixes ApexCharts' brush, a problem the ECharts slider never had.
 - **The ApexCharts card refactor (#1171).** It restructures upstream's card code, which has no counterpart in the
