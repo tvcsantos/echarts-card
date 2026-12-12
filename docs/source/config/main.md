@@ -37,7 +37,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `experimental` | object | | See [experimental](#experimental-options) |
 | `locale` | string | | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale used to format dates. Eg: `en`, or `fr`. |
 | `brush` | object | | See [brush](brush.md) |
-| `zoom` | boolean | | A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right zooms back out. On by default with the `modern` layout, but not with a [brush](brush.md), which already zooms the chart. `false` turns it off, `true` turns it on with the other layouts |
+| `zoom` | boolean | | A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right (or <kbd>Esc</kbd>) zooms back out. On by default with the `modern` layout, but not with a [brush](brush.md), which already zooms the chart. `false` turns it off, `true` turns it on with the other layouts |
 | `downsample` | boolean or object | `false` | Draws fewer points for series with many of them, and their detail again when you zoom in. See [downsample](downsample.md) |
 | `sync` | object | | Cards of the same group share the hovered time, the range selector and the zoom. See [sync](sync.md) |
 | `energy_date_selection` | boolean or object | | `true`: the chart shows the period picked in Home Assistant's energy date picker of the dashboard. See [energy_date_selection](energy-date.md) |

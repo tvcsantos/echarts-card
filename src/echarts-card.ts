@@ -1963,6 +1963,8 @@ class ChartsCard extends LitElement {
         start(ev.clientX);
         // No text selected on the page while dragging
         ev.preventDefault();
+        // which keeps the focus where it was: on the chart instead, for Esc
+        graph.focus({ preventScroll: true });
         window.addEventListener('mousemove', onMove);
         window.addEventListener('mouseup', onUp);
       }
@@ -2013,6 +2015,21 @@ class ChartsCard extends LitElement {
     // Android's long-press menu
     graph.addEventListener('contextmenu', (ev) => {
       if (zoom() && (ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+    });
+
+    // Esc drops the selection being drawn, or zooms back out, when the focus is on the chart (where a drag leaves it),
+    // its legend or the zoom out button. Focused by the card only, not by Tab
+    graph.tabIndex = -1;
+    graph.parentElement?.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !zoom()) return;
+      if (from !== undefined || this._zoomSelection) {
+        from = undefined;
+        this._zoomSelection = undefined;
+      } else if (this._zoomWindow) {
+        this._zoomTo(undefined);
+      } else return;
+      ev.preventDefault();
+      ev.stopPropagation();
     });
   }
 

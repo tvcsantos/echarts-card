@@ -137,6 +137,10 @@ export const stylesCard: CSSResultGroup = css`
     width: 100%;
     position: relative;
   }
+  /* focused by a zoom's drag, for Esc (see _zoomGestures): no ring around the chart */
+  #graph:focus {
+    outline: none;
+  }
 
   /* zoom: the time window being selected, and the button that zooms back out */
   #zoom-selection {
