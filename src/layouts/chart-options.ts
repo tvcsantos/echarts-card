@@ -806,7 +806,9 @@ function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOpt
       borderWidth: serie.stroke_width !== undefined ? serie.stroke_width : 1,
       opacity,
     },
-    emphasis: { focus: 'none' },
+    // Hovering the series in the header or the legend fades the others (see _highlightSeries). The card's marks of
+    // the tooltip's points don't (`notBlur`), nor does ECharts' own
+    emphasis: { focus: 'series' },
   };
   if (serie.z_index !== undefined) s.z = 2 + serie.z_index;
   // `show.in_tooltip: false`: ECharts' own tooltip leaves it out too
@@ -967,7 +969,9 @@ function buildTimeseriesSerie(
       ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo])
       : (opts.points || []).map(styledPoint),
     color: opts.color,
-    emphasis: { focus: 'none' },
+    // Hovering the series in the header or the legend fades the others (see _highlightSeries). The card's marks of
+    // the tooltip's points don't (`notBlur`), nor does ECharts' own
+    emphasis: { focus: 'series' },
   };
   // `downsample`: a long line, area or column series is drawn with about one point per pixel, its peaks kept. Not a
   // band, whose two stacked series would be sampled apart
@@ -1350,6 +1354,8 @@ function buildPieOption(
       radius: config.chart_type === 'donut' ? ['48%', '85%'] : '85%',
       center: ['50%', '50%'],
       itemStyle: { borderColor: data.theme.background, borderWidth: 2 },
+      // Hovering a slice, or its series in the header or the legend, fades the other slices (see _highlightSeries)
+      emphasis: { focus: 'self' },
       labelLine: { show: false },
       label: {
         show: true,
