@@ -239,7 +239,9 @@ Newest first.
     or of any worktree, and the "yaml (worktree)" dashboard (`/lovelace-worktree`) that shows its test dashboard;
   - VS Code's tasks and debug launch for them;
   - the test template sensors under the `template` key, which Home Assistant 2026.11 requires;
-  - the Playwright MCP package (`@playwright/mcp`).
+  - the Playwright MCP package (`@playwright/mcp`), and `.mcp.json`, which registers its headless browser for Claude
+    Code. First left out to avoid clashing with a maintainer's own untracked `.mcp.json`; taken once that one was
+    removed.
 
 #### Left out
 
@@ -264,10 +266,6 @@ Newest first.
 - **`seriesYAxisIndex` for `apex_config` y axes, `apex_config` arrays, brush colours and selection, tooltip CSS.**
   They fix `apex_config` and ApexCharts' brush and tooltip. The fork has `echarts_config` instead, and its own brush
   and tooltip.
-- **Upstream's Playwright MCP config (`.mcp.json`).** It registers the headless browser for Claude Code in the
-  repository. A tracked `.mcp.json` would clash with a maintainer's own untracked one, which can hold private server
-  addresses: git refuses to check out a tracked file over an untracked one. The package is ported, so add the server
-  to your own `.mcp.json` (`npx playwright-mcp --headless --browser chromium --isolated --viewport-size 1280,900`).
 - **Upstream's changelog, version and README licence text.** The fork releases on its own, and its licence text also
   covers ECharts.
 

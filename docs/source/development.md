@@ -30,7 +30,7 @@ In the development container:
 
 1. `python3 test/docs-data.py` writes 7 days of history for the entities that only exist for the pictures.
 2. `test/docs-data.js` creates their current states and statistics. Run it in the browser, with the Playwright MCP
-   (`npx playwright-mcp`) signed in to the container's Home Assistant.
+   (the headless browser `.mcp.json` registers for Claude Code) signed in to the container's Home Assistant.
 3. Take each card at a 540px wide viewport.
 
 `python3 test/docs-examples.py` rebuilds the "Docs examples" view from the YAML that follows each
