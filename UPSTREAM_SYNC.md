@@ -55,7 +55,17 @@ Entry template:
 #### Adapted
 
 - **<feature>:** <how the fork does it differently, and why>.
+
+#### Kept as the fork's own
+
+- **<file>.** <Why the fork keeps its own version instead of upstream's.>
+
+#### Fixed along the way
+
+- <A fork bug found while porting> (`<commit>`).
 ```
+
+The last two sections are optional: leave them out when they would be empty.
 
 ## Open items
 
@@ -65,8 +75,6 @@ Left out of earlier syncs, to pick up later:
   edge, then the height), so ECharts' colour mapping by value (`visualMap`) would go by the band's height, not its real
   values. Planned approach: a vertical gradient with hard stops at the thresholds, computed from the drawn y axis after
   each draw and redone on resize and zoom.
-- **Esc to reset the zoom** (since 3.0.0-dev.7). Upstream gets it from ApexCharts' built-in zoom, not from its own
-  code, so the port of `zoom` didn't bring it. It needs writing for the fork's zoom.
 - **A replacement for `forceNiceScale`** (since 2.4.0-dev.2): see the 2.3.0 to 2.5.1 entry. Idea: turn on ECharts'
   `alignTicks` when a card has several y axes, and maybe a y-axis option that rounds computed bounds.
 
@@ -175,7 +183,8 @@ Newest first.
   taken (the modern layout and the header shown by default), so the fork's next release is a major one.
 - Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9). Then
   `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
-  also left out here at first, has its own entry above.
+  also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270) and `1b710d1`
+  (Esc to reset the zoom), also first left out here.
 
 #### Ported
 
@@ -191,12 +200,16 @@ Newest first.
   the README as the docs.
 - dev.7 to dev.9: range_selector `step`, `skip` and `max` per preset (breaking), header `position`, `mode` and `size`,
   `diff_pct` and `header_stats_color`, `isolate-series`, `zoom`, `sync`.
+- dev.7: Esc to reset the zoom, in `1b710d1`. Upstream gets it from ApexCharts' own zoom, so the port of `zoom` didn't
+  bring it at first.
+- dev.9: the tooltip beside the pointer, 12px from a mouse and 40px from a finger, so that a finger doesn't hide it on
+  a phone (#1270), in `fc787bf`.
 
 #### Left out
 
-- **The tooltip's markup, highlight, placement and dot fixes (dev.1, dev.5 to dev.9).** They fix the HTML upstream
-  injects into ApexCharts' tooltip box. The fork writes its own tooltip through ECharts' formatter and lets ECharts
-  place it. The tooltip features themselves were ported.
+- **The tooltip's markup, highlight and dot fixes (dev.1, dev.5 to dev.9).** They fix the HTML upstream injects into
+  ApexCharts' tooltip box. The fork writes its own tooltip through ECharts' formatter. The tooltip features themselves
+  were ported, and so was its placement (see Ported and Adapted).
 - **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** ApexCharts has no API to hide a
   series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
   that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, its highlight action,
@@ -210,13 +223,17 @@ Newest first.
   fork draws timelines with an ECharts custom series on a normal time axis, which doesn't have that problem.
 - **The touchmove tooltip handling (dev.2 to dev.4).** It drives ApexCharts' tooltip on touch. The fork's tooltip
   follows touch through ECharts and the card's own gesture handling.
-- **Esc to reset the zoom (dev.7).** It comes from ApexCharts' built-in zoom (see Open items).
 - **The release commits.** They hold upstream's changelog and version.
 
 #### Adapted
 
 - **`zoom` and `sync`:** built on ECharts' inside dataZoom, showTip and axis pointer, since upstream drives
   ApexCharts' zoom and tooltip.
+- **The tooltip's placement (#1270):** done with ECharts' tooltip `position`, which keeps it inside the chart. Upstream
+  moves ApexCharts' tooltip box itself and keeps it inside the card. The card tells a finger from a mouse by the
+  pointer events on the chart, captured before ECharts shows the tooltip.
+- **Esc to reset the zoom:** written for the fork's zoom. A drag leaves the focus on the chart, and Esc also drops the
+  selection being drawn.
 
 ---
 
@@ -230,8 +247,11 @@ Newest first.
 #### Ported
 
 - 2.3.0: `show.unit`, `float_precision`, the server time zone across DST, the chart disposed on disconnect,
-  color_threshold fixes, `ha-ripple`, stacking fixes, and upstream's tooling (ESLint 10, Rollup 4, TypeScript 6,
-  Vitest).
+  color_threshold fixes, `ha-ripple`, stacking fixes, `align_to` with a negative max (#1139), `EVAL:` in
+  `echarts_config` returning a copy and ignoring empty keys (#1144), the history cache without lz-string compression,
+  faster handling of very large histories, the `1'234'567.89` number format, N/A instead of NaN in the header, the
+  extra config keys Home Assistant and other cards add (`disabled`, `uix`, `ll_*`) accepted, and upstream's tooling
+  (ESLint 10, Rollup 4, TypeScript 6, Vitest).
 - 2.4.0: calendar durations, `group_by.align`, y-axis bounds from an entity or `EVAL:`, `EVAL:` reading hass,
   `chart_type: timeline`, `range_selector`, more `legend_value` options, thresholds from an entity or `EVAL:`,
   statistics without an entity, `type: rangeArea`, series names like Home Assistant's, `group_by` `increase` and
@@ -283,9 +303,6 @@ Newest first.
   colours thresholds with ECharts' `visualMap`, which needs no redraw.
 - **ApexCharts' locales (#1188, and 2.3.0).** These are ApexCharts' translation files for month and day names. The
   fork writes dates with the browser's `Intl`, which already handles every language and region.
-- **`seriesYAxisIndex` for `apex_config` y axes, `apex_config` arrays, brush colours and selection, tooltip CSS.**
-  They fix `apex_config` and ApexCharts' brush and tooltip. The fork has `echarts_config` instead, and its own brush
-  and tooltip.
 - **Upstream's changelog, version and README licence text.** The fork releases on its own, and its licence text also
   covers ECharts.
 
@@ -305,3 +322,16 @@ Newest first.
   release after. Upstream's does the same with `master`; the fork's release branch is `main`.
 - **Candle colours:** set per series with `echarts_config`, where upstream sets them for the whole chart with
   `apex_config`.
+- **Upstream's fixes to `apex_config`, the brush, the tooltip and the extrema labels (2.3.0 and 2.4.0).** Their code
+  drives ApexCharts, but the fork already behaves as each one intends:
+  - `apex_config` arrays replace the card's defaults instead of being appended (#1140): the fix is in the shared
+    `mergeDeep`, and `echarts_config` merges an array item by item, never appending to it.
+  - An empty key in `apex_config` no longer breaks the card (#1144): `echarts_config` ignores empty keys (see
+    Ported).
+  - Brush series keep their own colours (#1141): the fork's brush series take their series' colours
+    (`_brushColors`).
+  - The main chart stays on the brush selection across data refreshes (#1114): the fork keeps it (`_brushWindow`).
+  - Tooltips readable again, with Home Assistant's theme colours (#1135): the fork's tooltip takes its colours from
+    the theme.
+  - Extrema labels on their series' y axis (`seriesYAxisIndex`, #1189): the fork's labels are markPoints of the
+    series, so they are always on its axis.
