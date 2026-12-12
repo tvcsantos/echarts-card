@@ -134,7 +134,7 @@ Newest first.
 
 - Upstream range: the docs of 3.0.0-dev.5 to 3.0.0-dev.9 (`docs/source`, Zensical), which those syncs had left out.
 - Fork: `11892a3`. Then `cb4ac50`, which ported the screenshot tooling and the "Docs screenshots" views first left
-  out here.
+  out here, and `522ab37`, which retook the 13 older pictures.
 
 #### Ported
 
@@ -146,13 +146,14 @@ Newest first.
   dashboard from `docs/source/examples`.
 - The "Docs screenshots", "Docs screenshots (wide)" and "Docs screenshots (sections)" views of the test dashboard, in
   `cb4ac50`.
+- Upstream's pictures, every one of them, retaken with echarts-card from the cards of upstream's "Docs screenshots"
+  views (upstream's are ApexCharts screenshots). The new pages got theirs in `11892a3`. The 13 older ones carried over
+  from the README (aggregate_func, candlestick, charts_type, color_threshold, minimal, modern, multi-graph,
+  multi_y_axis, now-marker, range_area, range_selector, sections, timeline) in `522ab37`.
 
 #### Left out
 
-- **Upstream's pictures.** They're ApexCharts screenshots. Every picture of the docs is an echarts-card screenshot
-  instead, taken from the cards of upstream's "Docs screenshots" views. The new pages got theirs in `11892a3`. The 13
-  older ones carried over from the README (aggregate_func, candlestick, charts_type, color_threshold, minimal, modern,
-  multi-graph, multi_y_axis, now-marker, range_area, range_selector, sections, timeline) were retaken afterwards.
+- Nothing.
 
 #### Adapted
 
