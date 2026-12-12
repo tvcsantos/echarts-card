@@ -104,7 +104,7 @@ import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import { checkRangeBar, isRangeBar } from './range-bar';
-import { compareChange } from './compare';
+import { compareChange, compareConfigError, compareSeries } from './compare';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './energy-date';
 import './editor';
 import { stubConfig } from './stub-config';
@@ -355,7 +355,7 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
-  // Compared periods: the change of each series' header value, see _compareChangesAt
+  // `compare`: the change of each series' header value, see _compareChangesAt
   private _compareChanges: (number | null)[] = [];
 
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
@@ -727,6 +727,10 @@ class ChartsCard extends LitElement {
         );
       });
     }
+    const compareError = compareConfigError(configDup);
+    if (compareError) throw new Error(compareError);
+    // A new object: the series of the card's own config stay without the copies
+    configDup = { ...configDup, series: compareSeries(configDup) };
     const timelineError = timelineConfigError(configDup);
     if (timelineError) throw new Error(timelineError);
     const rangeAreaError = rangeAreaConfigError(configDup);
@@ -1722,7 +1726,7 @@ class ChartsCard extends LitElement {
     </div>`;
   }
 
-  // Compared periods: each series' header value against its copy's, at the same moment of the previous period, by
+  // `compare`: each series' header value against its copy's, at the same moment of the previous period, by
   // series index
   private _compareChangesAt(at: number): (number | null)[] {
     const changes: (number | null)[] = [];
@@ -1737,7 +1741,7 @@ class ChartsCard extends LitElement {
     return changes;
   }
 
-  // Compared periods: the change against the previous period, after the series' header_stats: `-12.5% vs -1w`
+  // `compare`: the change against the previous period, after the series' header_stats: `-12.5% vs -1w`
   private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
     const copy = this._config?.series.find((s) => s.compare_of === serie.index);
     if (!copy) return '';
