@@ -726,33 +726,32 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       if (!list.length) return '';
       const x: number = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
       // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
-      const points = config.series_in_graph.flatMap((serie, index): TooltipRow[] => {
-        if (data.isVisible && !data.isVisible(names[index])) return [];
+      const points = hoveredPoints(config, data, names, x).map(({ index, point }): TooltipRow => {
+        const serie = config.series_in_graph[index];
         const color = data.colors[index];
         const name = names[index].replace(/\u200b/g, '');
-        const row = (value: unknown, text: string, point: unknown, html = tooltipRow(color, name, text)) => [
-          { seriesIndex: index, name, color, value, text, point, html },
-        ];
+        const row = (value: unknown, text: string, point: unknown, html = tooltipRow(color, name, text)) => ({
+          seriesIndex: index,
+          name,
+          color,
+          value,
+          text,
+          point,
+          html,
+        });
         if (serie.type === 'rangeArea') {
-          const point = nearestPoint(data.ranges?.[index], x);
-          const band = point?.[1];
-          if (!band || band[0] === null || band[1] === null) return [];
+          const band = point[1] as [number, number];
           const value = serie.invert ? [-band[0], -band[1]] : [band[0], band[1]];
           return row(value, formatRange(config, hass, serie, index, [band[0], band[1]]), point);
         }
         if (serie.type === 'candlestick') {
-          const point = nearestPoint(data.candles?.[index], x);
-          const candle = point?.[1];
-          if (!candle || candle.some((value) => value === null)) return [];
-          const [o, h, l, c] = candle as [number, number, number, number];
+          const [o, h, l, c] = point[1] as [number, number, number, number];
           const value = serie.invert ? [-o, -l, -h, -c] : [o, h, l, c];
           const text = value.map((v) => formatSerieValue(config, hass, serie, index, v)).join(' / ');
           const html = candleTooltipRow(config, hass, serie, index, color, name, [o, h, l, c]);
           return row(value, text, point, html);
         }
-        const point = nearestPoint(data.series[index], x);
-        let value = point?.[1];
-        if (value === null || value === undefined) return [];
+        let value = point[1] as number;
         if (serie.invert && value) value = -value;
         return row(value, formatSerieValue(config, hass, serie, index, value), point);
       });
@@ -1736,9 +1735,9 @@ export function timelineHeight(config: ChartCardConfig): number {
 /* Helpers                                                                   */
 /* ------------------------------------------------------------------------- */
 
-/** Point of the (sorted) data closest to `x` */
-function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number, T] | undefined {
-  if (!points || !points.length) return undefined;
+/** Position of the point of the (sorted) data closest to `x`, -1 without points */
+function nearestIndex(points: [number, unknown][], x: number): number {
+  if (!points.length) return -1;
   let lo = 0;
   let hi = points.length - 1;
   while (lo < hi) {
@@ -1746,8 +1745,47 @@ function nearestPoint<T>(points: [number, T][] | undefined, x: number): [number,
     if (points[mid][0] < x) lo = mid + 1;
     else hi = mid;
   }
-  if (lo > 0 && Math.abs(points[lo - 1][0] - x) <= Math.abs(points[lo][0] - x)) return points[lo - 1];
-  return points[lo];
+  return lo > 0 && Math.abs(points[lo - 1][0] - x) <= Math.abs(points[lo][0] - x) ? lo - 1 : lo;
+}
+
+/**
+ * How far from its point a column or a candle is listed in the tooltip: half the smallest spacing of its series'
+ * points, so not across a hole in its data, where nothing is drawn. A line, an area or a band is drawn across, so it
+ * is listed at any distance
+ */
+export function tooltipReach(type: ChartCardSeriesConfig['type'], points: [number, unknown][]): number {
+  if (type !== 'column' && type !== 'candlestick') return Infinity;
+  let spacing = Infinity;
+  for (let k = 1; k < points.length; k++) spacing = Math.min(spacing, points[k][0] - points[k - 1][0]);
+  return spacing / 2;
+}
+
+/**
+ * The point of each visible series of the chart the tooltip shows at `time`: its nearest, when it has a value and, for
+ * a column or a candle, when `time` is in its slot (see tooltipReach). `index` is the series in
+ * `config.series_in_graph`, `j` the position of the `point` in its data (`data.series`, `data.ranges` or `data.candles`),
+ * as given to ECharts. The series with `show.in_tooltip: false` too
+ */
+export function hoveredPoints(
+  config: ChartCardConfig,
+  data: ChartRenderData,
+  names: string[],
+  time: number,
+): { index: number; j: number; point: [number, unknown] }[] {
+  return config.series_in_graph.flatMap((serie, index) => {
+    if (data.isVisible && !data.isVisible(names[index])) return [];
+    const points: [number, unknown][] =
+      (serie.type === 'rangeArea'
+        ? data.ranges?.[index]
+        : serie.type === 'candlestick'
+          ? data.candles?.[index]
+          : data.series[index]) ?? [];
+    const j = nearestIndex(points, time);
+    if (j < 0 || Math.abs(points[j][0] - time) > tooltipReach(serie.type, points)) return [];
+    const value = points[j][1];
+    const empty = Array.isArray(value) ? value.some((v) => v === null) : value === null || value === undefined;
+    return empty ? [] : [{ index, j, point: points[j] }];
+  });
 }
 
 // A data_generator point given as an object, `{ x, y, fillColor }` (ApexCharts' format): its own color, for a column or

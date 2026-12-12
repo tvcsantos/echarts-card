@@ -50,6 +50,7 @@ import {
   evalConfig,
   getLegendItems,
   getSeriesNames,
+  hoveredPoints,
   LegendItem,
   MinMax,
   stackName,
@@ -150,7 +151,7 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
 import { touchGesture } from './interaction/touch-gesture';
 import { zoomConfigError, zoomOn } from './interaction/zoom';
-import { tooltipGap } from './interaction/time-tooltip';
+import { timeTooltipOn, tooltipGap } from './interaction/time-tooltip';
 import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './series/color-threshold';
 
 /* eslint no-console: 0 */
@@ -333,6 +334,8 @@ class ChartsCard extends LitElement {
   // has no pointer here: as for a mouse
   private _tooltipGap = 12;
   private _tooltipGapBound = new WeakSet<HTMLElement>();
+  // The points the tooltip lists, marked on the chart (see _markTooltipPoints)
+  private _tooltipMarks: { seriesId: string; dataIndex: number }[] = [];
   private _syncMember: SyncMember = {
     hover: (time) => this._syncHover(time),
     range: (value) => {
@@ -1870,6 +1873,10 @@ class ChartsCard extends LitElement {
       this._observeResize();
       this._zoomGestures(graph);
       this._tooltipGapEvents(graph);
+      this._tooltipMarks = [];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this._chart.on('updateAxisPointer', (event: any) => this._markTooltipPoints(event));
+      this._chart.on('globalout', () => this._markTooltipPoints(undefined));
       this._syncHoverEvents(this._chart, graph);
       const chart = this._chart;
       // The group may give it another range at once, which builds it again
@@ -2042,6 +2049,48 @@ class ChartsCard extends LitElement {
     graph.addEventListener('pointerdown', set, { capture: true, passive: true });
     graph.addEventListener('pointermove', set, { capture: true, passive: true });
     graph.addEventListener('pointerleave', () => (this._tooltipGap = 12));
+  }
+
+  /*
+    The points the tooltip lists at the hovered time, marked like ECharts marks its own: a dot on a line or an area, a
+    brighter column or candle. ECharts marks only the series with a point at the very time in the tooltip's title.
+    Not a band, which is two stacked series
+  */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private _markTooltipPoints(event: any) {
+    const chart = this._chart;
+    const config = this._config;
+    const data = this._lastRenderData;
+    if (!chart) return;
+    const time = event?.axesInfo?.find((info: { axisDim: string }) => info.axisDim === 'x')?.value;
+    let marks: { seriesId: string; dataIndex: number }[] = [];
+    if (
+      config &&
+      data &&
+      typeof time === 'number' &&
+      timeTooltipOn(config) &&
+      TIMESERIES_TYPES.includes(config.chart_type)
+    ) {
+      const names = getSeriesNames(config, this._hass);
+      marks = hoveredPoints(config, data, names, time)
+        .filter(({ index }) => {
+          const serie = config.series_in_graph[index];
+          return serie.show.in_tooltip !== false && serie.type !== 'rangeArea';
+        })
+        .map(({ index, j }) => ({ seriesId: `main-${index}`, dataIndex: j }));
+    }
+    // After ECharts' own highlight and downplay for this move, which it runs once this event is handled. `notBlur`:
+    // the other series don't fade, as when hovering a series in the header
+    queueMicrotask(() => {
+      if (this._chart !== chart) return;
+      const key = (mark: { seriesId: string; dataIndex: number }) => `${mark.seriesId}/${mark.dataIndex}`;
+      const next = new Set(marks.map(key));
+      this._tooltipMarks
+        .filter((mark) => !next.has(key(mark)))
+        .forEach((mark) => chart.dispatchAction({ type: 'downplay', notBlur: true, ...mark }));
+      marks.forEach((mark) => chart.dispatchAction({ type: 'highlight', notBlur: true, ...mark }));
+      this._tooltipMarks = marks;
+    });
   }
 
   private _syncSend<K extends keyof SyncMember>(kind: K, value: Parameters<SyncMember[K]>[0]) {
