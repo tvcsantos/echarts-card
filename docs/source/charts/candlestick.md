@@ -1,6 +1,6 @@
 # Candlestick series
 
-Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](../config/group-by.md) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
+Since v4.0.0, a series with `type: candlestick` draws a candle for each [`group_by`](../config/group-by.md) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
 
 ![candlestick](../images/candlestick.png)
 
@@ -24,7 +24,7 @@ The candles come from:
 * its [`statistics`](../config/statistics.md): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
 * a [`data_generator`](../advanced/data-generator.md) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
 
-The tooltip lists the open, high, low and close of the candle, and since NEXT_VERSION the change from its open to its close in percent (eg. `+40%` from 10 to 14, none when it opens at 0), and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows every series at the time under the mouse (see [tooltip](../config/tooltip.md#which-series-show)). The series' `color` is its color in the legend and the header.
+The tooltip lists the open, high, low and close of the candle, and the change from its open to its close in percent (eg. `+40%` from 10 to 14, none when it opens at 0), and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows every series at the time under the mouse (see [tooltip](../config/tooltip.md#which-series-show)). The series' `color` is its color in the legend and the header.
 
 The candles are green when they close higher than they opened and red otherwise, by default. Each candlestick series can change them with its `echarts_config` (the fill and the border of the up candles, then of the down ones):
 

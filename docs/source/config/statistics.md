@@ -8,7 +8,7 @@
 
 ## Statistics without an entity
 
-Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since NEXT_VERSION, put that id in `entity`:
+Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since v4.0.0, put that id in `entity`:
 
 ```yaml
 type: custom:echarts-card

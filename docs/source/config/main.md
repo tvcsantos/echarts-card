@@ -10,7 +10,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `type` | string | | `custom:echarts-card` |
 | :white_check_mark: `series` | array | | See [series](series.md) |
-| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since NEXT_VERSION. See [Sections Views](sections.md) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since v4.0.0. See [Sections Views](sections.md) |
 | `config_templates` | array | | Define a configuration once and reuse it multiple times. See [config_templates](../advanced/templates.md) |
 | `color_list` | array | | Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
 | `all_series_config` | object | | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](series.md) and [all_series_config](../advanced/templates.md#all_series_config-options) for an example |
@@ -25,7 +25,7 @@ The card strictly validates all the options available (but not for the `echarts_
 | `tooltip_date_format` | object | | Format of the date in the header of the tooltip. See [tooltip_date_format](tooltip.md#tooltip_date_format-option) |
 | `cache` | boolean | `true` | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](group-by.md#group_by-options) on every series. With `yaxis`, an automatic `min`/`max` makes room for the whole stack |
-| `layout` | string | `modern` | See [layouts](layouts.md). The default was the `classic` look before NEXT_VERSION |
+| `layout` | string | `modern` | See [layouts](layouts.md). The default was the `classic` look before 4.0.0 |
 | `modern_tooltip` | object | | See [modern_tooltip](tooltip.md) |
 | `header` | object | | See [header](header.md) |
 | `now` | object | | See [now](now.md) |
@@ -55,7 +55,7 @@ The card strictly validates all the options available (but not for the `echarts_
 
 :warning: You enter the danger zone :warning:
 
-Before NEXT_VERSION, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
+Before 4.0.0, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |

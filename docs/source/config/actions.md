@@ -1,10 +1,10 @@
 # `*_action` options
 
-Since NEXT_VERSION, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
+Since v4.0.0, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
-Since NEXT_VERSION, the card has actions of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+Since v4.0.0, the card has actions of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
 
 ```yaml
 type: custom:echarts-card
