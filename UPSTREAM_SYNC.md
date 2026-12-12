@@ -191,9 +191,10 @@ Newest first.
 - **The tooltip's markup, highlight, placement and dot fixes (dev.1, dev.5 to dev.9).** They fix the HTML upstream
   injects into ApexCharts' tooltip box. The fork writes its own tooltip through ECharts' formatter and lets ECharts
   place it. The tooltip features themselves were ported.
-- **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** Upstream works on ApexCharts' DOM
-  because ApexCharts has no API for these. ECharts has one: legend selection, its highlight action, and the series'
-  `z`. The features are ported; only the workaround isn't.
+- **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** ApexCharts has no API to hide a
+  series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
+  that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, its highlight action,
+  and each series' `z`. Upstream's code that edits ApexCharts' SVG isn't, because the fork has no use for it.
 - **The brush fix for sections views (a778aec).** In upstream the brush is a second ApexCharts chart, which the main
   chart pushed out of the card. In the fork the brush is a slider inside the same ECharts chart, so it can't be pushed
   out.
