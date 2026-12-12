@@ -69,8 +69,6 @@ Left out of earlier syncs, to pick up later:
   code, so the port of `zoom` didn't bring it. It needs writing for the fork's zoom.
 - **A replacement for `forceNiceScale`** (since 2.4.0-dev.2): see the 2.3.0 to 2.5.1 entry. Idea: turn on ECharts'
   `alignTicks` when a card has several y axes, and maybe a y-axis option that rounds computed bounds.
-- **13 older docs pictures** (since the docs port), carried over from the README. Not yet retaken as ECharts
-  screenshots. The docs tooling in the dev container can take them now (see the development page).
 
 ## Syncs
 
@@ -151,8 +149,10 @@ Newest first.
 
 #### Left out
 
-- **Upstream's pictures.** They're ApexCharts screenshots. The new pages got ECharts ones; 13 older pictures from the
-  README are still to retake (see Open items).
+- **Upstream's pictures.** They're ApexCharts screenshots. Every picture of the docs is an echarts-card screenshot
+  instead, taken from the cards of upstream's "Docs screenshots" views. The new pages got theirs in `11892a3`. The 13
+  older ones carried over from the README (aggregate_func, candlestick, charts_type, color_threshold, minimal, modern,
+  multi-graph, multi_y_axis, now-marker, range_area, range_selector, sections, timeline) were retaken afterwards.
 
 #### Adapted
 
