@@ -75,6 +75,9 @@ describe('rangeArea series', () => {
     expect(lower.id).toBe('main-0-low');
     expect(band.id).toBe('main-0');
     expect(lower.stack).toBe(band.stack);
+    // a band whose lower edge goes below 0 is still drawn from that edge
+    expect(lower.stackStrategy).toBe('all');
+    expect(band.stackStrategy).toBe('all');
     expect(lower.name).toBe(band.name);
     expect(lower.data).toEqual([
       [START, 10],

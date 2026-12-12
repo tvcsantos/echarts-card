@@ -950,6 +950,9 @@ function buildTimeseriesSerie(
 
   if (band) {
     s.stack = `band-${opts.id}`;
+    // the height of the band goes on its lower edge even when that edge is below 0 (ECharts' default only stacks
+    // values of the same sign)
+    s.stackStrategy = 'all';
   } else if (config.stacked) {
     s.stack = stackName(serie, type);
   }
@@ -1029,6 +1032,7 @@ function buildTimeseriesSerie(
     xAxisIndex: opts.xAxisIndex,
     yAxisIndex: result.yAxisIndex,
     stack: s.stack,
+    stackStrategy: s.stackStrategy,
     data: edges.map(([x, lo]) => [x, lo]),
     color: opts.color,
     showSymbol: false,
