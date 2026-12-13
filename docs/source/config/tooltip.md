@@ -1,6 +1,6 @@
 # `modern_tooltip` Options
 
-The tooltip of a chart over time shows every series at the time under the mouse (see [below](#which-series-show)), each at its point the nearest to that time, with a line at that time.
+The tooltip of a chart over time shows every series at the time under the mouse (see [below](#which-series-show)), and highlights the points it lists: a dot on each line or area, the column or the candle brighter. A range band gets no highlight. A line stands at that time.
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
@@ -10,7 +10,11 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 
 ## Which series show
 
-The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Series with points at different times (eg. different `group_by` durations) show together, and a series with `show.in_tooltip: false` is left out. With `modern_tooltip.enabled: false`, the chart shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both.
+The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. A series with `show.in_tooltip: false` is left out too. With no value at all, there is no tooltip.
+
+The tooltip stands beside the pointer, further from a finger than from a mouse so that the finger doesn't hide it, and stays inside the chart.
+
+With `modern_tooltip.enabled: false`, the chart shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both.
 
 ```yaml
 type: custom:echarts-card
@@ -22,7 +26,7 @@ series:
 
 ## Custom tooltip
 
-`custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse. To only change how values are written, use the series' `float_precision`, `unit` or `show.as_duration`.
+`custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. It isn't called when no series has a value at that time: there is no tooltip. To only change how values are written, use the series' `float_precision`, `unit` or `show.as_duration`.
 
 The function gets one object with:
 

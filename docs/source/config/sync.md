@@ -2,14 +2,14 @@
 
 Cards in the same `sync` group work together:
 
-* hovering one card shows the same time on the others: their crosshair and tooltip
+* hovering one card shows the same time on the others: their crosshair, highlighted points and tooltip
 * picking a [`range_selector`](range-selector.md) preset or moving with its arrows does the same on the others
 * zooming or zooming back out on one chart does the same on the others
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `group` | string | | Any name. Every card with the same `group` on the page is synchronized |
-| `tooltip` | boolean | `true` | `false`: the other cards show only the crosshair, without their tooltip |
+| `tooltip` | boolean | `true` | `false`: the other cards show only the crosshair and the highlighted points, without their tooltip |
 | `follow` | boolean | `false` | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See [One main card](#one-main-card) |
 
 ```yaml
