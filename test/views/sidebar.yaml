@@ -1,0 +1,31 @@
+# https://github.com/RomRider/apexcharts-card/issues/1213
+# The main column of a sidebar view is as wide as its content: the chart must not
+# get narrower and widen back at every update.
+title: Sidebar
+path: sidebar
+type: sidebar
+cards:
+  - type: custom:echarts-card
+    header: { show: true, title: 'Sidebar view, 2s updates (#1213)' }
+    graph_span: 10min
+    update_interval: 2s
+    height: 290
+    echarts_config:
+      animation: false
+    series:
+      - entity: sensor.counter
+        type: line
+        extend_to: now
+        group_by:
+          duration: 20s
+          func: avg
+  # https://github.com/RomRider/apexcharts-card/issues/1309
+  # With an empty sidebar, the main column must still take the whole width
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }

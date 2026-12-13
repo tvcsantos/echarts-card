@@ -23,6 +23,10 @@ scripts/test-worktree.sh --pick   # choose from the list of worktrees
 The "yaml" dashboard shows the main checkout's `test/ui-lovelace.yaml`, and "yaml (worktree)" (`/lovelace-worktree`)
 the selected worktree's. In VS Code, the "debug" launch starts Home Assistant and asks which worktree to test.
 
+`test/ui-lovelace.yaml` only lists the views: each is a file in `test/views`, and what several views share is in
+`test/views/shared`. Home Assistant reads the dashboard again only when `test/ui-lovelace.yaml` changes: after editing a
+view, touch that file.
+
 ## Docs pictures
 
 The "Docs screenshots" and "Docs examples" views of the test dashboard hold the cards of the documentation's pictures.
@@ -33,8 +37,8 @@ In the development container:
    (the headless browser `.mcp.json` registers for Claude Code) signed in to the container's Home Assistant.
 3. Take each card at a 540px wide viewport.
 
-`python3 test/docs-examples.py` rebuilds the "Docs examples" view from the YAML that follows each
-`<!-- example: <name> -->` line in `docs/source/examples`: run it after changing an example.
+`python3 test/docs-examples.py` rebuilds the "Docs examples" view (`test/views/docs-examples.yaml`) from the YAML
+that follows each `<!-- example: <name> -->` line in `docs/source/examples`: run it after changing an example.
 
 ## Syncing with upstream
 

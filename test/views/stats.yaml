@@ -1,0 +1,38 @@
+title: Stats
+path: stats
+panel: true
+cards:
+  - type: vertical-stack
+    cards:
+      - type: custom:echarts-card
+        graph_span: 2h
+        header:
+          title: chart_stats
+        series:
+          - entity: sensor.random0_100
+            yaxis_id: left
+            show:
+              header_stats: [min, avg, time_avg, median, p95, max, range, diff, diff_pct]
+              header_stats_color: inverted
+              extremas: true
+              chart_stats: [avg, p95]
+          - entity: sensor.random_0_1000
+            yaxis_id: right
+            show:
+              header_stats: [first, last, diff, diff_pct]
+              header_stats_color: true
+              chart_stats: [median]
+        yaxis:
+          - id: left
+          - id: right
+            opposite: true
+      - type: custom:echarts-card
+        layout: classic
+        graph_span: 2h
+        header:
+          title: classic, group_by
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+            show:
+              chart_stats: [avg, min, max]

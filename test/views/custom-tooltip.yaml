@@ -1,0 +1,24 @@
+# modern_tooltip.custom: a line under a row from a series left out of the tooltip
+title: Custom tooltip
+path: custom-tooltip
+cards:
+  - type: custom:echarts-card
+    header: { show: true, title: 'modern_tooltip.custom' }
+    graph_span: 6h
+    series:
+      - entity: sensor.random0_100
+        name: Living room
+        group_by: { func: avg, duration: 30min }
+      - entity: sensor.random_0_1000
+        name: Bedroom
+        transform: 'return x / 10;'
+        group_by: { func: avg, duration: 30min }
+        show: { in_tooltip: false }
+    modern_tooltip:
+      custom: |
+        [[[
+          const bedroom = points.find((p) => p.seriesIndex === 1);
+          return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>` +
+            rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
+              ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
+        ]]]
