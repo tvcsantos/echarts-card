@@ -2543,6 +2543,9 @@ class ChartsCard extends LitElement {
 
   private _draw(renderData: ChartRenderData) {
     if (!this._chart || !this._config) return;
+    // The window shown now, which a zoom or the brush may have changed since the update
+    renderData.zoomWindow = this._zoomWindow;
+    if (this._config.series_in_brush.length) renderData.brushWindow = this._brushWindow;
     const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
     // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
     this._legendItems =
