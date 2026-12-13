@@ -176,6 +176,8 @@ range_selector:
 
 With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once.
 
+![range_compare](../images/range_compare.png)
+
 ```yaml
 type: custom:echarts-card
 header:

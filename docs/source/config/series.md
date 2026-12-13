@@ -63,9 +63,13 @@ series:
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
 
+![compare_tooltip](../images/compare_tooltip.png)
+
 ### Same period last year
 
 Give `compare` an offset instead of a number of periods, and the series is drawn again that far back: `-1y` is the same period last year, whatever the `graph_span` or [range selector](range-selector.md) preset shown. A list draws several, in its order: the header's change is against the first one.
+
+![compare_yoy](../images/compare_yoy.png)
 
 ```yaml
 series:

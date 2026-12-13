@@ -55,6 +55,8 @@ series:
 
 Buttons of other cards can [hide or show series](../config/actions.md#hide-or-show-series-from-another-card) in the charts with a `chart_id`. Here each room button shows only that room, a second tap shows them all again, and _All_ shows every room.
 
+![Series from buttons](../images/examples/series-buttons.png)
+
 <!-- example: series-buttons -->
 ```yaml
 type: vertical-stack

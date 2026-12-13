@@ -42,7 +42,9 @@ The `calendar` preset of the [range selector](../config/range-selector.md#calend
 
 ### Compare with previous periods
 
-[`compare`](../config/series.md#comparing-with-previous-periods) draws a series again over the previous day, week or year. The range selector can add a [compare control](../config/range-selector.md#comparing), so you pick what to compare with from the dashboard.
+[`compare`](../config/series.md#comparing-with-previous-periods) draws a series again over the previous day, week or year, or over the same period last year (`compare: -1y`). The range selector can add a [compare control](../config/range-selector.md#comparing), so you tick what to compare with from the dashboard: last week, last year, or both.
+
+![Compare with previous periods](../images/range_compare.png)
 
 ### Cards that move together
 
@@ -81,6 +83,8 @@ Write JavaScript code between `[[[` and `]]]` in any option, like in button-card
 ### Show and hide series from buttons
 
 A tap on a series in the header can show only that series (`isolate-series`). Buttons in other cards, like a button-card or a tile card, can hide, show or isolate series in any chart. See [Hide or show series from another card](../config/actions.md#hide-or-show-series-from-another-card).
+
+![Series from buttons](../images/examples/series-buttons.png)
 
 ### In your language
 
