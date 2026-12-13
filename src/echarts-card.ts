@@ -113,7 +113,7 @@ import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { toDateKind } from './data/to-date';
-import { compareParts, compareStat, headerCompareFunc } from './header/header-compare';
+import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './header/header-compare';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
 import { stubConfig } from './card/stub-config';
@@ -2009,7 +2009,7 @@ class ChartsCard extends LitElement {
               .actionHandler=${entry.handler}
             >
               <td>${this._renderStateName(serie)}</td>
-              <td>${this._renderStateValue(serie)}</td>
+              <td>${this._renderStateValue(serie, false)}</td>
               ${columns.map((stat) => {
                 const i = stats.indexOf(stat);
                 return html`<td>
@@ -2077,7 +2077,8 @@ class ChartsCard extends LitElement {
     };
   }
 
-  private _renderStateValue(serie: ChartCardSeriesConfig): TemplateResult {
+  // `withCompare`: false in a table header, whose own column shows the compared period
+  private _renderStateValue(serie: ChartCardSeriesConfig, withCompare = true): TemplateResult {
     const index = serie.index;
     if (this._config?.chart_type === 'timeline') {
       const text = this._headerText[index];
@@ -2100,7 +2101,7 @@ class ChartsCard extends LitElement {
       >
       ${!serie.show.as_duration && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-        : ''}${this._renderCompareChange(serie)}
+        : ''}${withCompare ? this._renderCompareChange(serie) : ''}
     </div>`;
   }
 
@@ -2122,8 +2123,10 @@ class ChartsCard extends LitElement {
       const offset = this._seriesOffsetDuration[index];
       const graph = this._graphs?.[index];
       if (copy.compare_of === undefined || copy.compare_of in values || !offset || !graph) return;
-      const moment = addDuration(at, offset, this._timezone());
-      const kind = toDateKind(this._config?.series[copy.compare_of] ?? copy, graph.statisticsPeriod, live);
+      const serie = this._config?.series[copy.compare_of] ?? copy;
+      const shownAt = comparedMoment(serie.show.in_header, this._graphs?.[copy.compare_of]?.historyInside, at);
+      const moment = addDuration(shownAt, offset, this._timezone());
+      const kind = toDateKind(serie, graph.statisticsPeriod, live);
       values[copy.compare_of] = kind ? this._toDateValues[index] ?? null : graph.nowValue(moment, true);
       if (kind) {
         this._toDateAsked[index] = moment;
