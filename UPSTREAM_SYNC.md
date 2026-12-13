@@ -12,18 +12,18 @@ the same change as the sync.**
 
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
-| master | 2.5.1 | `08a6eb0` |
-| dev | 3.0.0-dev.10 | `9834ed0` |
+| master | 3.0.0 | `60032b8` |
+| dev | 3.0.0 and #1310, #1311 | `d90f800` |
 
 The next sync starts after these commits:
 
 ```sh
-git fetch upstream --tags
-git log --oneline 9834ed0..upstream/dev
-git log --oneline 08a6eb0..upstream/master
+git fetch --no-tags upstream
+git log --oneline d90f800..upstream/dev
+git log --oneline 60032b8..upstream/master
 ```
 
-`716d698` (the folders, #1285, 3.0.0-dev.11) is already ported, ahead of its release: the next sync skips it.
+Fetch without tags: upstream's release tags (`v3.0.0`) clash with the fork's own.
 
 ## How to sync and keep this log up to date
 
@@ -83,6 +83,83 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-13: 3.0.0-dev.11 to 3.0.0, and #1310, #1311
+
+- Upstream range: `9834ed0` (3.0.0-dev.10) to `d90f800`, on upstream's dev: 3.0.0 (`60032b8`, also on master),
+  then #1310 and #1311, not released yet.
+- Fork: one commit per upstream change, `f87a579` to `0da8f45`, then `c82e4f2` (the test views) and `3603818` (the
+  pictures), and the merge record `0006f91`. `716d698` (#1285) was ported in the 3.0.0-dev.10 sync, ahead.
+
+#### Ported
+
+- The modern layout has no legend: the header names the series (#1286).
+- The range_selector's compare control (#1287), then a menu of periods to tick, several at once (#1306).
+- `[[[ ]]]` JavaScript code in any option, like button-card; `EVAL:` is deprecated (#1288).
+- The migration guide (#1289), then the Version section with What's new (#1304): see Adapted.
+- The dev container clones a Claude memory repository when its variables are set (#1290).
+- One file per test view, in `test/views` (#1291), and every view the later changes added: see Adapted.
+- Compared copies come after the card's series, which keep their index and their place in `color_list` (#1293).
+- A new config from JavaScript code keeps the chart: a header-only change leaves it, the same window keeps the
+  loaded data, and other data keeps the old chart, with its spinner, until it's loaded (#1294).
+- The calendar's dates and hours follow the profile's formats, in its own element, `echarts-card-calendar` (#1295).
+- The config defaults and checks in `card-defaults.ts`, with tests (#1296).
+- Charts that start before the history show the hourly statistics (#1297), and going back further than the 5-minute
+  statistics shows the hourly ones (#1298). Lines with 5-minute statistics show the hourly ones where Home Assistant
+  deleted them (#1307).
+- The issue forms' help texts no longer show in the issue (#1028, #1299).
+- Cards inside Tabbed Card and similar containers no longer go blank (#1301).
+- Buttons of other cards hide, show or isolate series (`fire-dom-event`), `chart_id`, and a series `id` (#1302).
+- Lines from statistics go from edge to edge of the chart (#1303).
+- Series offsets in chart spans, `-1span`, following the range selector (#1305).
+- `compare` with an offset or a list (`-1y`), the change in the tooltip (`show.tooltip_compare`), what the header
+  shows (`show.header_compare`), and buckets compared to date (#1306).
+- Charts take the whole main column of a sidebar view with an empty sidebar (#1310).
+- The header compares a forecast's value with the same moment of the compared period; a table header shows the
+  compare only in its column (#1311).
+- The new pictures, drawn with echarts-card: range_compare, compare_tooltip, compare_yoy, examples/series-buttons;
+  compare, energy_date and range_calendar_popup drawn again. Upstream's are ApexCharts screenshots.
+
+#### Left out
+
+- **The update to ApexCharts 8.10.1 (#1292).** It fixes ApexCharts' 100% stacking with a `yaxis`, wide margins
+  around columns, and zooming in until the chart is empty. The fork draws with ECharts. Its test card is left out of
+  the Y axis view too.
+- **`hold-height.ts` (#1294).** It keeps the card's height while ApexCharts renders and updates. The card keeps its
+  height in `_rebuild`, which draws the new chart in the old one's place.
+- **`chart-points.ts`, `annotations.ts`, the y-axis ranges of `yaxis.ts` and `chart-listeners.ts` (#1296).** They
+  build ApexCharts' points, annotations and axes, and listen to ApexCharts' DOM. The fork builds the whole ECharts
+  option in `chart-options.ts`, with its own tests.
+- **`compare-apex.ts` (#1293).** It spreads the `apex_config` lists that hold a value per series over the compared
+  copies. Each copy already has its series' own `echarts_config`. Its test card is left out of the Compare view.
+- **`time-tooltip.ts` changes and the tooltip CSS (#1293, #1303, #1306).** They change ApexCharts' tooltip. The
+  fork's tooltip rows are in `chart-options.ts`, which got the same changes: see Adapted.
+- **The release commits (`bcaa70c` to `60032b8`).** Upstream's changelog and version. The fork releases on its own.
+
+#### Adapted
+
+- **The modern layout's legend (#1286):** `echarts_config: { legend: { show: true } }` gives the ECharts legend.
+- **The docs' Version section (#1289, #1304):** upstream's 3.0.0 is the fork's 4.0.0, so it is Version 4.0, in
+  `docs/source/v4`, and the guide is from v3 of this card. It leaves out the range_selector's `step` and `max`: v3
+  of this card had no range_selector.
+- **Buttons of other cards (#1302):** the event's part is `echarts_card`, and `series-command.ts` hides and shows
+  series through ECharts' legend actions, behind a small interface, instead of ApexCharts' internals.
+- **Statistics edge to edge (#1303):** the points outside the chart are left out of the tooltip by the fork's
+  `hoveredPoints`, and of the `color_threshold` range of the chart too.
+- **The tooltip's change against compared periods (#1306):** in the fork's tooltip rows, which hold real values.
+- **The test views (#1291 and after):** the fork's changes to each view carried over, ApexCharts options in
+  `echarts_config` written as ECharts ones (`stroke`/`markers` as `series.lineStyle`, `step`, `showSymbol`;
+  `tickAmount` as `splitNumber`). The fork's own Custom tooltip view is a file of its own. The old Main, Main2, Long
+  Term Stats and Test 3 views go, as upstream's: their cards were translations of upstream's.
+
+#### Fixed along the way
+
+- The docs pictures with a range selector or an icon (`3603818`): the page that draws them put its icons' paths
+  among the card's elements while Lit cloned the card's template, which moved the card's bindings. The text between
+  the arrows was missing and the next arrow wasn't greyed out at now. Home Assistant's own icon draws in a shadow
+  root, so dashboards weren't affected.
 
 ---
 
@@ -326,7 +403,7 @@ Newest first.
     Code. First left out to avoid clashing with a maintainer's own untracked `.mcp.json`; taken once that one was
     removed.
 - Upstream's test dashboard (`test/ui-lovelace.yaml`), up to 2.5.1 in `40621cc`. The later syncs bring it up to
-  3.0.0-dev.10. All of it but the four #738 cards (see Left out).
+  3.0.0, one file per view since then. All of it but the four #738 cards (see Left out).
 
 #### Left out
 
