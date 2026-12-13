@@ -37,7 +37,6 @@ import {
   getLovelace,
   isUsingServerTimezone,
   serverTimeToChartTime,
-  seriesShowWithDefaults,
 } from './utils/utils';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
@@ -65,7 +64,7 @@ import { historyState, legendStates, rawState } from './series/series-state';
 import { missedUpdates, sameWindow } from './data/kept-data';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
-import { entityNameFormatterChanged, withSeriesName } from './series/entity-name';
+import { entityNameFormatterChanged } from './series/entity-name';
 import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
@@ -101,8 +100,8 @@ import {
 import './interaction/range-calendar-dialog';
 import type { EChartsCardCalendar } from './interaction/range-calendar-dialog';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
-import { invertRange, rangeAreaConfigError } from './series/range-area';
-import { candlestickConfigError, invertCandles } from './series/candlestick';
+import { invertRange } from './series/range-area';
+import { invertCandles } from './series/candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './series/yaxis';
 import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
 import { alignBuckets, groupedChartEnd } from './data/bucket-align';
@@ -113,49 +112,39 @@ import { compareChange, compareConfigError, compareSeries } from './data/compare
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
 import { stubConfig } from './card/stub-config';
-import { withCardDefaults } from './card/card-defaults';
+import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { headerIsLegend } from './layouts/modern';
 import { gestureAction, ISOLATE_SERIES, TOGGLE_SERIES } from './series/series-toggle';
-import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header/header-stats';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { spanDates } from './data/span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './interaction/tooltip-date-format';
 import { timeAxisMin } from './data/time-axis';
 import { downsampleRenderData, downsampleThreshold } from './data/downsample';
-import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './card/config-templates';
+import { mergeConfigTemplates, removeNullTooltipDateFormat } from './card/config-templates';
 import {
   ActionConfig,
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
-  ChartCardSeriesShowConfigExt,
   StatisticsPeriod,
 } from './types/types-config';
 import exportedTypeSuite from './types/types-config-ti';
 import {
   stateLabel,
   StateColors,
-  timelineConfigError,
   timelineRowEnd,
   timelineSeries,
   TimelineRow,
   toSegments,
 } from './series/timeline';
-import { DEFAULT_FILL_RAW, DEFAULT_UPDATE_DELAY, NO_VALUE, TIMESERIES_TYPES } from './card/const';
-import {
-  DEFAULT_COLORS,
-  DEFAULT_DURATION,
-  DEFAULT_FUNC,
-  DEFAULT_GROUP_BY_FILL,
-  DEFAULT_GRAPH_SPAN,
-  DEFAULT_SERIE_TYPE,
-  HOUR_24,
-} from './card/const';
+import { DEFAULT_UPDATE_DELAY, NO_VALUE, TIMESERIES_TYPES } from './card/const';
+import { DEFAULT_COLORS, DEFAULT_GRAPH_SPAN, HOUR_24 } from './card/const';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
 import { touchGesture } from './interaction/touch-gesture';
-import { zoomConfigError, zoomOn } from './interaction/zoom';
+import { zoomOn } from './interaction/zoom';
 import { timeTooltipOn, tooltipGap } from './interaction/time-tooltip';
 import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './series/color-threshold';
 
@@ -1041,29 +1030,13 @@ class ChartsCard extends LitElement {
 
   // Reads a config whose templates are merged: throws on a mistake
   private _applyConfig(configDup: ChartCardExternalConfig) {
-    if (configDup.all_series_config) {
-      configDup.series.forEach((serie, index) => {
-        const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-        configDup.series[index] = withSeriesName(
-          mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig,
-          serie,
-        );
-      });
-    }
+    applyAllSeriesConfig(configDup);
     const compareError = compareConfigError(configDup);
     if (compareError) throw new Error(compareError);
     // A new object: the series of the card's own config stay without the copies
     configDup = { ...configDup, series: compareSeries(configDup) };
-    const timelineError = timelineConfigError(configDup);
-    if (timelineError) throw new Error(timelineError);
-    const rangeAreaError = rangeAreaConfigError(configDup);
-    if (rangeAreaError) throw new Error(rangeAreaError);
-    const candlestickError = candlestickConfigError(configDup);
-    if (candlestickError) throw new Error(candlestickError);
-    const statsError = statsConfigError(configDup);
-    if (statsError) throw new Error(statsError);
-    const zoomError = zoomConfigError(configDup);
-    if (zoomError) throw new Error(zoomError);
+    const error = configError(configDup);
+    if (error) throw new Error(error);
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
@@ -1126,41 +1099,8 @@ class ChartsCard extends LitElement {
     this._brushColors = [];
     if (this._config) {
       this._graphs = this._config.series.map((serie, index) => {
-        serie.index = index;
-        serie.ignore_history = !!(
-          this._config?.chart_type &&
-          ['donut', 'pie', 'radialBar'].includes(this._config?.chart_type) &&
-          (!serie.group_by || serie.group_by?.func === 'raw') &&
-          !serie.data_generator &&
-          !serie.statistics &&
-          !serie.offset
-        );
+        fillSeries(serie, index, config.chart_type);
         this._headerColors[index] = serie.color || defColors[index % defColors.length];
-        serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-        serie.timeline = this._config?.chart_type === 'timeline';
-        // A timeline shows the current state until now, like Home Assistant's history graph
-        serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-        serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
-        if (!serie.group_by) {
-          serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
-        } else {
-          // The close of a candle is the last value of its bucket
-          const candleFunc = serie.type === 'candlestick' && serie.group_by.duration ? 'last' : DEFAULT_FUNC;
-          serie.group_by.duration = serie.group_by.duration || DEFAULT_DURATION;
-          serie.group_by.func = serie.group_by.func || candleFunc;
-          serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
-        }
-        if (!serie.entity && serie.range?.low?.entity) {
-          // No value of its own: the low edge's entity gives its name, unit and actions
-          serie.entity = serie.range.low.entity;
-          serie.band_only = true;
-        }
-        serie.show = seriesShowWithDefaults(
-          serie.band_only
-            ? { in_header: false, legend_value: false, ...(serie.show as ChartCardSeriesShowConfigExt) }
-            : serie.show,
-        );
-        validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
 
         if (serie.entity) {
           const editMode = getLovelace()?.editMode;
