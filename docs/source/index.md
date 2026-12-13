@@ -11,7 +11,7 @@ hide:
 
 A highly customizable graph card for [Home Assistant](https://www.home-assistant.io)'s dashboards, drawn with [Apache ECharts](https://echarts.apache.org).
 
-It is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) by [@RomRider](https://github.com/RomRider), and keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](advanced/echarts-config.md). Coming from `apexcharts-card`? See [Migrating from apexcharts-card](advanced/migrating.md). It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/mini-graph-card) by [@kalkih](https://github.com/kalkih).
+It is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) by [@RomRider](https://github.com/RomRider), and keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](advanced/echarts-config.md). Coming from `apexcharts-card`? See [Migrating from apexcharts-card](advanced/migrating.md). Coming from v3 of this card? See [Migrating from v3](migration.md) for what changes and how to keep the v3 look. It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/mini-graph-card) by [@kalkih](https://github.com/kalkih).
 
 !!! note "Why a fork?"
 

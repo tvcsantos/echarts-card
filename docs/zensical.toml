@@ -11,6 +11,7 @@ extra_css = ["stylesheets/extra.css"]
 nav = [
   { "Home" = "index.md" },
   { "Installation" = "installation.md" },
+  { "Migrating from v3" = "migration.md" },
   { "Configuration" = [
     { "Main options" = "config/main.md" },
     { "Series" = "config/series.md" },
@@ -44,7 +45,6 @@ nav = [
     { "ECharts options" = "advanced/echarts-config.md" },
     { "Migrating from apexcharts-card" = "advanced/migrating.md" },
     { "JavaScript code" = "advanced/javascript.md" },
-    { "From EVAL: to [[[ ]]]" = "advanced/eval-migration.md" },
     { "Configuration templates" = "advanced/templates.md" },
   ] },
   { "Examples" = [
