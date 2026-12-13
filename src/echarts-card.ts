@@ -2130,8 +2130,9 @@ class ChartsCard extends LitElement {
     }
     const y = graph.clientHeight / 2;
     if (this._config?.sync?.tooltip === false) {
-      chart.dispatchAction({ type: 'hideTip' });
+      // Moving the axis pointer shows the tooltip: hidden after it, the crosshair and the highlighted points stay
       chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'mousemove', x, y });
+      chart.dispatchAction({ type: 'hideTip' });
     } else {
       chart.dispatchAction({ type: 'showTip', x, y });
     }
