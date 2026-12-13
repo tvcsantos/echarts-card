@@ -115,6 +115,14 @@ describe('z_index', () => {
 });
 
 describe('modern_tooltip', () => {
+  it('shows the name of a series without a colon after it: its value is aligned on the right', () => {
+    const html = option([{ name: 'Humidity', type: 'line' }]).tooltip.formatter([
+      { seriesId: 'main-0', value: [START + H, 12], axisValue: START + H },
+    ]);
+    expect(html).toContain('<span>Humidity</span><strong style="margin-left:auto;');
+    expect(html).not.toContain('Humidity:');
+  });
+
   it("is the card's tooltip, unless enabled is false", () => {
     expect(option([{ type: 'line' }]).tooltip.formatter).toBeTypeOf('function');
     expect(option([{ type: 'line' }], { modern_tooltip: { enabled: false } }).tooltip.formatter).toBeUndefined();
@@ -137,11 +145,11 @@ describe('compared periods in the tooltip', () => {
 
   it('lists a copy under its series, with its offset and a sample of its dashed line', () => {
     const html = option(series).tooltip.formatter(hover);
-    expect(html).toContain('Power:');
+    expect(html).toContain('<span>Power</span>');
     expect(html).toContain('class="compare-row"');
-    expect(html).toContain('-1d:');
+    expect(html).toContain('<span>-1d</span>');
     expect(html).toContain('stroke-dasharray="6 4"');
-    expect(html.indexOf('Power:')).toBeLessThan(html.indexOf('-1d:'));
+    expect(html.indexOf('<span>Power</span>')).toBeLessThan(html.indexOf('<span>-1d</span>'));
   });
 
   it('a column copy shows a square of its opacity', () => {
@@ -170,8 +178,8 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
   it('leaves a series with in_tooltip: false out of the rows, and of ECharts own tooltip', () => {
     const built = option([{ name: 'A' }, { name: 'B', show: out }]);
     const html = built.tooltip.formatter(hover);
-    expect(html).toContain('A:');
-    expect(html).not.toContain('B:');
+    expect(html).toContain('<span>A</span>');
+    expect(html).not.toContain('<span>B</span>');
     expect(built.series[0].tooltip).toBeUndefined();
     expect(built.series[1].tooltip).toEqual({ show: false });
   });
@@ -194,9 +202,10 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
   it('keeps the usual tooltip when custom returns nothing or fails', () => {
     for (const custom of ['EVAL:() => undefined', 'EVAL:() => { throw new Error("x"); }']) {
       const html = option([{ name: 'A' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);
-      expect(html).toContain('A:');
+      expect(html).toContain('<span>A</span>');
     }
   });
+
 });
 
 describe('show.chart_stats', () => {

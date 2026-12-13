@@ -360,7 +360,7 @@ function candleTooltipRow(
   return (
     `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.6;">` +
     `<span style="display:inline-block;width:10px;height:10px;margin-top:5px;border-radius:50%;background-color:${color};"></span>` +
-    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}:</span>` +
+    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}</span>` +
     `<span style="margin-left:auto;padding-left:12px;display:inline-grid;grid-template-columns:auto auto;column-gap:6px;">` +
     `${rows}</span></div>`
   );
@@ -429,11 +429,12 @@ export function customTooltip(
   };
 }
 
+// A series in the tooltip: its dot, its name without a colon after it, its value aligned on the right
 function tooltipRow(color: string, name: string, value: string): string {
   return (
     `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
     `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${color};"></span>` +
-    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}:</span>` +
+    `<span>${escapeHtml(name.replace(/\u200b/g, ''))}</span>` +
     `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
   );
 }
@@ -486,7 +487,7 @@ function compareSwatch({ color, dash, width, opacity }: ComparedSeries): string 
 function compareTooltipRow(sub: ComparedSeries, value: string): string {
   return (
     `<div class="compare-row" style="display:flex;align-items:center;gap:6px;line-height:1.5;font-size:0.9em;opacity:0.7;">` +
-    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}:</span>` +
+    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}</span>` +
     `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
   );
 }
