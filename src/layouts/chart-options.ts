@@ -772,10 +772,11 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       });
       // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
       const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex].show.in_tooltip !== false);
+      // No value to show: no tooltip, and `modern_tooltip.custom` isn't called
+      if (!rows.length) return '';
       const title = escapeHtml(xFormatter(x));
       const html = custom?.({ title, time: new Date(x), rows, points });
       if (html !== undefined) return html;
-      if (!rows.length) return '';
       // The compared periods of a series listed under it, with their offset
       const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
       const rowHtml = ({ seriesIndex, html, text }: TooltipRow) => {

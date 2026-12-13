@@ -206,6 +206,14 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
     }
   });
 
+  it('is not called when no series has a value to show: there is no tooltip, as in apexcharts-card', () => {
+    const custom = "EVAL:() => { globalThis.customCalls = (globalThis.customCalls ?? 0) + 1; return 'mine'; }";
+    // A is hidden from the chart, B has a value but is out of the tooltip
+    const config = makeConfig([{ name: 'A' }, { name: 'B', show: out }], { modern_tooltip: { custom } });
+    const built = buildChartOption(config, hass, undefined, { ...renderData(2), isVisible: (name) => name !== 'A' });
+    expect(built.tooltip.formatter(hover)).toBe('');
+    expect((globalThis as { customCalls?: number }).customCalls).toBeUndefined();
+  });
 });
 
 describe('show.chart_stats', () => {
