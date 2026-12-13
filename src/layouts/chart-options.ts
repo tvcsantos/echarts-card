@@ -184,6 +184,33 @@ export function zoomable(config: ChartCardConfig): boolean {
   return TIMESERIES_TYPES.includes(config.chart_type) && !config.series_in_brush?.length;
 }
 
+// The opacity of the y axes of the faded series, while a series is hovered in the header or the legend
+export const FADED_YAXIS_OPACITY = 0.2;
+
+/**
+ * The y axes of a chart over time while the series at `kept` (their index in `series_in_graph`) are hovered in the
+ * header or the legend: the axes none of them is drawn on are faded with the other series, as in apexcharts-card. All
+ * of them as drawn for undefined. A part of the option, merged into the chart's: undefined with a single y axis,
+ * which always holds the series hovered
+ */
+export function fadedYAxes(
+  config: ChartCardConfig,
+  seriesYAxisIndex: number[],
+  kept: number[] | undefined,
+): any[] | undefined {
+  if (!TIMESERIES_TYPES.includes(config.chart_type) || (config.yaxis?.length ?? 0) < 2) return undefined;
+  const keptAxes = new Set(kept?.map((index) => seriesYAxisIndex[index] || 0));
+  return (config.yaxis ?? []).map((_, index) => {
+    const opacity = kept === undefined || keptAxes.has(index) ? 1 : FADED_YAXIS_OPACITY;
+    return {
+      axisLabel: { opacity },
+      axisLine: { lineStyle: { opacity } },
+      axisTick: { lineStyle: { opacity } },
+      nameTextStyle: { opacity },
+    };
+  });
+}
+
 function baseOption(data: ChartRenderData, timeseries: boolean): any {
   return {
     backgroundColor: 'transparent',

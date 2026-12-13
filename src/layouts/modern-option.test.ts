@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { buildChartOption, ChartRenderData, zoomable } from './chart-options';
+import { buildChartOption, ChartRenderData, FADED_YAXIS_OPACITY, fadedYAxes, zoomable } from './chart-options';
 import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints } from '../types/types';
 import { seriesShowWithDefaults } from '../utils/utils';
 import { headerIsLegend, MODERN_BAR_RADIUS, MODERN_STROKE_WIDTH } from './modern';
@@ -132,6 +132,39 @@ describe('modern_tooltip', () => {
     const tooltip = option([{ type: 'line' }], { modern_tooltip: { time_format: '[at] HH:mm' } }).tooltip;
     const html = tooltip.formatter([{ seriesId: 'main-0', value: [START + H, 12], axisValue: START + H }]);
     expect(html).toContain('at 01:00');
+  });
+});
+
+describe('fadedYAxes', () => {
+  // Three series: A and C on the left axis, B on the right one
+  const yaxis = [{ id: 'left' }, { id: 'right', opposite: true }] as ChartCardConfig['yaxis'];
+  const config = makeConfig([{ name: 'A' }, { name: 'B' }, { name: 'C' }], { yaxis });
+  const opacities = (axes: any[] | undefined) => axes?.map((axis) => axis.axisLabel.opacity);
+
+  it('fades the y axes none of the hovered series is drawn on, as apexcharts-card does', () => {
+    expect(opacities(fadedYAxes(config, [0, 1, 0], [1]))).toEqual([FADED_YAXIS_OPACITY, 1]);
+    expect(opacities(fadedYAxes(config, [0, 1, 0], [0, 2]))).toEqual([1, FADED_YAXIS_OPACITY]);
+    const [left] = fadedYAxes(config, [0, 1, 0], [1]) ?? [];
+    expect(left).toEqual({
+      axisLabel: { opacity: FADED_YAXIS_OPACITY },
+      axisLine: { lineStyle: { opacity: FADED_YAXIS_OPACITY } },
+      axisTick: { lineStyle: { opacity: FADED_YAXIS_OPACITY } },
+      nameTextStyle: { opacity: FADED_YAXIS_OPACITY },
+    });
+  });
+
+  it('keeps every axis of the series hovered: a series and its compared periods', () => {
+    expect(opacities(fadedYAxes(config, [0, 1, 0], [0, 1]))).toEqual([1, 1]);
+  });
+
+  it('shows every axis again for undefined', () => {
+    expect(opacities(fadedYAxes(config, [0, 1, 0], undefined))).toEqual([1, 1]);
+  });
+
+  it('changes nothing with a single y axis, or on a chart without y axes per series', () => {
+    expect(fadedYAxes(makeConfig([{ name: 'A' }, { name: 'B' }]), [0, 0], [1])).toBeUndefined();
+    expect(fadedYAxes({ ...config, chart_type: 'pie' }, [0, 1, 0], [1])).toBeUndefined();
+    expect(fadedYAxes({ ...config, chart_type: 'timeline' }, [0, 1, 0], [1])).toBeUndefined();
   });
 });
 

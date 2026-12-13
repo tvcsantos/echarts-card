@@ -48,6 +48,7 @@ import {
   ChartRenderData,
   DEFAULT_ASPECT_RATIO,
   evalConfig,
+  fadedYAxes,
   getLegendItems,
   getSeriesNames,
   hoveredPoints,
@@ -1276,14 +1277,28 @@ class ChartsCard extends LitElement {
   // `companions`: the series' compared periods, highlighted with it
   private _highlightSeries(name: string, highlight: boolean, companions: string[] = []) {
     const pie = this._config?.chart_type === 'pie' || this._config?.chart_type === 'donut';
-    [name, ...companions]
-      .filter((n) => this._legendSelected[n] !== false)
-      .forEach((n) =>
-        this._chart?.dispatchAction({
-          type: highlight ? 'highlight' : 'downplay',
-          ...(pie ? { name: n } : { seriesName: n }),
-        }),
-      );
+    const shown = [name, ...companions].filter((n) => this._legendSelected[n] !== false);
+    // The y axes change before the highlight and after the downplay, so that merging them leaves the series' state
+    if (highlight) this._fadeYAxes(shown);
+    shown.forEach((n) =>
+      this._chart?.dispatchAction({
+        type: highlight ? 'highlight' : 'downplay',
+        ...(pie ? { name: n } : { seriesName: n }),
+      }),
+    );
+    if (!highlight) this._fadeYAxes(undefined);
+  }
+
+  // Fades the y axes that none of the series named is drawn on (see fadedYAxes), or shows them all again (undefined)
+  private _fadeYAxes(names: string[] | undefined) {
+    const config = this._config;
+    const data = this._lastRenderData;
+    if (!this._chart || !config || !data) return;
+    const kept = names?.length
+      ? config.series_in_graph.flatMap((_, index) => (names.includes(this._chartSeriesName(index) as string) ? [index] : []))
+      : undefined;
+    const yAxis = fadedYAxes(config, data.seriesYAxisIndex, kept?.length ? kept : undefined);
+    if (yAxis) this._chart.setOption({ yAxis });
   }
 
   // The chart names of the compared periods of the series at `index` in the config (see compareSeries)
