@@ -180,9 +180,30 @@ describe('compared periods in the tooltip', () => {
     const html = option(series).tooltip.formatter(hover);
     expect(html).toContain('<span>Power</span>');
     expect(html).toContain('class="compare-row"');
-    expect(html).toContain('<span>-1d</span>');
+    expect(html).toContain('<span>-1d<span class="compare-change"');
     expect(html).toContain('stroke-dasharray="6 4"');
-    expect(html.indexOf('<span>Power</span>')).toBeLessThan(html.indexOf('<span>-1d</span>'));
+    expect(html.indexOf('<span>Power</span>')).toBeLessThan(html.indexOf('<span>-1d'));
+  });
+
+  it("shows beside its offset the change of the series' value against it, coloured like the header's", () => {
+    const data = renderData(2);
+    // 12 now, 16 a day back
+    data.series = [POINTS, POINTS.map(([x, y]) => [x, y === null ? null : y + 4])];
+    const config = makeConfig([
+      { name: 'Power', type: 'line', show: { header_stats_color: true } },
+      { name: 'Power', type: 'line', offset: '-1d', compare_of: 0, stroke_dash: [6, 4] },
+    ] as Partial<ChartCardSeriesConfig>[]);
+    const html = buildChartOption(config, hass, undefined, data).tooltip.formatter(hover);
+    expect(html).toMatch(/<span>-1d<span class="compare-change" style="[^"]*color:[^"]+;">-25%<\/span><\/span>/);
+  });
+
+  it('shows no change with show.tooltip_compare: false', () => {
+    const html = option([
+      { name: 'Power', type: 'line', show: { tooltip_compare: false } },
+      { name: 'Power', type: 'line', offset: '-1d', compare_of: 0, stroke_dash: [6, 4] },
+    ] as Partial<ChartCardSeriesConfig>[]).tooltip.formatter(hover);
+    expect(html).toContain('<span>-1d</span>');
+    expect(html).not.toContain('compare-change');
   });
 
   it('a column copy shows a square of its opacity', () => {

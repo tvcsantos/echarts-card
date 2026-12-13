@@ -28,6 +28,7 @@ import GraphEntry from '../data/graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from '../interaction/tooltip-date-format';
 import { evalString } from '../data/eval-hass';
 import { changePct, StatLine } from '../header/header-stats';
+import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { downsampleThreshold } from '../data/downsample';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
@@ -531,11 +532,16 @@ function compareSwatch({ color, dash, width, opacity }: ComparedSeries): string 
   return `<svg width="10" height="10" viewBox="0 0 10 10" style="display:block;">${shape}</svg>`;
 }
 
-// A previous period of a series, under its row: its offset and its value, smaller and dimmer
-function compareTooltipRow(sub: ComparedSeries, value: string): string {
+// A previous period of a series, under its row: its offset and its value, smaller and dimmer. Beside its offset, the
+// change of its series' value against it (show.tooltip_compare)
+function compareTooltipRow(sub: ComparedSeries, value: string, change?: { text: string; color?: string }): string {
+  const shown = change
+    ? `<span class="compare-change" style="margin-left:6px;font-weight:500;${change.color ? `color:${escapeHtml(change.color)};` : ''}">` +
+      `${escapeHtml(change.text)}</span>`
+    : '';
   return (
     `<div class="compare-row" style="display:flex;align-items:center;gap:6px;line-height:1.5;font-size:0.9em;opacity:0.7;">` +
-    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}</span>` +
+    `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}${shown}</span>` +
     `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
   );
 }
@@ -830,9 +836,23 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       if (html !== undefined) return html;
       // The compared periods of a series listed under it, with their offset
       const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
-      const rowHtml = ({ seriesIndex, html, text }: TooltipRow) => {
+      const rowHtml = ({ seriesIndex, html, text, value }: TooltipRow) => {
         const sub = compared[seriesIndex];
-        return sub && listed.has(sub.of) ? compareTooltipRow(sub, text) : html;
+        if (!sub || !listed.has(sub.of)) return html;
+        // The change of its series' value against it, coloured like the header's
+        const base = config.series_in_graph[sub.of];
+        const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
+        const change =
+          typeof own === 'number' && typeof value === 'number'
+            ? tooltipChange(tooltipCompareFunc(base.show.tooltip_compare), own, value, {
+                // The rows' values are the real ones, an inverted series' too
+                invert: false,
+                format: (v) => String(myFormatNumber(v, hass?.locale, base.float_precision)),
+                unit: computeUom(sub.of, config.series_in_graph, undefined, hass?.states[base.entity]),
+                colored: base.show.header_stats_color,
+              })
+            : undefined;
+        return compareTooltipRow(sub, text, change);
       };
       return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map(rowHtml).join('')}`;
     },
