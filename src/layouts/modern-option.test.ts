@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { buildChartOption, ChartRenderData } from './chart-options';
+import { buildChartOption, ChartRenderData, zoomable } from './chart-options';
 import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints } from '../types/types';
 import { seriesShowWithDefaults } from '../utils/utils';
 import { headerIsLegend, MODERN_BAR_RADIUS, MODERN_STROKE_WIDTH } from './modern';
@@ -232,6 +232,29 @@ describe('zoom', () => {
     const data = { ...renderData(1), zoomWindow: [START + H, START + 2 * H] as [number, number] };
     const built = buildChartOption(makeConfig([{}], { layout: 'modern' }), hass, undefined, data);
     expect(zoomOf(built)).toMatchObject({ startValue: START + H, endValue: START + 2 * H });
+  });
+
+  it('only zooms a chart over time without a brush', () => {
+    expect(zoomable(makeConfig([{}]))).toBe(true);
+    expect(zoomable(makeConfig([{}], { chart_type: 'scatter' }))).toBe(true);
+    for (const chart_type of ['timeline', 'pie', 'donut', 'radialBar'] as const) {
+      expect(zoomable(makeConfig([{}], { chart_type, layout: 'modern' }))).toBe(false);
+    }
+    const brush = makeConfig([{ show: { in_brush: true } as ChartCardSeriesConfig['show'] }], { layout: 'modern' });
+    expect(zoomable(brush)).toBe(false);
+    expect(zoomOf(buildChartOption(brush, hass, undefined, renderData(1)))).toBeUndefined();
+  });
+
+  it('follows the zoom of its sync group without zoom, so has the dataZoom in a group', () => {
+    const sync = { group: 'g' };
+    expect(zoomOf(option([{}], { layout: 'classic', sync }))).toBeDefined();
+    expect(zoomOf(option([{}], { layout: 'modern', zoom: false, sync }))).toBeDefined();
+  });
+
+  it("puts the dataZoom of echarts_config after the card's, without changing it", () => {
+    const built = option([{}], { layout: 'modern', echarts_config: { dataZoom: [{ type: 'slider' }] } });
+    expect(built.dataZoom.map((zoom: { id?: string; type: string }) => zoom.id ?? zoom.type)).toEqual(['zoom', 'slider']);
+    expect(built.dataZoom[0]).toMatchObject({ id: 'zoom', type: 'inside' });
   });
 });
 

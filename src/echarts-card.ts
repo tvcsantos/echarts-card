@@ -56,6 +56,7 @@ import {
   stackName,
   timelineHeight,
   TimelineRowData,
+  zoomable,
 } from './layouts/chart-options';
 import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './data/eval-hass';
 import { historyState, legendStates, rawState } from './series/series-state';
@@ -1910,6 +1911,8 @@ class ChartsCard extends LitElement {
 
   // Zooms the chart into `window`, or back out with undefined. `share`: on the other cards of the `sync` group too
   private _zoomTo(window: [number, number] | undefined, share = true) {
+    // A chart that can't zoom (a timeline, a pie, a chart with a brush) ignores the zoom of its sync group
+    if (window && this._config && !zoomable(this._config)) return;
     this._zoomWindow = window;
     if (share) this._syncSend('zoom', window ? { min: window[0], max: window[1] } : undefined);
     // Not drawn yet: the first draw zooms it
@@ -1930,7 +1933,7 @@ class ChartsCard extends LitElement {
     // The chart is built again in the same element (new config, range preset): its listeners are already there
     if (this._zoomBound.has(graph)) return;
     this._zoomBound.add(graph);
-    const zoom = () => !!this._config && !this._config.series_in_brush.length && zoomOn(this._config);
+    const zoom = () => !!this._config && zoomable(this._config) && zoomOn(this._config);
     const local = (clientX: number) => clientX - graph.getBoundingClientRect().left;
     const inPlot = (clientX: number, clientY: number) => {
       const rect = graph.getBoundingClientRect();

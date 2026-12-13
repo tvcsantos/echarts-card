@@ -163,8 +163,9 @@ export function buildChartOption(
     const { dataZoom, ...rest } = config.echarts_config;
     option = mergeEChartsConfig(option, rest);
     if (dataZoom !== undefined) {
-      if (option.dataZoom?.some((zoom: any) => zoom?.id === 'brush')) {
-        // the brush owns the first dataZoom (use `brush.echarts_config` to change it), the user's ones come after it
+      if (option.dataZoom?.some((zoom: any) => zoom?.id === 'brush' || zoom?.id === 'zoom')) {
+        // the brush or the zoom owns the first dataZoom (use `brush.echarts_config` to change the brush), the user's
+        // ones come after it
         option.dataZoom = [...option.dataZoom, ...(Array.isArray(dataZoom) ? dataZoom : [dataZoom]).map(cloneConfig)];
       } else {
         option = mergeEChartsConfig(option, { dataZoom });
@@ -172,6 +173,15 @@ export function buildChartOption(
     }
   }
   return option;
+}
+
+/**
+ * Whether the chart can be zoomed into: a chart over time without a brush, which zooms it already. Not a timeline,
+ * a pie, a donut or a radialBar. Such a chart zooms with a drag when `zoom` is on (see zoomOn), and follows the zoom of
+ * its `sync` group even when it is off.
+ */
+export function zoomable(config: ChartCardConfig): boolean {
+  return TIMESERIES_TYPES.includes(config.chart_type) && !config.series_in_brush?.length;
 }
 
 function baseOption(data: ChartRenderData, timeseries: boolean): any {
@@ -694,8 +704,9 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   option.legend = hiddenLegend(names, data.theme);
   option.visualMap = visualMaps;
   // `zoom`: the card draws the selection (a drag, or a hold then a drag on a phone) and zooms with this dataZoom, which
-  // does nothing on its own: no wheel, no pan. It keeps the points out of the window, so the lines reach the edges
-  if (!hasBrush && zoomOn(config)) {
+  // does nothing on its own: no wheel, no pan. It keeps the points out of the window, so the lines reach the edges.
+  // In a `sync` group, a chart without `zoom` has it too, to follow the zoom of the others
+  if (zoomable(config) && (zoomOn(config) || !!config.sync)) {
     dataZoom = [
       ...(dataZoom || []),
       {

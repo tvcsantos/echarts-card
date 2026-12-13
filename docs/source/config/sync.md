@@ -90,4 +90,4 @@ cards:
 Things to know:
 
 * Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps.
-* Zooming needs [`zoom`](main.md), on by default with the `modern` layout. Cards with a [brush](brush.md) don't share their zoom.
+* Zooming needs [`zoom`](main.md), on by default with the `modern` layout. A card without it doesn't zoom itself, but follows the zoom of the others. Cards with a [brush](brush.md) don't share the zoom of their brush, nor follow the zoom of the others; neither do timelines, pies, donuts and radialBars, which don't zoom.
