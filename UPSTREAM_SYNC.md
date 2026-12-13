@@ -106,7 +106,8 @@ Newest first.
 - `energy_date_selection`, following Home Assistant's energy date picker, with compared periods (#1278). Also the fix
   that pads statistics columns in Home Assistant's calendar.
 - Series `compare` (#1279).
-- The card's own texts in 60 languages, and offsets written in the language (#1281).
+- The card's own texts in 60 languages, and offsets written in the language (#1281). The `locale` row in the docs,
+  which still said dates only, now says so too (`b1ad795`).
 - The header title styled like Home Assistant's Heading card title (#1282).
 - CI: the docs build in its own workflow, and the card build skipped for docs-only changes (#1284).
 - From 3.0.0-dev.11, ahead of the rest of it: the source grouped into folders by feature: `src/card`, `data`,
