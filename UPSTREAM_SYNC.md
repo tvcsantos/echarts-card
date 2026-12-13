@@ -197,16 +197,19 @@ Newest first.
   also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270), `1b710d1`
   (Esc to reset the zoom), `de39833` (the tooltip's points, #1229) and `606fef1` (fading the other series, #1230),
   also first left out here, and `366dea2` (`dataPointIndex` for `modern_tooltip.custom`, #1254), first missed here.
-  Also `e991c4b`, which fixed the fork's zoom (see Fixed along the way).
+  Then `fb29a8a` and `a276b2c` (the rest of #1229), `55fa429` (the y axes of #1230) and `914d012` (their docs), also
+  first missed here. Also `e991c4b` and `db21e8a`, which fixed the fork's zoom and sync (see Fixed along the way).
 
 #### Ported
 
 - dev.1: the modern layout as the default, the header as the legend, `toggle-series`, `show.header_stats`, `z_index`,
   `header.icon`, `modern_tooltip`. color_threshold, brush and hidden_by_default leave experimental.
 - dev.1: which points the tooltip lists, in `de39833` (#1229): a column or a candle only when the time is in its slot,
-  not across a gap in its data, and every listed point marked on the chart.
+  not across a gap in its data, and every listed point marked on the chart. Then, in `fb29a8a` and `a276b2c`, the
+  series' names without a colon after them, and `modern_tooltip.custom` not called when no series has a value. The
+  docs of it all in `914d012`.
 - dev.1: hovering a series in the header or the legend fades the others, in `606fef1` (#1230). The docs already said
-  so, but nothing faded.
+  so, but nothing faded. With several y axes, the axes the series isn't drawn on fade too, in `55fa429`.
 - dev.2 to dev.4: the span starting exactly graph_span before its end, the history cache module, data_generator points
   with `fillColor`, the chart end from statistics buckets, and the card's height kept while a preset rebuilds the chart.
   Also `scripts/test-worktree.sh`, with its `--serve` option (#1247), in `cb4ac50`: it makes the dev container's Home
@@ -229,12 +232,12 @@ Newest first.
 - **The tooltip's markup fixes (dev.1 and dev.7).** They fix the HTML upstream injects into ApexCharts' tooltip
   box, and its CSS, such as the dot of a candle's row on the series name's line (#1257). The fork writes its own
   tooltip HTML through ECharts' formatter, with that dot already on the name's line. The tooltip's features, the points
-  it lists and marks, and its placement were ported (see Ported and Adapted).
+  it lists and marks, its placement and its look (the names without a colon) were ported (see Ported and Adapted).
 - **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** ApexCharts has no API to hide a
   series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
   that ApexCharts draws. The features are ported, done with ECharts' own API: legend selection, the highlight action
-  with each series' `emphasis.focus` (the fading, in `606fef1`), and each series' `z`. Upstream's code that edits
-  ApexCharts' SVG isn't, because the fork has no use for it.
+  with each series' `emphasis.focus` (the fading, in `606fef1`, and the y axes' opacity, in `55fa429`), and each
+  series' `z`. Upstream's code that edits ApexCharts' SVG isn't, because the fork has no use for it.
 - **The brush fix for sections views (a778aec, #1223).** In upstream the brush is a second ApexCharts chart, in its own
   box under the main chart. In a sections view the main chart filled the whole card, which pushed that box out of it;
   the fix makes the main chart fill only the room the brush leaves. In the fork the brush is a slider (`dataZoom`)
@@ -259,7 +262,8 @@ Newest first.
   two stacked series.
 - **Fading the other series (#1230):** each series fades the others when highlighted (`emphasis.focus`), and the
   card's marks of the tooltip's points don't (`notBlur`). Upstream fades them through ApexCharts' legend classes.
-  ECharts' blur also fades a pie's other slices when hovering a slice itself.
+  ECharts' blur also fades a pie's other slices when hovering a slice itself. ECharts' blur leaves the axes, so the
+  card fades the other y axes itself, to ApexCharts' 0.2, by merging their opacity into the chart's option.
 - **`modern_tooltip.custom` (#1254):** gets no `w`, which upstream passes as ApexCharts' chart object: the fork has
   none to give, and the rows and points carry what a tooltip needs. The rest is upstream's: `title`, `time`, `rows`,
   `points`, `hass`, and in each row `seriesIndex`, `dataPointIndex`, `name`, `color`, `value`, `text`, `point` and
@@ -270,6 +274,8 @@ Newest first.
 - Zoom on charts that can't zoom (`e991c4b`). A drag on a timeline, or a zoom of the sync group on a timeline, a pie
   or a chart with a brush, left a zoom-out button that did nothing. Upstream doesn't zoom timelines either. A chart over
   time without `zoom` now follows its group's zoom, as upstream's docs say every chart does.
+- `sync.tooltip: false` (`db21e8a`). The card still showed its tooltip when another card of its group was hovered: it
+  hid the tooltip, then moved its axis pointer, which shows it again.
 
 ---
 
