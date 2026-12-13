@@ -140,7 +140,7 @@
   "zoom": { "label": "Zoom", "helper": "Drag on the chart to zoom in, hold first on a phone. Default: on with the modern layout, without a brush" },
   "downsample": { "label": "Downsample", "helper": "Draws fewer points for long series, more as you zoom in. Not for timelines, and see the docs for its limits" },
   "downsample.threshold": { "label": "Threshold", "helper": "Only series with more points than this. Default: 1000" },
-  "downsample.points": { "label": "Points", "helper": "Not used by echarts-card: ECharts draws about one point per pixel" },
+  "downsample.points": { "label": "Points", "helper": "Candles or band points drawn per series in the visible window. Default: 500" },
   "sync": { "label": "Synchronized cards" },
   "energy_date_selection": { "label": "Energy date picker", "helper": "Shows the period of Home Assistant's energy date picker on this dashboard" },
   "energy_date_selection.collection_key": { "label": "Collection key", "helper": "The picker's own collection_key, if it has one (energy_…)" },

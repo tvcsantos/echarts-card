@@ -120,6 +120,7 @@ import { spanDates } from './data/span';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './interaction/tooltip-date-format';
 import { timeAxisMin } from './data/time-axis';
+import { downsampleRenderData, downsampleThreshold } from './data/downsample';
 import { mergeConfigTemplates, mergeDeepConfig, removeNullTooltipDateFormat } from './card/config-templates';
 import {
   ActionConfig,
@@ -302,6 +303,10 @@ class ChartsCard extends LitElement {
 
   // What the last update drew, and the span it covered: the chart is drawn again from them (see _redraw)
   private _lastRenderData?: ChartRenderData;
+  // The data the chart was last drawn with: the last update's, with `downsample`'s merged candles and bands
+  private _drawnData?: ChartRenderData;
+  // `downsample`: merges the candles and bands again once the brush's selection stops moving (see _onBrushZoom)
+  private _brushMergeTimer?: number;
 
   private _lastSpan?: { start: Date; end: Date };
 
@@ -1932,6 +1937,13 @@ class ChartsCard extends LitElement {
     if (share) this._syncSend('zoom', window ? { min: window[0], max: window[1] } : undefined);
     // Not drawn yet: the first draw zooms it
     if (!this._lastRenderData) return;
+    // `downsample` merges the candles and bands of the new window. The tooltip showed the points before: until the
+    // pointer moves again, none
+    if (this._mergesPoints()) {
+      this._draw(this._lastRenderData);
+      this._chart?.dispatchAction({ type: 'hideTip' });
+      return;
+    }
     this._chart?.dispatchAction(
       window
         ? { type: 'dataZoom', dataZoomId: 'zoom', startValue: window[0], endValue: window[1] }
@@ -2078,7 +2090,7 @@ class ChartsCard extends LitElement {
   private _markTooltipPoints(event: any) {
     const chart = this._chart;
     const config = this._config;
-    const data = this._lastRenderData;
+    const data = this._drawnData ?? this._lastRenderData;
     if (!chart) return;
     const time = event?.axesInfo?.find((info: { axisDim: string }) => info.axisDim === 'x')?.value;
     let marks: { seriesId: string; dataIndex: number }[] = [];
@@ -2287,6 +2299,12 @@ class ChartsCard extends LitElement {
     const endValue =
       typeof dataZoom.endValue === 'number' ? dataZoom.endValue : min + ((max - min) * (dataZoom.end ?? 100)) / 100;
     this._brushWindow = [startValue, endValue];
+    if (this._mergesPoints()) {
+      clearTimeout(this._brushMergeTimer);
+      this._brushMergeTimer = window.setTimeout(() => {
+        if (this._lastRenderData) this._draw(this._lastRenderData);
+      }, 200);
+    }
   }
 
   /* Theme colors are read from the card itself so that view themes and card-mod are honored */
@@ -2546,7 +2564,7 @@ class ChartsCard extends LitElement {
     // The window shown now, which a zoom or the brush may have changed since the update
     renderData.zoomWindow = this._zoomWindow;
     if (this._config.series_in_brush.length) renderData.brushWindow = this._brushWindow;
-    const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
+    const option = this._buildOption(renderData);
     // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
     this._legendItems =
       this._config.echarts_config?.legend?.show !== undefined
@@ -2568,8 +2586,23 @@ class ChartsCard extends LitElement {
     const markPoints = this._computeMinMaxPointsAnnotations(this._lastSpan.start, this._lastSpan.end, renderData.theme);
     if (JSON.stringify(markPoints) === JSON.stringify(renderData.markPoints)) return;
     renderData.markPoints = markPoints;
-    const option = buildChartOption(this._config, this._hass, this._graphs, renderData);
+    const option = this._buildOption(renderData);
     this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+  }
+
+  // The chart's option, from the data as drawn: with `downsample`, the candles and bands merged for the window shown
+  private _buildOption(renderData: ChartRenderData) {
+    const config = this._config as ChartCardConfig;
+    this._drawnData = downsampleRenderData(config, renderData);
+    return buildChartOption(config, this._hass, this._graphs, this._drawnData);
+  }
+
+  // `downsample` merges candles or bands of the main chart (see downsampleRenderData): the chart is drawn again when
+  // the window shown changes
+  private _mergesPoints(): boolean {
+    const data = this._lastRenderData;
+    if (!this._config || !data || downsampleThreshold(this._config) === undefined) return false;
+    return [...(data.candles ?? []), ...(data.ranges ?? [])].some((points) => points !== undefined);
   }
 
   // The y axis each series of the chart is drawn on, with the plot area: undefined before the chart is drawn

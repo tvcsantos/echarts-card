@@ -1017,7 +1017,8 @@ function buildTimeseriesSerie(
     emphasis: { focus: 'series' },
   };
   // `downsample`: a long line, area or column series is drawn with about one point per pixel, its peaks kept. Not a
-  // band, whose two stacked series would be sampled apart
+  // band, whose two stacked series would be sampled apart: the card merges its points instead (see
+  // downsampleRenderData)
   const threshold = downsampleThreshold(config);
   if (!band && threshold !== undefined && s.data.length > threshold) s.sampling = 'lttb';
 
