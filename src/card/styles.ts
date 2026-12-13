@@ -128,6 +128,9 @@ export const stylesCard: CSSResultGroup = css`
     /* The chart's width must not count in the width of a column sized by its content (sidebar view): the chart
        would make that column wider, and keep it so after the card gets narrower */
     contain: inline-size;
+    /* ...but such a column must still take all the room it's given, or an empty sidebar takes part of it.
+       min-width: 0 keeps the min-content at 0, so this never overflows */
+    contain-intrinsic-inline-size: 100000px;
   }
   ha-card.section #graph-wrapper {
     min-height: 0;
