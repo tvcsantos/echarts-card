@@ -1838,7 +1838,7 @@ export function tooltipReach(type: ChartCardSeriesConfig['type'], points: [numbe
  * The point of each visible series of the chart the tooltip shows at `time`: its nearest, when it has a value and, for
  * a column or a candle, when `time` is in its slot (see tooltipReach). `index` is the series in
  * `config.series_in_graph`, `j` the position of the `point` in its data (`data.series`, `data.ranges` or `data.candles`),
- * as given to ECharts. The series with `show.in_tooltip: false` too
+ * as given to ECharts. The series with `show.in_tooltip: false` too. Not the points outside the chart (`xMin` to `xMax`)
  */
 export function hoveredPoints(
   config: ChartCardConfig,
@@ -1854,7 +1854,12 @@ export function hoveredPoints(
         : serie.type === 'candlestick'
           ? data.candles?.[index]
           : data.series[index]) ?? [];
-    const j = nearestIndex(points, time);
+    // Not a point outside the chart, which only draws the line in or out of it: the nearest inside
+    const { xMin = -Infinity, xMax = Infinity } = data;
+    const first = points.findIndex(([x]) => x >= xMin);
+    const after = points.findIndex(([x]) => x > xMax);
+    const k = first === -1 ? -1 : nearestIndex(points.slice(first, after === -1 ? points.length : after), time);
+    const j = k < 0 ? -1 : k + first;
     if (j < 0 || Math.abs(points[j][0] - time) > tooltipReach(serie.type, points)) return [];
     const value = points[j][1];
     const empty = Array.isArray(value) ? value.some((v) => v === null) : value === null || value === undefined;

@@ -181,12 +181,13 @@ function hasAction(action: ActionConfig | undefined): boolean {
   return !!action?.action && action.action !== 'none';
 }
 
-// The lowest and highest value of the history of a series, without its gaps (empty without values)
+// The lowest and highest value of the history of a series, without its gaps (empty without values). Of the points in the
+// chart only (see historyInside)
 function historyMinMax(graph: GraphEntry | undefined): MinMax {
   let min = Infinity;
   let max = -Infinity;
   // A loop, not Math.min(...array): spreading a large history overflows the call stack
-  for (const [, value] of graph?.history || []) {
+  for (const [, value] of graph?.historyInside || []) {
     if (value === null) continue;
     if (value < min) min = value;
     if (value > max) max = value;
@@ -2123,7 +2124,7 @@ class ChartsCard extends LitElement {
     const graph = this._graphs?.[serie.index];
     if (!graph || !stats?.length || this._config?.chart_type === 'timeline') return [];
     const [from, to] = this._seriesWindow(serie.index, start, end);
-    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw', graph.candles);
+    return headerStats(graph.historyInside, from, to, stats, graph.carriesIn, graph.candles);
   }
 
   // The name of a series of the chart, by its position in `series_in_graph`, as the chart and its legend know it
@@ -2744,7 +2745,9 @@ class ChartsCard extends LitElement {
               data.push([this._chartTime(end.getTime()), lastPoint[1]]);
             } else if (
               this._config?.series[index].extend_to === 'now' &&
-              lastPoint[0] < this._chartTime(now.getTime())
+              // Not past a last point that already reaches the end: statistics' first one after it (see
+              // GraphEntry._leadsIn)
+              lastPoint[0] < Math.min(this._chartTime(now.getTime()), this._chartTime(end.getTime()))
             ) {
               data.push([this._chartTime(now.getTime()), lastPoint[1]]);
             }
@@ -3009,7 +3012,10 @@ class ChartsCard extends LitElement {
         : serie.extend_to === 'now'
         ? this._chartTime(now.getTime())
         : undefined;
-    if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
+    // Not past a last point that already reaches the end: statistics' first one after it (see GraphEntry._leadsIn)
+    if (extendTo !== undefined && lastPoint[0] < Math.min(extendTo, this._chartTime(end.getTime()))) {
+      data.push([extendTo, lastPoint[1]]);
+    }
     const groupBy = serie.group_by;
     if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
       data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
@@ -3037,7 +3043,8 @@ class ChartsCard extends LitElement {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
+      // Over the points in the chart only, not those outside it the y axis fits too
+      const range = this._graphs?.[index]?.minMaxWithTimestamp(...this._seriesWindow(index, start, end), 0);
       const [min, max] = [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(
         parsed,
