@@ -194,6 +194,27 @@ describe('compared periods in the tooltip', () => {
     expect(html).toContain('fill-opacity="0.35"');
   });
 
+  it('lists a copy, last in the series, right after its own, and draws its column beside it', () => {
+    const three = [
+      { name: 'A', type: 'column' },
+      { name: 'B', type: 'column' },
+      { name: 'A', type: 'column', offset: '-1d', compare_of: 0, opacity: 0.35 },
+    ] as Partial<ChartCardSeriesConfig>[];
+    let indexes: number[] = [];
+    (globalThis as { rowsSeen?: (i: number[]) => void }).rowsSeen = (i) => (indexes = i);
+    const custom = '[[[ globalThis.rowsSeen(rows.map((r) => r.seriesIndex)); ]]]';
+    const built = option(three, { modern_tooltip: { custom } });
+    const html = option(three).tooltip.formatter(hover);
+    built.tooltip.formatter(hover);
+    expect(indexes).toEqual([0, 2, 1]);
+    expect(html.indexOf('<span>-1d</span>')).toBeLessThan(html.indexOf('<span>B</span>'));
+    expect(built.series.filter((s: any) => s.id?.startsWith('main-')).map((s: any) => s.id)).toEqual([
+      'main-0',
+      'main-2',
+      'main-1',
+    ]);
+  });
+
   it('a copy whose series is hidden is a row of its own', () => {
     const built = buildChartOption(makeConfig(series), hass, undefined, {
       ...renderData(2),

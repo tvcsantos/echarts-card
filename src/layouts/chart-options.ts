@@ -477,6 +477,27 @@ export interface ComparedSeries {
   opacity?: number;
 }
 
+/**
+ * The positions in `series` of the series in the order they're drawn and listed: each series, then the periods
+ * `compare` draws it again over. The copies come after all the series in the config (they keep their index whether
+ * compared or not), but a copy's column stands beside its series' and its row in the tooltip under it.
+ */
+export function drawOrder(series: Pick<ChartCardSeriesConfig, 'index' | 'compare_of'>[]): number[] {
+  const order: number[] = [];
+  series.forEach((serie, position) => {
+    if (serie.compare_of !== undefined) return;
+    order.push(position);
+    series.forEach((copy, at) => {
+      if (copy.compare_of === serie.index) order.push(at);
+    });
+  });
+  // Copies whose series isn't in the list
+  series.forEach((_, position) => {
+    if (!order.includes(position)) order.push(position);
+  });
+  return order;
+}
+
 /** The compared periods of the chart's series, by their index in the chart: undefined for the others */
 export function comparedSeries(
   config: ChartCardConfig,
@@ -578,7 +599,8 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
 
   // Main series
   const totals = computeStackTotals(config, data);
-  config.series_in_graph.forEach((serie, index) => {
+  drawOrder(config.series_in_graph).forEach((index) => {
+    const serie = config.series_in_graph[index];
     const yAxisIndex = data.seriesYAxisIndex[index] || 0;
     const built = buildTimeseriesSerie(config, hass, serie, {
       id: `main-${index}`,
@@ -767,7 +789,9 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       if (!list.length) return '';
       const x: number = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
       // ECharts only lists the series having a point exactly at `x`, list every serie like a shared tooltip
-      const points = hoveredPoints(config, data, names, x).map(({ index, j, point }): TooltipRow => {
+      const order = drawOrder(config.series_in_graph);
+      const hovered = hoveredPoints(config, data, names, x).sort((a, b) => order.indexOf(a.index) - order.indexOf(b.index));
+      const points = hovered.map(({ index, j, point }): TooltipRow => {
         const serie = config.series_in_graph[index];
         const color = data.colors[index];
         const name = names[index].replace(/\u200b/g, '');
