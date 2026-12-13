@@ -92,12 +92,13 @@ Newest first.
 - Fork: one commit per upstream change, the merge record `47430d4`, then `ffcdc5b` (the reorganisation) and
   `6253b9d` (the main picture). The merge record's message still lists those two as not taken: they were ported after
   it. The reorganisation is upstream's `716d698` (#1285), which came after this range, in 3.0.0-dev.11: it was taken
-  ahead, so that the files line up with upstream's for the next sync.
+  ahead, so that the files line up with upstream's for the next sync. Later `cc948f8`, which downsamples candlesticks
+  and bands (#1274), first left out here, and `484f492`, which fixed the fork's zoom (see Fixed along the way).
 
 #### Ported
 
 - Candlestick header stats: the change starts from the first open, min and max come from the lows and highs (#1273).
-- `downsample` (#1274).
+- `downsample` (#1274). Candlesticks and bands too, in `cc948f8`: they were first left as they were.
 - `show.background: false` (#1275).
 - The `calendar` range_selector preset: a pop-up with dates, sampling and ranges, which synced cards follow (#1276).
 - Range bar: a card with a `range_selector`, a `sync` group and no series drives its group (#1277).
@@ -122,10 +123,12 @@ Newest first.
 
 #### Adapted
 
-- **`downsample`:** done with ECharts' `sampling: 'lttb'`, plus a zoom that leaves out the points outside the window,
-  so zooming in samples again. `points` is accepted but does nothing: ECharts' sampling has no setting for a point
-  count and uses about one point per pixel of the chart's width. Accepting it keeps apexcharts-card configs working.
-  Bands and candlesticks aren't downsampled, because their series would be sampled apart.
+- **`downsample`:** line, area and column series use ECharts' `sampling: 'lttb'`, plus a zoom that leaves out the
+  points outside the window, so zooming in samples again. ECharts' sampling has no setting for a point count and uses
+  about one point per pixel of the chart's width, so `points` doesn't apply to them. ECharts samples only line and bar
+  series, and a band is two stacked series that it would sample apart: the card merges candlesticks and bands itself,
+  as ApexCharts' reducer does upstream, to `points` in the window shown. A zoom, or the brush's selection coming to
+  rest, merges the new window again. Upstream's reducer reads a gap as `0`; the card leaves gaps out of the merge.
 - **Compared periods in the tooltip:** written into the fork's own tooltip HTML, since upstream's change edits
   ApexCharts' tooltip markup.
 - **Toggling, isolating and highlighting a series with its compared periods:** done with ECharts' legend selection and
@@ -140,6 +143,12 @@ Newest first.
   `layouts` (where upstream has `apex-layouts.ts`), `echarts.ts` and `config-templates.ts` in `card`, `time-axis.ts` in
   `data`, `tooltip-date-format.ts` in `interaction`. `echarts-card.ts` stays in `src`, like upstream's
   `apexcharts-card.ts`.
+
+#### Fixed along the way
+
+- A zoom lost when the chart is drawn again (`484f492`). Hiding a series from the header or the legend, or an entity
+  an `EVAL:` reads changing, draws the chart again from the last update, with that update's zoom: a chart zoomed in
+  since then went back out, while the card still showed it as zoomed.
 
 ---
 
