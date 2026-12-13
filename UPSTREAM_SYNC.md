@@ -197,6 +197,7 @@ Newest first.
   also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270), `1b710d1`
   (Esc to reset the zoom), `de39833` (the tooltip's points, #1229) and `606fef1` (fading the other series, #1230),
   also first left out here, and `366dea2` (`dataPointIndex` for `modern_tooltip.custom`, #1254), first missed here.
+  Also `e991c4b`, which fixed the fork's zoom (see Fixed along the way).
 
 #### Ported
 
@@ -263,6 +264,12 @@ Newest first.
   none to give, and the rows and points carry what a tooltip needs. The rest is upstream's: `title`, `time`, `rows`,
   `points`, `hass`, and in each row `seriesIndex`, `dataPointIndex`, `name`, `color`, `value`, `text`, `point` and
   `html`.
+
+#### Fixed along the way
+
+- Zoom on charts that can't zoom (`e991c4b`). A drag on a timeline, or a zoom of the sync group on a timeline, a pie
+  or a chart with a brush, left a zoom-out button that did nothing. Upstream doesn't zoom timelines either. A chart over
+  time without `zoom` now follows its group's zoom, as upstream's docs say every chart does.
 
 ---
 
