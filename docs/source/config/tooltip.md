@@ -5,8 +5,8 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `enabled` | boolean | `true` | `false` shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both |
-| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](main.md#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format` |
-| `custom` | string | | `EVAL:` code giving a function that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
+| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](main.md#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format` |
+| `custom` | string | | [`[[[ ]]]` code](../advanced/javascript.md) that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
 ## Which series show
 
@@ -28,7 +28,7 @@ series:
 
 `custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. It isn't called when no series has a value at that time: there is no tooltip. To only change how values are written, use the series' `float_precision`, `unit` or `show.as_duration`.
 
-The function gets one object with:
+The code gets these values, by name:
 
 | Name | Description |
 | ---- | ----------- |
@@ -72,12 +72,12 @@ series:
       in_tooltip: false
 modern_tooltip:
   custom: |
-    EVAL:({ title, rows, points }) => {
+    [[[
       const bedroom = points.find((p) => p.seriesIndex === 1);
       return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>` +
         rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
           ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
-    }
+    ]]]
 ```
 
 ![A line under a series](../images/tooltip_sub_line.png)
@@ -103,13 +103,13 @@ series:
     offset: -1d
 modern_tooltip:
   custom: |
-    EVAL:({ title, rows, points }) => {
+    [[[
       const [now, before] = [0, 1].map((i) => points.find((p) => p.seriesIndex === i)?.value);
       const change = now != null && before ? ((now - before) / Math.abs(before)) * 100 : undefined;
       return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>` + rows.map((r) => r.html).join('') +
         (change === undefined ? '' :
           `<div class="tooltip-sub">${change >= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday</div>`);
-    }
+    ]]]
 ```
 
 ![The change from yesterday](../images/tooltip_change.png)

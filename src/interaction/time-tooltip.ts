@@ -1,6 +1,6 @@
 import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from '../card/const';
-import { evalString } from '../data/eval-hass';
+import { evalString, isCode } from '../data/eval-hass';
 import { ChartCardConfig } from '../types/types';
 
 // Where `time` is on the page over the plot, the reverse of hoverTime. undefined when the plot doesn't show it
@@ -21,16 +21,16 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
   return config.modern_tooltip?.enabled !== false;
 }
 
-// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or `EVAL:` code giving a function of
-// the time (a Date) and hass. undefined without one: the card's own format then
+// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or code (`[[[ ]]]` or `EVAL:`)
+// giving a function of the time (a Date) and hass. undefined without one: the card's own format then
 export function tooltipTimeFormatter(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
 ): ((time: number) => string) | undefined {
   const format = config.modern_tooltip?.time_format;
   if (!format) return undefined;
-  if (!format.trim().startsWith('EVAL:')) return (time) => moment(time).format(format);
-  const fn = evalString(format, hass as HomeAssistant) as (time: Date, hass: HomeAssistant | undefined) => unknown;
+  if (!isCode(format)) return (time) => moment(time).format(format);
+  const fn = evalString(format, hass as HomeAssistant, 'time') as (time: Date, hass: HomeAssistant | undefined) => unknown;
   return (time) => String(fn(new Date(time), hass));
 }
 

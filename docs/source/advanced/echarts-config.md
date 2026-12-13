@@ -32,23 +32,11 @@ echarts_config:
     splitNumber: 3
 ```
 
-Some options in ECharts can take a javascript function as an argument. To make this possible, you'll have to prefix your function with `EVAL:`. The ECharts API is available as the global `echarts` object (eg. `new echarts.graphic.LinearGradient(...)`).
+## JavaScript code: `[[[ ]]]`
 
-:warning: While using this `EVAL:` feature, there is no safeguard so use at your own risk.
+Some options in ECharts take a javascript function. Write JavaScript code between `[[[` and `]]]`: what it returns becomes the value of the option, so return a function. It can read `hass`, `states` and `user`, see [JavaScript code](javascript.md). The ECharts API is available as the global `echarts` object (eg. `new echarts.graphic.LinearGradient(...)`).
 
-Here is an example:
-
-```yaml
-echarts_config:
-  yAxis:
-    axisLabel:
-      formatter: |
-        EVAL:function(value) {
-          return "42";
-        }
-```
-
-The code after `EVAL:` can use `hass` to read the state of any entity, like in `transform`. In a function, `hass` always holds the current states, each time ECharts calls the function.
+:warning: There is no safeguard around this code, so use it at your own risk.
 
 For example, to show the labels of the y-axis as a percentage of a capacity that another entity holds:
 
@@ -57,11 +45,14 @@ yaxis:
   - echarts_config:
       axisLabel:
         formatter: |
-          EVAL:function(value) {
-            const capacity = parseFloat(hass.states['sensor.battery_capacity'].state);
-            return `${Math.round(value / capacity * 100)} %`;
-          }
+          [[[
+            return (value) => {
+              const capacity = parseFloat(states['sensor.battery_capacity'].state);
+              return `${Math.round(value / capacity * 100)} %`;
+            };
+          ]]]
 ```
 
-- The card follows the entities your functions read with `hass.states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
-- `EVAL:` code that isn't a function runs once, when the card loads, and Home Assistant may not have passed the states to the card yet: there, `hass.states` is `undefined`. Use `hass` inside a function.
+- The card follows the entities your functions read with `states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
+- The code runs when the chart is drawn, and again when an entity it read changes: the chart is then drawn anew with its new result.
+- `EVAL:` followed by a JavaScript expression still works, but is deprecated: see [From `EVAL:` to `[[[ ]]]`](eval-migration.md).

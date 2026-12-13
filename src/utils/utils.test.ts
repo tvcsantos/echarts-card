@@ -87,6 +87,19 @@ describe('evalConfig', () => {
     expect(result.yAxis[1].axisLabel.formatter(21)).toBe(42);
     expect(result.title).toEqual({ text: null });
   });
+
+  it('takes what a [[[ ]]] body returns, like button-card', () => {
+    const hass = { states: { 'sensor.daylight': { state: '7' } } } as unknown as Parameters<typeof evalConfig>[1];
+    const result: any = evalConfig(
+      {
+        max: "[[[ return parseFloat(states['sensor.daylight'].state) * 2; ]]]",
+        axisLabel: { formatter: '[[[ return (v) => v + " h"; ]]]' },
+      },
+      hass,
+    );
+    expect(result.max).toBe(14);
+    expect(result.axisLabel.formatter(3)).toBe('3 h');
+  });
 });
 
 describe('myFormatNumber', () => {

@@ -92,9 +92,9 @@ export interface ChartCardSyncExtConfig {
 export interface ChartCardModernTooltipExtConfig {
   // Unset: on in charts over time; false gives ECharts' own tooltip
   enabled?: boolean;
-  // The time in its title: a moment format, or EVAL: a function of the time and hass
+  // The time in its title: a moment format, or code: a function of the time and hass
   time_format?: string;
-  // EVAL: a function of the series at that time (see TooltipContext) giving the tooltip's HTML
+  // Code: a function of the series at that time (see TooltipContext) giving the tooltip's HTML
   custom?: string;
 }
 
@@ -134,7 +134,7 @@ export interface ChartCardRangePresetExtConfig {
   range_label?: string;
   // How far the arrows move this preset
   step?: string;
-  // `EVAL:` code: (start, end, hass) => true for a window the arrows pass over
+  // Code: (start, end, hass) => true for a window the arrows pass over
   skip?: string;
   // How many steps the arrows can go past now, into the future
   max?: number;

@@ -43,6 +43,12 @@ describe('tooltipTimeFormatter', () => {
     const hass = { x: 'h' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
     expect(tooltipTimeFormatter(config, hass)?.(time)).toBe('14h');
   });
+
+  it('runs a [[[ ]]] body with the time and hass', () => {
+    const config = { modern_tooltip: { time_format: '[[[ return time.getHours() + hass.x; ]]]' } } as ChartCardConfig;
+    const hass = { x: 'h' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
+    expect(tooltipTimeFormatter(config, hass)?.(time)).toBe('14h');
+  });
 });
 
 describe('placeTooltip', () => {

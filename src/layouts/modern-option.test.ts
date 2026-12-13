@@ -226,6 +226,14 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
     expect(rest).toEqual(['A', '12,12']);
   });
 
+  it('runs a [[[ ]]] body with title, rows, points, time and hass by name', () => {
+    const custom = "[[[ return `${title}|${rows.map((r) => r.name).join()}|${points.length}|${time.getTime()}|${!!hass}`; ]]]";
+    const html = option([{ name: 'A' }, { name: 'B' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);
+    const [title, ...rest] = html.split('|');
+    expect(title).toContain('01:00');
+    expect(rest).toEqual(['A,B', '2', String(START + H), 'true']);
+  });
+
   it("gives each row its series' index and its point's index in the series, as apexcharts-card does", () => {
     const custom = 'EVAL:({ points }) => points.map((p) => `${p.seriesIndex}:${p.dataPointIndex}:${p.point[1]}`).join()';
     const html = option([{ name: 'A' }, { name: 'B' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);

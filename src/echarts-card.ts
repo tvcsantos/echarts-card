@@ -59,7 +59,8 @@ import {
   TimelineRowData,
   zoomable,
 } from './layouts/chart-options';
-import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './data/eval-hass';
+import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
+import { hasCode, resolveCode } from './data/code-config';
 import { historyState, legendStates, rawState } from './series/series-state';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
@@ -182,7 +183,7 @@ declare global {
   }
 }
 
-// Exposed so that `EVAL:` functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
+// Exposed so that functions in `echarts_config` can use the ECharts API (eg. echarts.graphic.LinearGradient)
 if (!('echarts' in globalThis)) Object.assign(globalThis, { echarts });
 
 // Whether a tap, hold or double tap does something
@@ -207,6 +208,9 @@ function historyMinMax(graph: GraphEntry | undefined): MinMax {
 // Purges the history cache as the card loads; the series wait for it before reading the cache
 historyCache();
 
+// `EVAL:` is deprecated: said once per page, not on each edit of the config
+let evalWarned = false;
+
 @customElement('echarts-card')
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 class ChartsCard extends LitElement {
@@ -222,8 +226,18 @@ class ChartsCard extends LitElement {
 
   @property({ type: Boolean }) private _updating = false;
 
-  // The `hass` of the `EVAL:` code, and the entities it read
+  // The `hass` of the code of the card's own options (`[[[ ]]]` or `EVAL:`), and the entities it read
   private _evalHass?: TrackedHass;
+  // The `echarts_config`s as written: their code runs each time the chart is built (see _runEChartsConfig)
+  private _echartsSource: {
+    main?: unknown;
+    brush?: unknown;
+    axes?: unknown[];
+    series?: unknown[];
+  } = {};
+  // The entities the `echarts_config` code read when it ran, and the hass of the functions it gave
+  private _echartsRead = new Set<string>();
+  private _echartsTracked: TrackedHass[] = [];
 
   // What one of those entities changing during an update left to do after it: draw the chart again, or update
   // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
@@ -317,6 +331,12 @@ class ChartsCard extends LitElement {
   @property({ attribute: false }) _lastUpdated: Date = new Date();
 
   @property({ type: Boolean }) private _warning = false;
+  // `[[[ ]]]` code in the config (see code-config.ts): a config waiting for hass to run it, the entities it read,
+  // the config it gave, and its mistake, shown in the card
+  private _waitingConfig?: ChartCardExternalConfig;
+  private _codeRead = new Set<string>();
+  private _codeResolved?: string;
+  @property() private _codeError?: string;
 
   @property({ attribute: false }) private _legendItems: LegendItem[] = [];
 
@@ -496,6 +516,26 @@ class ChartsCard extends LitElement {
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
+    // A config whose `[[[ ]]]` code waited for the states, or read an entity that changed and now gives another
+    // config: read it again. Its _rebuild sets this hass again.
+    if (this._waitingConfig) {
+      this._setConfigWithCode(this._waitingConfig);
+      return;
+    }
+    if (this._givenConfig && trackedEntityChanged(this._codeRead, previousStates, hass.states)) {
+      let changed = true;
+      try {
+        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass);
+        this._codeRead = resolved.read;
+        changed = JSON.stringify(resolved.config) !== this._codeResolved;
+      } catch {
+        // setConfig shows the mistake
+      }
+      if (changed) {
+        this._setConfigWithCode(this._givenConfig);
+        return;
+      }
+    }
     // The presets' labels follow the language, known once hass is (it isn't yet at setConfig)
     const rangeLang = getLang(this._config ?? (this._rawConfig as ChartCardConfig | undefined), hass);
     if (this._rawConfig?.range_selector && this._rangeSelector && rangeLang !== this._rangeSelectorLang) {
@@ -556,14 +596,19 @@ class ChartsCard extends LitElement {
         this._updateAfterDelay();
       }
     }
-    if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
+    const changed = (tracked?: TrackedHass) =>
+      !!tracked && trackedEntityChanged(tracked.entities, previousStates, hass.states);
+    if (this._chart && trackedEntityChanged(this._echartsRead, previousStates, hass.states)) {
+      // The `echarts_config` code read an entity that changed: it runs again, in a new chart
+      this._rebuildKeepingHeight();
+    } else if (changed(this._evalHass) || this._echartsTracked.some(changed)) {
       // A bound that is a function or reads an entity changes with the states
       const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
       // So does a color_threshold value that reads an entity or is a function
       const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
       // And the now marker, set by the update
-      const now = [this._config?.now?.label, this._config?.now?.color].some((v) => v?.trim().startsWith('EVAL:'));
+      const now = [this._config?.now?.label, this._config?.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
@@ -634,7 +679,21 @@ class ChartsCard extends LitElement {
     }
   }
 
-  public setConfig(config: ChartCardExternalConfig) {
+  // setConfig, outside of Home Assistant's call: a mistake shows in the card. Tried again on the next states.
+  private _setConfigWithCode(config: ChartCardExternalConfig) {
+    try {
+      this.setConfig(config);
+      this._codeError = undefined;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message !== this._codeError) log(e);
+      this._codeError = message;
+      this._waitingConfig = config;
+    }
+  }
+
+  // A copy of the config with its templates merged
+  private _prepareConfig(config: ChartCardExternalConfig): ChartCardExternalConfig {
     // `entities` is the old name of `series`
     let configDup: ChartCardExternalConfig & { entities?: ChartCardSeriesExternalConfig[] } = JSON.parse(
       JSON.stringify(config),
@@ -643,13 +702,38 @@ class ChartsCard extends LitElement {
       configDup.series = configDup.entities;
       delete configDup.entities;
     }
+    if (configDup.config_templates) {
+      configDup.config_templates =
+        configDup.config_templates && Array.isArray(configDup.config_templates)
+          ? configDup.config_templates
+          : [configDup.config_templates];
+      configDup = mergeConfigTemplates(getLovelace(), configDup);
+    }
+    return configDup;
+  }
+
+  public setConfig(config: ChartCardExternalConfig) {
+    this._waitingConfig = undefined;
+    this._codeError = undefined;
+    this._codeRead = new Set();
+    this._codeResolved = undefined;
     try {
-      if (configDup.config_templates) {
-        configDup.config_templates =
-          configDup.config_templates && Array.isArray(configDup.config_templates)
-            ? configDup.config_templates
-            : [configDup.config_templates];
-        configDup = mergeConfigTemplates(getLovelace(), configDup);
+      let configDup = this._prepareConfig(config);
+      if (!evalWarned && usesEval(configDup)) {
+        evalWarned = true;
+        console.warn('echarts-card: `EVAL:` is deprecated, use `[[[ ]]]` like button-card instead');
+      }
+      const code = hasCode(configDup);
+      // Its `[[[ ]]]` code may read the states: the config waits for them
+      if (code && !this._hass) {
+        this._waitingConfig = config;
+        return;
+      }
+      if (code) {
+        const resolved = resolveCode(configDup, () => this._hass);
+        configDup = resolved.config;
+        this._codeRead = resolved.read;
+        this._codeResolved = JSON.stringify(configDup);
       }
       checkNoApexConfig(configDup);
       removeNullTooltipDateFormat(configDup);
@@ -706,7 +790,7 @@ class ChartsCard extends LitElement {
       }
       this._givenConfig = config;
     } catch (e) {
-      throw new Error(`/// echarts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
+      throw new Error(`echarts-card v${pjson.version}: ${e instanceof Error ? e.message : e}`);
     }
     // Statistics without an entity are looked up again: one may have been imported since
     this._statisticEntities = {};
@@ -732,7 +816,7 @@ class ChartsCard extends LitElement {
     this._rangeSkip = undefined;
     if (!code || !this._evalHass) return;
     try {
-      this._rangeSkip = evalString(code, this._evalHass.hass) as typeof this._rangeSkip;
+      this._rangeSkip = evalString(code, this._evalHass.hass, 'start, end') as typeof this._rangeSkip;
     } catch (e) {
       log(e);
     }
@@ -906,7 +990,7 @@ class ChartsCard extends LitElement {
           throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
         }
       }
-      // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
+      // Code (`[[[ ]]]` or `EVAL:`) reads the card's hass of the moment it runs, even if the card has none yet.
       const evalHass = liveHass(() => this._hass);
       this._evalHass = evalHass;
       this._yAxisConfig = this._generateYAxisConfig(this._config);
@@ -922,16 +1006,46 @@ class ChartsCard extends LitElement {
           ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`)
           : undefined,
       );
-      // Evaluate the `EVAL:` values once, they are reused on every update
-      const evalOptions = <T>(options: T): T => evalConfig(options, evalHass.hass);
-      if (config.echarts_config) config.echarts_config = evalOptions(config.echarts_config);
-      if (config.brush?.echarts_config) config.brush.echarts_config = evalOptions(config.brush.echarts_config);
-      config.yaxis?.forEach((yaxis) => {
-        if (yaxis.echarts_config) yaxis.echarts_config = evalOptions(yaxis.echarts_config);
+      this._echartsSource = {
+        main: config.echarts_config,
+        brush: config.brush?.echarts_config,
+        axes: config.yaxis?.map((yaxis) => yaxis.echarts_config),
+        series: config.series.map((serie) => serie.echarts_config),
+      };
+      this._echartsRead = new Set();
+      this._echartsTracked = [];
+      // Its mistakes show as the card's error. Without hass, the code waits for the chart: it may read the states.
+      if (this._hass) this._runEChartsConfig(config, true);
+    }
+  }
+
+  // Runs the code of the `echarts_config`s with the states of now: their results are reused on every update
+  private _runEChartsConfig(config: ChartCardConfig, strict: boolean) {
+    const run = (options: unknown) => {
+      const tracked = liveHass(() => this._hass);
+      const value = options === undefined ? undefined : evalConfig(options, tracked.hass);
+      return { value, read: new Set(tracked.entities), tracked };
+    };
+    try {
+      const main = run(this._echartsSource.main);
+      const brush = run(this._echartsSource.brush);
+      const axes = (this._echartsSource.axes ?? []).map(run);
+      const series = (this._echartsSource.series ?? []).map(run);
+      if (main.value) config.echarts_config = main.value;
+      if (brush.value && config.brush) config.brush.echarts_config = brush.value;
+      axes.forEach((axis, index) => {
+        const yaxis = config.yaxis?.[index];
+        if (yaxis && axis.value) yaxis.echarts_config = axis.value;
       });
-      config.series.forEach((serie) => {
-        if (serie.echarts_config) serie.echarts_config = evalOptions(serie.echarts_config);
+      series.forEach((serie, index) => {
+        if (serie.value) config.series[index].echarts_config = serie.value;
       });
+      const runs = [main, brush, ...axes, ...series];
+      this._echartsRead = new Set(runs.flatMap((r) => [...r.read]));
+      this._echartsTracked = runs.map((r) => r.tracked);
+    } catch (e) {
+      if (strict) throw e;
+      log(e);
     }
   }
 
@@ -1183,6 +1297,13 @@ class ChartsCard extends LitElement {
   }
 
   protected render(): TemplateResult {
+    if (this._codeError) {
+      // setConfig's message names the card and its version: the title does
+      const message = this._codeError.replace(/^echarts-card v\S+: /, '');
+      return html`<ha-card>
+        <ha-alert alert-type="warning" .title=${`echarts-card v${pjson.version}`}>${message}</ha-alert>
+      </ha-card>`;
+    }
     if (!this._config || !this._hass) return html``;
     // Until the recorder says whether the statistics without an entity exist
     if (this._statisticLookups.size > 0) return html``;
@@ -1955,6 +2076,7 @@ class ChartsCard extends LitElement {
     const graph = this.shadowRoot?.querySelector('#graph') as HTMLElement | null;
     if (!this._chart && graph && this._config) {
       this._loaded = true;
+      this._runEChartsConfig(this._config, false);
       this._applyHeight(graph);
       this._chart = echarts.init(graph, undefined, { renderer: 'svg' });
       this._chart.on('datazoom', () => this._onBrushZoom());
@@ -2982,8 +3104,8 @@ class ChartsCard extends LitElement {
       const hass = this._evalHass.hass;
       return {
         x: now.getTime(),
-        color: computeColor(evalText(color, hass, new Date(real)) || 'var(--primary-color)', this),
-        label: evalText(label, hass, new Date(real)),
+        color: computeColor(evalText(color, hass, 'now', new Date(real)) || 'var(--primary-color)', this),
+        label: evalText(label, hass, 'now', new Date(real)),
       };
     }
     return undefined;

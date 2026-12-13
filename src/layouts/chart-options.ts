@@ -429,8 +429,8 @@ export interface TooltipRow {
 }
 
 /**
- * `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time that returns the tooltip's
- * HTML. undefined without it, or when it returns nothing or fails: the usual tooltip then
+ * `modern_tooltip.custom`: code (`[[[ ]]]` or `EVAL:`) giving a function of the series at the hovered time that returns
+ * the tooltip's HTML. undefined without it, or when it returns nothing or fails: the usual tooltip then
  */
 export function customTooltip(
   config: ChartCardConfig,
@@ -440,7 +440,7 @@ export function customTooltip(
   if (!code) return undefined;
   let fn: (context: unknown) => unknown;
   try {
-    fn = evalString(code, hass as HomeAssistant) as (context: unknown) => unknown;
+    fn = evalString(code, hass as HomeAssistant, '{ time, title, rows, points }') as (context: unknown) => unknown;
   } catch (e) {
     console.error('echarts-card: modern_tooltip.custom failed', e);
     return undefined;
@@ -1932,13 +1932,13 @@ export function mergeEChartsConfig(target: any, source: any): any {
 }
 
 /**
- * Returns a copy of an `echarts_config` with its `EVAL:` strings replaced by their result. The card calls it once per
- * config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are taken as they are and
- * never walked into.
+ * Returns a copy of an `echarts_config` with its code (`[[[ ]]]` or `EVAL:`) replaced by its result. The card calls it
+ * each time it builds the chart (see `_runEChartsConfig`): the results of the code (functions, or any object the code
+ * returns) are taken as they are and never walked into.
  * A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the card's or
  * ECharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is kept, so that the other
  * values keep their position (and a `null` item leaves the generated one as it is, see `mergeEChartsConfig()`).
- * The code of `EVAL:` can read `hass` (see `liveHass()`).
+ * The code can read `hass` (see `liveHass()`).
  */
 export function evalConfig<T>(config: T, hass?: HomeAssistant): T {
   return evalValue(config, hass) as T;

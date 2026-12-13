@@ -15,10 +15,10 @@
 | `grid.show: false` | `echarts_config: { yAxis: { splitLine: { show: false } } }` |
 | `xaxis.labels.show: false` | `echarts_config: { xAxis: { axisLabel: { show: false } } }` |
 | `yaxis.tickAmount: 4` | `yaxis: [{ echarts_config: { splitNumber: 4 } }]` |
-| `yaxis.labels.formatter` | `yaxis: [{ echarts_config: { axisLabel: { formatter: 'EVAL:...' } } }]` |
+| `yaxis.labels.formatter` | `yaxis: [{ echarts_config: { axisLabel: { formatter: '[[[ return (value) => ...; ]]]' } } }]` |
 | `tooltip.enabled: false` | `echarts_config: { tooltip: { show: false } }` |
 | `tooltip.x.format: 'dd MMM HH:mm'` | `tooltip_date_format: { day: 2-digit, month: short, hour: 2-digit, minute: 2-digit, hourCycle: h23 }` (main option, see [tooltip_date_format](../config/tooltip.md#tooltip_date_format-option)). The locale decides the order and punctuation (`Dec 04, 14:00` in English, `04 de dez., 14:00` in Portuguese). Without `hourCycle`, the time follows `hours_12` |
 | `annotations.xaxis` / `annotations.yaxis` | `markLine` / `markArea` in the `echarts_config` of a series |
-| `fill.type: gradient` | `areaStyle.color` with `EVAL:new echarts.graphic.LinearGradient(...)` in the `echarts_config` of a series |
+| `fill.type: gradient` | `areaStyle.color` with `[[[ return new echarts.graphic.LinearGradient(...); ]]]` in the `echarts_config` of a series |
 
 If you get stuck while migrating, ask in the [ECharts Card topic](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376) on the Home Assistant Community forum.

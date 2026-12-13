@@ -43,6 +43,8 @@ nav = [
     { "Data generator" = "advanced/data-generator.md" },
     { "ECharts options" = "advanced/echarts-config.md" },
     { "Migrating from apexcharts-card" = "advanced/migrating.md" },
+    { "JavaScript code" = "advanced/javascript.md" },
+    { "From EVAL: to [[[ ]]]" = "advanced/eval-migration.md" },
     { "Configuration templates" = "advanced/templates.md" },
   ] },
   { "Examples" = [
