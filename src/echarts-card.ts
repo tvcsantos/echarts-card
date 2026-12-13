@@ -1185,8 +1185,8 @@ class ChartsCard extends LitElement {
       'no-background': this._config.show?.background === false,
       'range-bar': rangeBar,
     };
-    // The modern layout puts the legend at the top, like the minimal one; none when the header is the legend
-    const legendOnTop = this._config.layout === 'minimal' || this._config.layout === 'modern';
+    // The minimal layout puts the legend at the top (the modern one has none)
+    const legendOnTop = this._config.layout === 'minimal';
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
 
@@ -1218,10 +1218,11 @@ class ChartsCard extends LitElement {
   }
 
   private _renderLegend(): TemplateResult {
-    if (!this._legendItems.length || (this._config && headerIsLegend(this._config))) return html``;
+    // The modern layout has no legend: the header names the series. `echarts_config.legend.show: true` gives the
+    // ECharts legend instead, in any layout
+    if (!this._legendItems.length || this._config?.layout === 'modern') return html``;
     const classes: ClassInfo = {
-      top: this._config?.layout === 'minimal' || this._config?.layout === 'modern',
-      modern: this._config?.layout === 'modern',
+      top: this._config?.layout === 'minimal',
     };
     return html`
       <div id="legend" class=${classMap(classes)}>

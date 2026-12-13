@@ -189,10 +189,6 @@ export const stylesCard: CSSResultGroup = css`
   #legend.top {
     padding: 4px 12px 0px;
   }
-  /* layout: modern: on the left, like the header */
-  #legend.modern {
-    justify-content: flex-start;
-  }
   .legend__item {
     display: inline-flex;
     align-items: center;
