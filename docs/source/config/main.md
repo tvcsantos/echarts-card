@@ -42,6 +42,7 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | `zoom` | boolean | | A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right (or <kbd>Esc</kbd>) zooms back out. On by default with the `modern` layout, but not with a [brush](brush.md), which already zooms the chart. `false` turns it off, `true` turns it on with the other layouts. Only for charts over time: not for `chart_type: timeline`, `pie`, `donut` or `radialBar` |
 | `downsample` | boolean or object | `false` | Draws fewer points for series with many of them, and their detail again when you zoom in. See [downsample](downsample.md) |
 | `sync` | object | | Cards of the same group share the hovered time, the range selector and the zoom. See [sync](sync.md) |
+| `chart_id` | string | | Names the chart for [buttons of other cards](actions.md#hide-or-show-series-from-another-card) that hide or show its series. Several charts can share it |
 | `energy_date_selection` | boolean or object | | `true`: the chart shows the period picked in Home Assistant's energy date picker of the dashboard. See [energy_date_selection](energy-date.md) |
 
 ## Main `show` Options

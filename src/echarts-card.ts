@@ -115,7 +115,8 @@ import { stubConfig } from './card/stub-config';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { headerIsLegend } from './layouts/modern';
-import { gestureAction, ISOLATE_SERIES, TOGGLE_SERIES } from './series/series-toggle';
+import { gestureAction, HIDE_SERIES, ISOLATE_SERIES, SHOW_SERIES, TOGGLE_SERIES } from './series/series-toggle';
+import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { spanDates } from './data/span';
 import { createCheckers } from 'ts-interface-checker';
@@ -365,6 +366,9 @@ class ChartsCard extends LitElement {
 
   // `sync`: what the other cards of the group tell this one (see sync.ts)
   private _leaveSync?: () => void;
+
+  // Buttons of other cards that hide or show series (see series-command.ts)
+  private _leaveCommands?: () => void;
   // `sync.follow`: what the group gave last, applied again to a new config
   private _followed?: { group: string; value: Parameters<SyncMember['range']>[0] };
 
@@ -444,6 +448,7 @@ class ChartsCard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
+    this._leaveCommands = joinCommands(() => this._seriesChart());
     if (this._config && this._hass && !this._loaded) {
       this._initialLoad();
     } else if (this._config && this._hass && this._chart && !this._config.update_interval) {
@@ -464,6 +469,7 @@ class ChartsCard extends LitElement {
   }
 
   disconnectedCallback() {
+    this._leaveCommands?.();
     this._stopInterval();
     this._energyUnsub?.();
     this._energyUnsub = undefined;
@@ -1596,6 +1602,28 @@ class ChartsCard extends LitElement {
     others
       .filter((n) => !shown(n) === isolated)
       .forEach((n) => this._chart?.dispatchAction({ type: isolated ? 'legendSelect' : 'legendUnSelect', name: n }));
+  }
+
+  // Hides the series named, or shows them again: only those that aren't already
+  private _setSeriesHidden(names: string[], hidden: boolean) {
+    names
+      .filter((n) => (this._legendSelected[n] === false) !== hidden)
+      .forEach((n) => this._chart?.dispatchAction({ type: hidden ? 'legendUnSelect' : 'legendSelect', name: n }));
+  }
+
+  // For the buttons of other cards. While a new config loads, the chart still has the series of the old one
+  private _seriesChart(): SeriesChart | undefined {
+    const config = this._swap?.config ?? this._config;
+    if (!this._chart || !config) return undefined;
+    const names = getSeriesNames(config, this._hass);
+    return {
+      chartId: config.chart_id,
+      series: config.series_in_graph,
+      chart: {
+        hidden: (index) => this._legendSelected[names[index]] === false,
+        setHidden: (indices, hidden) => this._setSeriesHidden(indices.map((index) => names[index]), hidden),
+      },
+    };
   }
 
   // `companions`: the series' compared periods, highlighted with it
@@ -3421,12 +3449,13 @@ class ChartsCard extends LitElement {
     // The card's own actions: `toggle-series` hides the series in the chart, or shows it again; `isolate-series`
     // shows only that series, or every series again
     const own = gestureAction(actions, action)?.action;
-    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES) {
+    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES || own === SHOW_SERIES || own === HIDE_SERIES) {
       if (chartName !== undefined) {
         // The series' compared periods go with it
         const compared = this._comparedInChart(index);
         if (own === TOGGLE_SERIES) this._toggleSeries(chartName, compared);
-        else this._isolateSeries(chartName, compared);
+        else if (own === ISOLATE_SERIES) this._isolateSeries(chartName, compared);
+        else this._setSeriesHidden([chartName, ...compared], own === HIDE_SERIES);
       }
       return;
     }

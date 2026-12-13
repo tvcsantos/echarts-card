@@ -205,7 +205,12 @@ export const configForm = {
       required: true,
       selector: list(
         // A field without a label that shows nothing in the dialog, for the second line of the entry in the list
-        [{ name: 'summary', selector: { constant: { value: '', label: '' } }, display: seriesSummary }, ...seriesFields],
+        [
+          { name: 'summary', selector: { constant: { value: '', label: '' } }, display: seriesSummary },
+          ...seriesFields,
+          // Not in all_series_config: every series would get the same
+          { name: 'id', selector: text },
+        ],
         'entity',
         'summary',
       ),
@@ -315,6 +320,7 @@ export const configForm = {
       { name: 'tooltip', selector: boolean, default: true },
       { name: 'follow', selector: boolean },
     ]),
+    { name: 'chart_id', selector: text },
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
     { name: 'layout', selector: select('modern', 'classic', 'minimal') },
@@ -366,7 +372,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
     ],
   },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
-  { id: 'advanced', fields: ['config_templates', 'experimental', 'echarts_config'] },
+  { id: 'advanced', fields: ['chart_id', 'config_templates', 'experimental', 'echarts_config'] },
 ];
 
 export const NOT_IN_FORM = [

@@ -4,6 +4,8 @@ import { ActionConfig, ActionsConfig } from '../types/types-config';
 export const TOGGLE_SERIES = 'toggle-series';
 // Shows only that series in the chart, or every series again when it already is the only one shown
 export const ISOLATE_SERIES = 'isolate-series';
+export const SHOW_SERIES = 'show-series';
+export const HIDE_SERIES = 'hide-series';
 
 export type Gesture = 'tap' | 'hold' | 'double_tap';
 
