@@ -2,7 +2,7 @@
 
 4.0.0 changes the look of every card that doesn't set its own: the `modern` layout, the header with the states of the series, and a new tooltip are now the defaults. A few options changed too. Most cards keep working as they are, they just look different.
 
-This page lists what changes, what to do before and after updating, and how to get the v3 look back. Coming from `apexcharts-card`? See [Migrating from apexcharts-card](advanced/migrating.md) first.
+This page lists what changes, what to do before and after updating, and how to get the v3 look back. Coming from `apexcharts-card`? See [Migrating from apexcharts-card](../advanced/migrating.md) first.
 
 ## Before you update
 
@@ -15,13 +15,13 @@ This page lists what changes, what to do before and after updating, and how to g
 
 ### The `modern` layout is the default
 
-A card without `layout` uses the new [`modern` layout](config/layouts.md): the look of Home Assistant's own charts, thin lines, areas that fade out, no legend (the header names the series), and [zoom](config/main.md) on by default.
+A card without `layout` uses the new [`modern` layout](../config/layouts.md): the look of Home Assistant's own charts, thin lines, areas that fade out, no legend (the header names the series), and [zoom](../config/main.md) on by default.
 
 To keep the previous look, set `layout: classic`. `layout: default` still works and gives the same look.
 
 ### The header is shown, with colored states
 
-[`header`](config/header.md) `show`, `show_states` and `colorize_states` now default to `true`: every card shows its header, with the state of each series in its color. Set them to `false` to get the previous header (or no header) back:
+[`header`](../config/header.md) `show`, `show_states` and `colorize_states` now default to `true`: every card shows its header, with the state of each series in its color. Set them to `false` to get the previous header (or no header) back:
 
 ```yaml
 header:
@@ -32,7 +32,7 @@ The title also looks like the title of Home Assistant's Heading card now. Themes
 
 ### A new tooltip
 
-The tooltip of a chart over time shows every series at the time under the mouse, and replaces ECharts' own tooltip, which only lists the series having a point at that time. See [tooltip](config/tooltip.md).
+The tooltip of a chart over time shows every series at the time under the mouse, and replaces ECharts' own tooltip, which only lists the series having a point at that time. See [tooltip](../config/tooltip.md).
 
 A `tooltip.formatter` in `echarts_config` still replaces it. To keep ECharts' own tooltip on any other chart:
 
@@ -45,13 +45,13 @@ modern_tooltip:
 
 ### `experimental` is no longer needed
 
-[`color_threshold`](config/color-threshold.md), [`brush`](config/brush.md) and [`hidden_by_default`](config/series.md#series-show-options) work without their `experimental` flag, which is ignored. You can remove the `experimental` block.
+[`color_threshold`](../config/color-threshold.md), [`brush`](../config/brush.md) and [`hidden_by_default`](../config/series.md#series-show-options) work without their `experimental` flag, which is ignored. You can remove the `experimental` block.
 
 Check the cards that had these options **without** the flag: v3 ignored them, v4 applies them. A series with `color_threshold` gets its colors, a series with `show.in_brush: true` adds a brush to the card, and a series with `show.hidden_by_default: true` starts hidden. Remove the options you don't want.
 
 ### Charts go further back than the history
 
-A chart that starts before Home Assistant's history (10 days by default) was empty until there. It now shows the hourly statistics of the entity instead, see [Older than the history](config/statistics.md#older-than-the-history). The values computed over the whole chart, like the average or the minimum in the header, count that part too. To keep a chart on the history only, shorten its `graph_span`.
+A chart that starts before Home Assistant's history (10 days by default) was empty until there. It now shows the hourly statistics of the entity instead, see [Older than the history](../config/statistics.md#older-than-the-history). The values computed over the whole chart, like the average or the minimum in the header, count that part too. To keep a chart on the history only, shorten its `graph_span`.
 
 ### `EVAL:` is deprecated
 
@@ -59,7 +59,7 @@ A chart that starts before Home Assistant's history (10 days by default) was emp
 
 ## Getting the v3 look back
 
-To get the v3 look on all your cards, define a [config template](advanced/templates.md) in your dashboard (in the raw configuration editor, or in your dashboard's YAML file):
+To get the v3 look on all your cards, define a [config template](../advanced/templates.md) in your dashboard (in the raw configuration editor, or in your dashboard's YAML file):
 
 ```yaml
 echarts_card_templates:
@@ -98,19 +98,19 @@ JavaScript code in the card's options is now written between `[[[` and `]]]`, li
 
 - **Use `return`.** `EVAL:` took an expression; `[[[ ]]]` is a block of code, and what it gives back is what follows `return`.
 - **In the card's own options, write only the body of the function.** The card calls it with its arguments, under fixed names (see the table below).
-- **`hass`, `states` and `user` are always there**, in every `[[[ ]]]`: `states['sensor.x']` is shorter than `hass.states['sensor.x']`. See [JavaScript code](advanced/javascript.md) for everything each option gives.
+- **`hass`, `states` and `user` are always there**, in every `[[[ ]]]`: `states['sensor.x']` is shorter than `hass.states['sensor.x']`. See [JavaScript code](../advanced/javascript.md) for everything each option gives.
 - **In `echarts_config`, return the value of the option.** For an option that takes a function, return the function.
 
 ### The card's own options
 
 | Option | Names you can use | Before | After |
 |--------|-------------------|--------|-------|
-| [`yaxis`](config/yaxis.md) `min` / `max` | `value` | `EVAL:function(max) { return Math.min(max, 200); }` | `[[[ return Math.min(value, 200); ]]]` |
-| [`color_threshold`](config/color-threshold.md) `value` | `min`, `max` | `EVAL:function (min, max) { return (min + max) / 2; }` | `[[[ return (min + max) / 2; ]]]` |
-| [`now`](config/now.md) `label` / `color` | `now` | `` EVAL:(now, hass) => `Now ${now.getHours()}h` `` | `` [[[ return `Now ${now.getHours()}h`; ]]] `` |
-| [`modern_tooltip`](config/tooltip.md) `time_format` | `time` | `EVAL:(time) => time.toLocaleTimeString()` | `[[[ return time.toLocaleTimeString(); ]]]` |
-| [`modern_tooltip`](config/tooltip.md) `custom` | `title`, `rows`, `points`, `time` | `EVAL:({ title, rows }) => title + rows.length` | `[[[ return title + rows.length; ]]]` |
-| [`range_selector`](config/range-selector.md) `skip` / `range_label` | `start`, `end` | `EVAL:(start) => start.getDay() === 0` | `[[[ return start.getDay() === 0; ]]]` |
+| [`yaxis`](../config/yaxis.md) `min` / `max` | `value` | `EVAL:function(max) { return Math.min(max, 200); }` | `[[[ return Math.min(value, 200); ]]]` |
+| [`color_threshold`](../config/color-threshold.md) `value` | `min`, `max` | `EVAL:function (min, max) { return (min + max) / 2; }` | `[[[ return (min + max) / 2; ]]]` |
+| [`now`](../config/now.md) `label` / `color` | `now` | `` EVAL:(now, hass) => `Now ${now.getHours()}h` `` | `` [[[ return `Now ${now.getHours()}h`; ]]] `` |
+| [`modern_tooltip`](../config/tooltip.md) `time_format` | `time` | `EVAL:(time) => time.toLocaleTimeString()` | `[[[ return time.toLocaleTimeString(); ]]]` |
+| [`modern_tooltip`](../config/tooltip.md) `custom` | `title`, `rows`, `points`, `time` | `EVAL:({ title, rows }) => title + rows.length` | `[[[ return title + rows.length; ]]]` |
+| [`range_selector`](../config/range-selector.md) `skip` / `range_label` | `start`, `end` | `EVAL:(start) => start.getDay() === 0` | `[[[ return start.getDay() === 0; ]]]` |
 
 The names are fixed: if your function called its argument something else, like `function(max)` for a y-axis `max`, use `value` in its place.
 
