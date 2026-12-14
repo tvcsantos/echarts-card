@@ -32,12 +32,12 @@ describe('releaseNote', () => {
 });
 
 describe('release notes', () => {
-  const notes = (messages) =>
-    generateNotes(config.plugins.find((p) => p[0] === '@semantic-release/release-notes-generator')[1], {
+  const notes = (messages, repositoryUrl = 'https://github.com/RomRider/apexcharts-card.git') =>
+    generateNotes(config.plugins.find((p) => p[0] === './scripts/fork-commits.cjs')[1].notes, {
       commits: messages.map((message, n) => ({ hash: `${n}abcdef0123456789`, message })),
       lastRelease: { gitTag: 'v2.5.1' },
       nextRelease: { version: '2.6.0', gitTag: 'v2.6.0' },
-      options: { repositoryUrl: 'https://github.com/RomRider/apexcharts-card.git' },
+      options: { repositoryUrl },
       cwd: process.cwd(),
       logger: { log: () => {} },
     });
@@ -54,5 +54,17 @@ describe('release notes', () => {
       '* **brush:** the brush stays inside the card ([#1223](https://github.com/RomRider/apexcharts-card/issues/1223)) ([1abcdef](https://github.com/RomRider/apexcharts-card/commit/1abcdef0123456789))\n',
     );
     expect(md).not.toContain('Details for developers');
+  });
+
+  // The fork's commits name upstream's issues and pull requests by number: from 1000, they're upstream's
+  it("links upstream's numbers to upstream, in the fork's notes", async () => {
+    const md = await notes(
+      ['fix(main): the texts are translated (#1281)', 'fix: a fork fix\n\nFixes #7', 'docs(sync): the CI fixes of #1154 in the log'],
+      'https://github.com/tvcsantos/echarts-card.git',
+    );
+    expect(md).toContain('[RomRider/apexcharts-card#1281](https://github.com/RomRider/apexcharts-card/issues/1281)');
+    expect(md).toContain('the CI fixes of [RomRider/apexcharts-card#1154](https://github.com/RomRider/apexcharts-card/issues/1154)');
+    expect(md).toContain('[#7](https://github.com/tvcsantos/echarts-card/issues/7)');
+    expect(md).not.toContain('echarts-card/issues/1');
   });
 });

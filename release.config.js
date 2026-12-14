@@ -4,25 +4,26 @@ const releaseNotes = require('./scripts/release-notes.cjs');
 module.exports = {
   plugins: [
     [
-      '@semantic-release/commit-analyzer',
+      // @semantic-release/commit-analyzer and @semantic-release/release-notes-generator, on the fork's own commits
+      // only, not those of upstream apexcharts-card that the merge records bring in: see scripts/fork-commits.cjs
+      './scripts/fork-commits.cjs',
       {
-        preset: 'conventionalcommits',
-      },
-    ],
-    [
-      '@semantic-release/release-notes-generator',
-      {
-        preset: 'conventionalcommits',
-        // A commit's "Release notes:" section, under its line: see scripts/release-notes.cjs
-        writerOpts: releaseNotes.writerOpts,
-        presetConfig: {
-          types: [
-            { type: 'feat', section: 'Features' },
-            { type: 'fix', section: 'Bug Fixes' },
-            { type: 'doc', hidden: false, section: 'Documentation' },
-            { type: 'docs', hidden: false, section: 'Documentation' },
-            { type: 'chore', hidden: true, section: 'Chores' },
-          ],
+        analyzer: {
+          preset: 'conventionalcommits',
+        },
+        notes: {
+          preset: 'conventionalcommits',
+          // A commit's "Release notes:" section, under its line: see scripts/release-notes.cjs
+          writerOpts: releaseNotes.writerOpts,
+          presetConfig: {
+            types: [
+              { type: 'feat', section: 'Features' },
+              { type: 'fix', section: 'Bug Fixes' },
+              { type: 'doc', hidden: false, section: 'Documentation' },
+              { type: 'docs', hidden: false, section: 'Documentation' },
+              { type: 'chore', hidden: true, section: 'Chores' },
+            ],
+          },
         },
       },
     ],

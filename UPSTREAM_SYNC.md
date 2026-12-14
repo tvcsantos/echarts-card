@@ -30,7 +30,8 @@ Fetch without tags: upstream's release tags (`v3.0.0`) clash with the fork's own
 1. Port each upstream change to ECharts as its own fork commit, crediting the upstream PR (for example
    `Ported from upstream apexcharts-card (RomRider/apexcharts-card#1234)`).
 2. Record the upstream release as merged with `git merge -s ours <upstream release commit>`, so the next sync starts
-   from there. Its message lists what wasn't taken.
+   from there. Its message lists what wasn't taken, and starts with `chore: merge upstream apexcharts-card`: the
+   release leaves the commits it brings in out of the version and the release notes (`scripts/fork-commits.cjs`).
 3. In this file, in the same change:
    - update **Last synced**;
    - add an entry at the top of **Syncs**, from the template below;

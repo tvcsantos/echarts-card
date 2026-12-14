@@ -55,6 +55,28 @@ const mainTemplate = `{{> header}}
 {{> footer}}
 `;
 
+// The fork's commits name upstream apexcharts-card's issues and pull requests by their number alone (`#1281`), as
+// upstream's own commits do. Upstream's numbers were past 1000 when the fork started, and the fork's own are far
+// below: a number from 1000 links to upstream's, not to this repository's.
+const UPSTREAM = { owner: 'RomRider', repository: 'apexcharts-card' };
+const FIRST_UPSTREAM_NUMBER = 1000;
+
+function upstreamLinks(commit, context) {
+  if (context.owner === UPSTREAM.owner && context.repository === UPSTREAM.repository) return;
+  const upstream = (number) => number >= FIRST_UPSTREAM_NUMBER;
+  // In the subject, the preset made them links already
+  const own = `${context.host}/${context.owner}/${context.repository}/issues/`;
+  commit.subject = commit.subject?.replace(/\[#(\d+)\]\(([^)\s]+)\)/g, (link, number, url) =>
+    upstream(Number(number)) && url === own + number
+      ? `[${UPSTREAM.owner}/${UPSTREAM.repository}#${number}](${context.host}/${UPSTREAM.owner}/${UPSTREAM.repository}/issues/${number})`
+      : link,
+  );
+  // The parser's references can't be changed: copies
+  commit.references = commit.references?.map((reference) =>
+    !reference.owner && upstream(Number(reference.issue)) ? { ...reference, ...UPSTREAM } : reference,
+  );
+}
+
 // Gives each commit its note, indented. The parser splits a message in a body and a footer, which starts at the first
 // issue it closes: in a squash merge, the note of a later commit can be in the footer
 function finalizeContext(context) {
@@ -62,9 +84,10 @@ function finalizeContext(context) {
     for (const commit of group.commits) {
       const note = releaseNote([commit.body, commit.footer].filter(Boolean).join('\n\n'));
       if (note) commit.releaseNote = note.replace(/^(?=.)/gm, '  ');
+      upstreamLinks(commit, context);
     }
   }
   return context;
 }
 
-module.exports = { releaseNote, writerOpts: { mainTemplate, finalizeContext } };
+module.exports = { releaseNote, upstreamLinks, writerOpts: { mainTemplate, finalizeContext } };
