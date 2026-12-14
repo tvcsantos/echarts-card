@@ -18,7 +18,10 @@
 
 Based on [apexcharts-card](https://github.com/RomRider/apexcharts-card) by [@RomRider](https://github.com/RomRider).
 
-![Header](docs/source/images/Header.png)
+[![Header](docs/source/images/Header.png)](https://tvcsantos.github.io/echarts-card/stable/demo/)
+
+> [!TIP]
+> **[Try the live demo](https://tvcsantos.github.io/echarts-card/stable/demo/)**: every kind of chart on a Home Assistant dashboard, fed by the sensors of a simulated home. Open the configuration of any card, change it and see the chart change, right in your browser.
 
 This is a highly customizable graph card for [Home-Assistant](https://www.home-assistant.io)'s Lovelace UI.
 
@@ -28,6 +31,7 @@ It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/m
 
 ## Documentation
 
+- [Live demo](https://tvcsantos.github.io/echarts-card/stable/demo/)
 - [Stable version documentation](https://tvcsantos.github.io/echarts-card/)
 - [Dev version documentation](https://tvcsantos.github.io/echarts-card/dev/)
 - [ECharts Card topic on the Home Assistant Community forum](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376)
@@ -67,6 +71,8 @@ The documentation is in [`docs/source`](docs/source), built with [Zensical](http
 pip install -r docs/requirements.txt
 cd docs && zensical serve
 ```
+
+The live demo is in [`demo`](demo): see [Demo dashboard](https://tvcsantos.github.io/echarts-card/stable/development/#demo-dashboard) to run it.
 
 ## Licence
 
