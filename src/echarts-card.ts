@@ -8,7 +8,6 @@ import {
   ChartCardSeriesConfig,
   ChartCardYAxis,
   EntityCachePoints,
-  HistoryPoint,
   minmax_type,
   RangePoint,
   CandlePoint,
@@ -22,7 +21,6 @@ import * as pjson from '../package.json';
 import { computeColor, computeColors } from './series/color';
 import {
   computeName,
-  computeTextColor,
   computeUom,
   formatDate,
   getLang,
@@ -67,7 +65,8 @@ import { CardKey, formatOffset, localize } from './i18n/localize';
 import { entityNameFormatterChanged } from './series/entity-name';
 import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
-import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
+import { extremaPlot, ExtremaPlot } from './series/extremas';
+import { extremaAnnotations, ExtremaMarkPoint } from './series/annotations';
 import GraphEntry from './data/graphEntry';
 import { chartPoints, ChartPoints } from './data/chart-points';
 import {
@@ -3119,16 +3118,15 @@ class ChartsCard extends LitElement {
     return this._brushWindow;
   }
 
-  private _computeMinMaxPointsAnnotations(
-    start: Date,
-    end: Date,
-    theme: ChartRenderData['theme'],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ): any[][] {
+  private _computeMinMaxPointsAnnotations(start: Date, end: Date, theme: ChartRenderData['theme']): ExtremaMarkPoint[][] {
     const sameDay =
       start.getFullYear() === end.getFullYear() &&
       start.getMonth() === end.getMonth() &&
       start.getDate() === end.getDate();
+    let timeOptions: Intl.DateTimeFormatOptions = { timeStyle: 'medium' };
+    if (!sameDay) timeOptions.dateStyle = 'medium';
+    timeOptions = { ...timeOptions, ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }) };
+    const timeFormat = Intl.DateTimeFormat(getLang(this._config, this._hass), timeOptions);
     return (
       this._config?.series_in_graph.map((serie, index) => {
         if (!serie.show.extremas) return [];
@@ -3139,126 +3137,20 @@ class ChartsCard extends LitElement {
           min: [0, null],
           max: [0, null],
         };
-        const bgColor = computeColor(this._colors[index], this);
-        const txtColor = computeTextColor(bgColor);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const extremas: any[] = [];
-        if (min[0] && ['min', 'min+time', true, 'time'].includes(serie.show.extremas)) {
-          const withTime = serie.show.extremas === 'time' || serie.show.extremas === 'min+time';
-          extremas.push(
-            ...this._getPointAnnotationStyle(
-              min,
-              this._drawnAt(serie.index, true, false),
-              bgColor,
-              txtColor,
-              theme,
-              serie,
-              serie.invert,
-              sameDay,
-              withTime,
-              'min',
-              this._extremaPlots[index],
-            ),
-          );
-        }
-        if (max[0] && ['max', 'max+time', true, 'time'].includes(serie.show.extremas)) {
-          const withTime = serie.show.extremas === 'time' || serie.show.extremas === 'max+time';
-          extremas.push(
-            ...this._getPointAnnotationStyle(
-              max,
-              this._drawnAt(serie.index, true, false),
-              bgColor,
-              txtColor,
-              theme,
-              serie,
-              serie.invert,
-              sameDay,
-              withTime,
-              'max',
-              this._extremaPlots[index],
-            ),
-          );
-        }
-        return extremas;
+        return extremaAnnotations(
+          serie,
+          { min, max },
+          {
+            color: computeColor(this._colors[index], this),
+            cardBackground: theme.background,
+            plot: this._extremaPlots[index],
+            drawnAt: this._drawnAt(serie.index, true, false),
+            formatValue: (value) => myFormatNumber(value, this._hass?.locale, serie.float_precision) ?? undefined,
+            formatTime: (ts) => timeFormat.format(this._chartTime(ts)),
+          },
+        );
       }) || []
     );
-  }
-
-  private _getPointAnnotationStyle(
-    value: HistoryPoint,
-    // Where the point is drawn (see _drawnAt): undefined for a 29 February the chart doesn't show
-    drawnAt: (ts: number) => number | undefined,
-    bgColor: string,
-    txtColor: string,
-    theme: ChartRenderData['theme'],
-    serie: ChartCardSeriesConfig,
-    invert = false,
-    sameDay: boolean,
-    withTime: boolean,
-    which: 'min' | 'max',
-    plot?: ExtremaPlot,
-  ) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const points: any[] = [];
-    const x = drawnAt(value[0]);
-    if (x === undefined) return points;
-    const coord = [x, invert && value[1] ? -value[1] : value[1]];
-    // Under the lowest point of a line and over its highest one, so that the labels don't cover the line around it,
-    // unless they don't fit there. The time label is past the value label.
-    const below = extremaLabelOffsets(coord[1], extremaOnLowSide(which, serie, coord[1]), withTime, plot).value > 0;
-    const position = below ? 'bottom' : 'top';
-    points.push({
-      coord,
-      symbol: 'circle',
-      symbolSize: 8,
-      itemStyle: { color: theme.background, borderColor: bgColor, borderWidth: 2 },
-      label: {
-        show: true,
-        position,
-        distance: 6,
-        formatter: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) || '',
-        color: txtColor,
-        backgroundColor: bgColor,
-        borderColor: theme.background,
-        borderWidth: 2,
-        borderRadius: 3,
-        padding: [2, 4],
-        fontSize: 11,
-      },
-    });
-    if (withTime) {
-      let bgColorTime = new TinyColor(theme.background);
-      bgColorTime =
-        bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
-      const txtColorTime = computeTextColor(bgColorTime.toHexString());
-      let options: Intl.DateTimeFormatOptions = { timeStyle: 'medium' };
-      if (!sameDay) {
-        options.dateStyle = 'medium';
-      }
-      const hours12: Intl.DateTimeFormatOptions = is12Hour(this._config, this._hass)
-        ? { hour12: true }
-        : { hourCycle: 'h23' };
-      options = { ...options, ...hours12 };
-      const lang = getLang(this._config, this._hass);
-      points.push({
-        coord,
-        symbol: 'circle',
-        symbolSize: 0,
-        label: {
-          show: true,
-          position,
-          distance: 26,
-          formatter: `${Intl.DateTimeFormat(lang, options).format(this._chartTime(value[0]))}`,
-          color: txtColorTime,
-          backgroundColor: bgColorTime.toHexString(),
-          borderRadius: 2,
-          padding: [2, 4],
-          fontSize: 8,
-          fontWeight: 200,
-        },
-      });
-    }
-    return points;
   }
 
   private _computeNowAnnotation(start: Date, end: Date, now: Date): ChartRenderData['now'] {

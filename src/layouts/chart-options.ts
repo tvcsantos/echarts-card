@@ -32,6 +32,7 @@ import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
+import { nowAnnotation } from '../series/annotations';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
 import {
   MODERN_AREA_OPACITY,
@@ -745,7 +746,7 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
   }
 
   // Annotations (now marker)
-  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
+  if (data.now) series.push(nowAnnotation(data.now.x, data.now.label, data.now.color, data.theme.background));
 
   // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
   const xFormatter =
@@ -943,40 +944,6 @@ function statMarkLine(s: any, opts: SerieBuildOptions): void {
     },
     // a function so that the label is displayed as it is written (no `{b}` templates)
     data: opts.statLines.map(({ y, text }) => ({ yAxis: y, label: { formatter: () => text } })),
-  };
-}
-
-/** An empty series that draws the `now` marker, a dashed vertical line */
-function nowMarkerSeries(now: NowMarker, theme: ChartTheme): any {
-  return {
-    id: 'annotations',
-    name: 'annotations',
-    type: 'line',
-    data: [],
-    xAxisIndex: 0,
-    yAxisIndex: 0,
-    silent: true,
-    tooltip: { show: false },
-    markLine: {
-      silent: true,
-      animation: false,
-      symbol: ['none', 'none'],
-      lineStyle: { color: now.color, type: 'dashed', width: 1 },
-      label: {
-        show: !!now.label,
-        // a function so that the label is displayed as it is written (no `{a}` templates)
-        formatter: () => now.label || '',
-        position: 'insideEndTop',
-        color: computeTextColor(now.color),
-        backgroundColor: now.color,
-        borderColor: theme.background,
-        borderWidth: 2,
-        padding: [2, 4],
-        borderRadius: 2,
-        fontSize: 11,
-      },
-      data: [{ xAxis: now.x }],
-    },
   };
 }
 
@@ -1804,7 +1771,7 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
       },
     },
   ];
-  if (data.now) series.push(nowMarkerSeries(data.now, data.theme));
+  if (data.now) series.push(nowAnnotation(data.now.x, data.now.label, data.now.color, data.theme.background));
   option.series = series;
   option.tooltip = {
     ...tooltipBase(data),
