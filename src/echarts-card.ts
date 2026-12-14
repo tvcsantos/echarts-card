@@ -31,7 +31,6 @@ import {
   log,
   myFormatNumber,
   offsetData,
-  invertData,
   prettyPrintTime,
   validateInterval,
   validateOffset,
@@ -70,6 +69,7 @@ import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
 import GraphEntry from './data/graphEntry';
+import { chartPoints, ChartPoints } from './data/chart-points';
 import {
   headerActions,
   lookUpStatistics,
@@ -103,11 +103,9 @@ import {
 import './interaction/range-calendar-dialog';
 import type { EChartsCardCalendar } from './interaction/range-calendar-dialog';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
-import { invertRange } from './series/range-area';
-import { invertCandles } from './series/candlestick';
 import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './series/yaxis';
-import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
-import { alignBuckets, groupedChartEnd } from './data/bucket-align';
+import { chartBuckets } from './data/column-buckets';
+import { groupedChartEnd } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
@@ -2809,7 +2807,7 @@ class ChartsCard extends LitElement {
           }
           if (serie.type === 'rangeArea') {
             // A rangeArea series draws its band, its history is the value shown in the header and legend
-            const band = this._rangeAreaData(serie, graph.range, end, now);
+            const band = this._chartPoints(serie, graph, start, end, now) as RangePoint[];
             if (serie.show.in_chart) {
               renderData.series.push([]);
               renderData.ranges?.push(band);
@@ -2824,7 +2822,7 @@ class ChartsCard extends LitElement {
           }
           if (serie.type === 'candlestick') {
             // A candlestick series draws its candles, its history is the value shown in the header and legend
-            const candles = this._candleData(serie, graph.candles);
+            const candles = this._chartPoints(serie, graph, start, end, now) as CandlePoint[];
             if (serie.show.in_chart) {
               renderData.series.push([]);
               renderData.ranges?.push(undefined);
@@ -2845,49 +2843,7 @@ class ChartsCard extends LitElement {
             renderData.brushRanges?.push(undefined);
             renderData.brushCandles?.push(undefined);
           }
-          if (graph.history.length === 0) {
-            if (serie.show.in_chart) renderData.series.push([]);
-            if (serie.show.in_brush) renderData.brushSeries.push([]);
-            return;
-          }
-          let data: EntityCachePoints = offsetData(graph.history, this._drawnAt(index));
-          if (this._config?.series[index].type !== 'column' && this._config?.series[index].extend_to) {
-            const lastPoint = data[data.length - 1];
-            if (
-              this._config?.series[index].extend_to === 'end' &&
-              lastPoint[0] < this._chartTime(end.getTime())
-            ) {
-              data.push([this._chartTime(end.getTime()), lastPoint[1]]);
-            } else if (
-              this._config?.series[index].extend_to === 'now' &&
-              // Not past a last point that already reaches the end: statistics' first one after it (see
-              // GraphEntry._leadsIn)
-              lastPoint[0] < Math.min(this._chartTime(now.getTime()), this._chartTime(end.getTime()))
-            ) {
-              data.push([this._chartTime(now.getTime()), lastPoint[1]]);
-            }
-          }
-          if (this._config?.series[index].type === 'column') {
-            const bucket = columnBucketDuration(this._config.series[index], graph.statisticsPeriod);
-            if (bucket) {
-              // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
-              const serie = this._config.series[index];
-              const timezone = serie.statistics && !isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-              data = padColumnBuckets(
-                data,
-                bucket,
-                this._chartTime(start.getTime()),
-                this._findEndOfChart(new Date(this._chartTime(end.getTime())), false, false),
-                timezone,
-              );
-            }
-          }
-          const groupBy = this._config?.series[index].group_by;
-          if (groupBy && groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
-            const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
-            data = alignBuckets(data, bucket, groupBy.align);
-          }
-          const result = this._config?.series[index].invert ? invertData(data) : data;
+          const result = this._chartPoints(serie, graph, start, end, now) as EntityCachePoints;
           if (this._config?.series[index].show.in_chart) renderData.series.push(result);
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
@@ -3111,45 +3067,17 @@ class ChartsCard extends LitElement {
     return this._toChartTime ? this._toChartTime(ts) : ts;
   }
 
-  /* The band of a rangeArea series as the chart draws it: moved like its history, extended, aligned and inverted */
-  private _rangeAreaData(
-    serie: ChartCardSeriesConfig,
-    points: RangePoint[],
-    end: Date,
-    now: Date,
-  ): RangePoint[] {
-    if (points.length === 0) return [];
-    let data: RangePoint[] = offsetData(points, this._drawnAt(serie.index));
-    const lastPoint = data[data.length - 1];
-    const extendTo =
-      serie.extend_to === 'end'
-        ? this._chartTime(end.getTime())
-        : serie.extend_to === 'now'
-        ? this._chartTime(now.getTime())
-        : undefined;
-    // Not past a last point that already reaches the end: statistics' first one after it (see GraphEntry._leadsIn)
-    if (extendTo !== undefined && lastPoint[0] < Math.min(extendTo, this._chartTime(end.getTime()))) {
-      data.push([extendTo, lastPoint[1]]);
-    }
-    const groupBy = serie.group_by;
-    if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
-      data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
-    }
-    return serie.invert ? invertRange(data) : data;
-  }
-
-  /*
-    The candles of a candlestick series as the chart draws them: moved like its history, aligned and inverted. Not
-    extended (`extend_to`): a copy of the last candle would be a candle that never was.
-  */
-  private _candleData(serie: ChartCardSeriesConfig, points: CandlePoint[]): CandlePoint[] {
-    if (points.length === 0) return [];
-    let data: CandlePoint[] = offsetData(points, this._drawnAt(serie.index));
-    const groupBy = serie.group_by;
-    if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
-      data = alignBuckets(data, parseDuration(groupBy.duration, `series[${serie.index}].group_by.duration`), groupBy.align);
-    }
-    return serie.invert ? invertCandles(data) : data;
+  // The points series `serie` draws over the chart's `start`..`end` (see chartPoints)
+  private _chartPoints(serie: ChartCardSeriesConfig, graph: GraphEntry, start: Date, end: Date, now: Date): ChartPoints {
+    const chartEnd = this._chartTime(end.getTime());
+    return chartPoints(serie, graph, {
+      start: this._chartTime(start.getTime()),
+      end: chartEnd,
+      now: this._chartTime(now.getTime()),
+      lastBucket: this._findEndOfChart(new Date(chartEnd), false, false),
+      drawnAt: this._drawnAt(serie.index),
+      statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
+    });
   }
 
   // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
