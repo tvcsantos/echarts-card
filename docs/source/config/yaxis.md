@@ -14,6 +14,7 @@ You can have as many y-axis as there are series defined in your configuration or
 | `decimals` | number | `1` | Number of decimals to show on this y-axis |
 | `echarts_config` | object | | Any configuration from https://echarts.apache.org/en/option.html#yAxis, except `min`, `max`, `show` and `position` |
 | `align_to` | number | | Aligns the yaxis extremas to the closest multiple of `align_to`. Only valid if `min` or `max` are not fixed values. |
+| `force_nice_scale` | boolean | `false` | If `true`, the automatic `min` and `max` are rounded out to nice values (for example `18.3`/`24.7` becomes `18`/`26`), after `~`, `\| \|` and functions are applied. A fixed `min` or `max`, or one set by an entity, stays as it is. With several y-axes, those with `force_nice_scale` get the same number of ticks as the first one, so the grid lines match every axis. Without it, ECharts already rounds a plain `auto` bound, but not the others. |
 
 ## Min/Max Format
 

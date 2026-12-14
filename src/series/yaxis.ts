@@ -66,6 +66,98 @@ export function stackedMinMax(
   return { min, max };
 }
 
+// ECharts rounds the ends of an axis it computes itself, but not the `min`/`max` the card gives it. So with a
+// `yaxis`'s `force_nice_scale` (upstream's `forceNiceScale`), the card rounds them out to a multiple of a nice step (1,
+// 2, 5 or 10 times a power of 10) for about `ticks` ticks, the way ApexCharts does. An end that must not move (`keepMin`,
+// `keepMax`: a fixed `min`/`max`) stays, and the other one is rounded with the same step.
+// `ticks` in the result is the number of steps between `min` and `max`.
+// With several axes, all of them get the ticks of the first one (see _computeYAxisAutoMinMax): `exactTicks` then fits exactly
+// `ticks` nice steps (2.5 is allowed too), starting from zero when it can, or else centred on the data.
+const NICE_MSD = [1, 1, 2, 5, 5, 5, 10, 10, 10, 10, 10];
+const EXACT_STEPS = [1, 2, 2.5, 5, 10];
+
+// toPrecision drops the float noise of the multiplications (0.1 * 3 = 0.30000000000000004)
+const clean = (value: number) => Number(value.toPrecision(12));
+
+export function niceMinMax(
+  min: number,
+  max: number,
+  {
+    keepMin = false,
+    keepMax = false,
+    ticks = 6,
+    exactTicks = false,
+  }: { keepMin?: boolean; keepMax?: boolean; ticks?: number; exactTicks?: boolean } = {},
+): { min: number; max: number; ticks?: number } {
+  if (!(max > min) || (keepMin && keepMax)) return { min, max, ticks: exactTicks ? ticks : undefined };
+  // Like ApexCharts, start from zero when the range almost reaches it
+  if (!keepMin && min > 0 && min / (max - min) < 0.15) min = 0;
+  if (!keepMax && max < 0 && -max / (max - min) < 0.15) max = 0;
+  const rough = (max - min) / ticks;
+  const magPow = Math.pow(10, Math.floor(Math.log10(rough)));
+  if (!exactTicks) {
+    const step = NICE_MSD[Math.ceil(clean(rough / magPow))] * magPow;
+    const nice = {
+      min: keepMin ? min : clean(step * Math.floor(clean(min / step))),
+      max: keepMax ? max : clean(step * Math.ceil(clean(max / step))),
+    };
+    return { ...nice, ticks: Math.round((nice.max - nice.min) / step) };
+  }
+  for (let pow = magPow; ; pow *= 10) {
+    for (const msd of EXACT_STEPS) {
+      const step = clean(msd * pow);
+      const span = step * ticks;
+      if (span < max - min) continue;
+      if (keepMin) return { min, max: clean(min + span), ticks };
+      if (keepMax) return { min: clean(max - span), max, ticks };
+      // The multiples of `step` the axis can start from and still reach `max`
+      const lowest = Math.ceil(clean((max - span) / step));
+      const highest = Math.floor(clean(min / step));
+      if (lowest > highest) continue;
+      let start = Math.round(((min + max) / 2 - span / 2) / step);
+      if (lowest <= 0 && highest >= 0) start = 0;
+      start = Math.min(Math.max(start, lowest), highest);
+      return { min: clean(start * step), max: clean(start * step + span), ticks };
+    }
+  }
+}
+
+/**
+ * The bounds of the y-axes with `force_nice_scale` rounded out to nice values (see niceMinMax), the others' as they
+ * are. `ranges` holds the bounds the card worked out for each axis, `shown` whether an axis has visible series. A fixed
+ * bound, or one set by an entity, stays as it is. With several axes, those with `force_nice_scale` get the ticks of the
+ * first axis that has visible series, so that its grid lines match them: `interval` is then the gap between two ticks.
+ * The ticks asked for with `echarts_config.splitNumber`, upstream's `tickAmount`, are kept.
+ */
+export function niceYAxisRanges(
+  axes: ChartCardYAxis[],
+  ranges: { min?: number; max?: number }[],
+  shown: boolean[],
+): { min?: number; max?: number; interval?: number }[] {
+  const multiple = axes.length > 1;
+  // `undefined`: the first axis with visible series wasn't reached yet, `null`: its ticks are left to ECharts
+  let sharedTicks: number | null | undefined;
+  return axes.map((yaxis, index) => {
+    const range = ranges[index] ?? {};
+    const userTicks = (yaxis.echarts_config as { splitNumber?: unknown } | undefined)?.splitNumber;
+    const ownTicks = typeof userTicks === 'number' ? userTicks : undefined;
+    const first = multiple && sharedTicks === undefined && !!shown[index];
+    if (first) sharedTicks = ownTicks ?? null;
+    if (!yaxis.force_nice_scale || range.min === undefined || range.max === undefined) return range;
+    const kept = (type: minmax_type | undefined) => type === minmax_type.FIXED || type === minmax_type.ENTITY;
+    const ticks = ownTicks ?? (first ? undefined : (sharedTicks ?? undefined));
+    const nice = niceMinMax(range.min, range.max, {
+      keepMin: kept(yaxis.min_type),
+      keepMax: kept(yaxis.max_type),
+      ticks,
+      exactTicks: ticks !== undefined,
+    });
+    if (!multiple || nice.ticks === undefined || !(nice.max > nice.min)) return { min: nice.min, max: nice.max };
+    if (first) sharedTicks = nice.ticks;
+    return { min: nice.min, max: nice.max, interval: clean((nice.max - nice.min) / nice.ticks) };
+  });
+}
+
 // A y-axis `min` or `max` as the card's config gives it:
 // - not set or `auto`: the bound of the data,
 // - a number: that number,

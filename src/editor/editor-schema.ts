@@ -244,6 +244,7 @@ export const configForm = {
           { name: 'max', selector: text, numeric: true },
           { name: 'decimals', selector: number },
           { name: 'align_to', selector: number },
+          { name: 'force_nice_scale', selector: boolean },
           { name: 'echarts_config', selector: yaml },
         ],
         'id',

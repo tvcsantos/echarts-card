@@ -134,6 +134,7 @@ header:
 yaxis:
   - id: temperature
     decimals: 0
+    force_nice_scale: true
   - id: rain
     opposite: true
     min: 0

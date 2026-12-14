@@ -367,6 +367,8 @@ export interface ChartCardYAxisExternal {
   min?: 'auto' | number | string;
   max?: 'auto' | number | string;
   align_to?: number;
+  // Rounds the bounds the card works out to nice values (upstream's `apex_config: { forceNiceScale: true }`)
+  force_nice_scale?: boolean;
   decimals?: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   echarts_config?: any;

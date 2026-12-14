@@ -102,7 +102,15 @@ import {
 import './interaction/range-calendar-dialog';
 import type { EChartsCardCalendar } from './interaction/range-calendar-dialog';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
-import { applyYAxisBound, axisSeries, parseYAxisBound, stackedMinMax, stackedPoints, yAxisBound } from './series/yaxis';
+import {
+  applyYAxisBound,
+  axisSeries,
+  niceYAxisRanges,
+  parseYAxisBound,
+  stackedMinMax,
+  stackedPoints,
+  yAxisBound,
+} from './series/yaxis';
 import { chartBuckets } from './data/column-buckets';
 import { groupedChartEnd } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
@@ -3175,17 +3183,22 @@ class ChartsCard extends LitElement {
   private _computeYAxisAutoMinMax(start: Date, end: Date, hidden = this._hiddenSeries()): MinMax[] | undefined {
     if (!this._config || !this._yAxisConfig) return undefined;
     this._rangeHiddenSeries = hidden;
-    return this._yAxisConfig.map((yaxis) => {
+    const shown: boolean[] = [];
+    const ranges = this._yAxisConfig.map((yaxis, yaxisIndex) => {
       const result: MinMax = {};
       if (yaxis.min_type === minmax_type.FIXED) result.min = yaxis.min as number;
       if (yaxis.max_type === minmax_type.FIXED) result.max = yaxis.max as number;
-      // a plain `auto` bound is left to ECharts, which rounds it to a nice value
-      const computeMin =
-        yaxis.min_type !== minmax_type.FIXED && (yaxis.min_type !== minmax_type.AUTO || yaxis.align_to !== undefined);
-      const computeMax =
-        yaxis.max_type !== minmax_type.FIXED && (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined);
-      if (!computeMin && !computeMax) return result;
       const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
+      shown[yaxisIndex] = series.length > 0;
+      // a plain `auto` bound is left to ECharts, which rounds it to a nice value, unless the card rounds it itself
+      const nice = !!yaxis.force_nice_scale;
+      const computeMin =
+        yaxis.min_type !== minmax_type.FIXED &&
+        (yaxis.min_type !== minmax_type.AUTO || yaxis.align_to !== undefined || nice);
+      const computeMax =
+        yaxis.max_type !== minmax_type.FIXED &&
+        (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined || nice);
+      if (!computeMin && !computeMax) return result;
       const minMax = series.map(({ index: id }) => {
         const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
         if (!lMinMax) return undefined;
@@ -3252,6 +3265,7 @@ class ChartsCard extends LitElement {
       }
       return result;
     });
+    return niceYAxisRanges(this._yAxisConfig, ranges, shown);
   }
 
   /*

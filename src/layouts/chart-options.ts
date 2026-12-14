@@ -65,6 +65,8 @@ export interface ChartTheme {
 export interface MinMax {
   min?: number;
   max?: number;
+  // The gap between two ticks, when they're shared with the other axes (see force_nice_scale)
+  interval?: number;
 }
 
 export interface NowMarker {
@@ -1286,6 +1288,7 @@ function buildYAxes(
       // null (and not undefined) so that a previous value is cleared when the option is merged
       min: minMax?.min ?? null,
       max: minMax?.max ?? null,
+      ...(yaxis.force_nice_scale ? { interval: minMax?.interval ?? null } : {}),
       minInterval: minInterval(decimals),
       axisLabel: {
         ...axisLabelStyle(config, data.theme),

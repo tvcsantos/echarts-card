@@ -5,6 +5,8 @@ import { liveHass } from '../data/eval-hass';
 import {
   axisSeries,
   applyYAxisBound,
+  niceMinMax,
+  niceYAxisRanges,
   parseYAxisBound,
   stackedMinMax,
   stackedPoints,
@@ -198,6 +200,120 @@ describe('stackedMinMax', () => {
         { data: [[2, 3]] },
       ]),
     ).toEqual({ min: 0, max: 7 });
+  });
+});
+
+describe('niceMinMax', () => {
+  it('rounds both ends out to a nice step', () => {
+    expect(niceMinMax(18.3, 24.7)).toMatchObject({ min: 18, max: 26 });
+    expect(niceMinMax(-3.2, 7.9)).toMatchObject({ min: -4, max: 8 });
+  });
+
+  it('snaps the bottom to zero when it is close to it', () => {
+    expect(niceMinMax(0.4, 23)).toMatchObject({ min: 0, max: 25 });
+    expect(niceMinMax(120, 4870)).toMatchObject({ min: 0, max: 5000 });
+  });
+
+  it('snaps the top to zero when it is close to it', () => {
+    expect(niceMinMax(-23, -0.4)).toMatchObject({ min: -25, max: 0 });
+  });
+
+  it('works with small and large values without float noise', () => {
+    expect(niceMinMax(0.113, 0.187)).toMatchObject({ min: 0.1, max: 0.2 });
+    expect(niceMinMax(1013.2, 1027.9)).toMatchObject({ min: 1010, max: 1030 });
+  });
+
+  it('keeps an end that must not move', () => {
+    expect(niceMinMax(0, 87.3, { keepMin: true })).toMatchObject({ min: 0, max: 100 });
+    expect(niceMinMax(12.3, 100, { keepMax: true })).toMatchObject({ min: 0, max: 100 });
+    expect(niceMinMax(52.3, 100, { keepMax: true })).toMatchObject({ min: 50, max: 100 });
+    expect(niceMinMax(3.3, 7.7, { keepMin: true, keepMax: true })).toMatchObject({ min: 3.3, max: 7.7 });
+  });
+
+  it('leaves a flat range alone', () => {
+    expect(niceMinMax(5, 5)).toMatchObject({ min: 5, max: 5 });
+  });
+
+  it('tells how many ticks the range has', () => {
+    expect(niceMinMax(18.3, 24.7).ticks).toBe(4);
+    expect(niceMinMax(0.4, 23).ticks).toBe(5);
+  });
+
+  it('fits exactly `ticks` nice steps when the ticks are shared with another axis', () => {
+    // 41.2–63.8 on 4 ticks: steps of 10, centred on the data
+    expect(niceMinMax(41.2, 63.8, { ticks: 4, exactTicks: true })).toMatchObject({ min: 30, max: 70, ticks: 4 });
+    expect(niceMinMax(18.3, 24.7, { ticks: 4, exactTicks: true })).toMatchObject({ min: 18, max: 26, ticks: 4 });
+  });
+
+  it('prefers to start from zero when the shared ticks allow it', () => {
+    expect(niceMinMax(41.2, 100, { ticks: 5, exactTicks: true })).toMatchObject({ min: 0, max: 100, ticks: 5 });
+  });
+
+  it('keeps an end that must not move with shared ticks', () => {
+    expect(niceMinMax(0, 87.3, { keepMin: true, ticks: 4, exactTicks: true })).toMatchObject({ min: 0, max: 100, ticks: 4 });
+    expect(niceMinMax(52.3, 100, { keepMax: true, ticks: 4, exactTicks: true })).toEqual({
+      min: 20,
+      max: 100,
+      ticks: 4,
+    });
+  });
+});
+
+// Upstream's #738 test cards: temperature 18.3–24.7 on the left, humidity 41.2–63.8 on the right
+describe('niceYAxisRanges', () => {
+  const axis = (options: Partial<ChartCardYAxis> = {}) =>
+    ({ min_type: minmax_type.AUTO, max_type: minmax_type.AUTO, force_nice_scale: true, ...options }) as ChartCardYAxis;
+  const temperature = { min: 18.3, max: 24.7 };
+  const humidity = { min: 41.2, max: 63.8 };
+
+  it('gives every axis the ticks of the first one', () => {
+    expect(niceYAxisRanges([axis(), axis()], [temperature, humidity], [true, true])).toEqual([
+      { min: 18, max: 26, interval: 2 },
+      { min: 30, max: 70, interval: 10 },
+    ]);
+  });
+
+  it('takes the ticks of the first axis with visible series', () => {
+    expect(niceYAxisRanges([axis(), axis()], [{}, humidity], [false, true])).toEqual([
+      {},
+      { min: 40, max: 65, interval: 5 },
+    ]);
+  });
+
+  it('keeps a fixed bound, and rounds a soft one', () => {
+    const axes = [axis({ min_type: minmax_type.FIXED, min: 0 }), axis({ max_type: minmax_type.SOFT, max: 100 })];
+    const ranges = [
+      { min: 0, max: 24.7 },
+      { min: 41.2, max: 100 },
+    ];
+    expect(niceYAxisRanges(axes, ranges, [true, true])).toEqual([
+      { min: 0, max: 25, interval: 5 },
+      { min: 0, max: 100, interval: 20 },
+    ]);
+  });
+
+  it('keeps a bound set by an entity', () => {
+    const axes = [axis({ max_type: minmax_type.ENTITY })];
+    expect(niceYAxisRanges(axes, [{ min: 18.3, max: 24.7 }], [true])).toEqual([{ min: 18, max: 24.7 }]);
+  });
+
+  it('rounds a single axis without setting its ticks', () => {
+    expect(niceYAxisRanges([axis()], [temperature], [true])).toEqual([{ min: 18, max: 26 }]);
+  });
+
+  it('leaves the axes without force_nice_scale, and those without data, alone', () => {
+    expect(niceYAxisRanges([axis({ force_nice_scale: false }), axis()], [temperature, {}], [true, false])).toEqual([
+      temperature,
+      {},
+    ]);
+  });
+
+  it('keeps the ticks of echarts_config.splitNumber', () => {
+    const axes = [axis({ force_nice_scale: false, echarts_config: { splitNumber: 4 } }), axis()];
+    expect(niceYAxisRanges(axes, [temperature, { min: 0.4, max: 23 }], [true, true])).toEqual([
+      temperature,
+      { min: 0, max: 40, interval: 10 },
+    ]);
   });
 });
 

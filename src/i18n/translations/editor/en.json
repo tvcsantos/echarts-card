@@ -109,6 +109,7 @@
   "yaxis.max": { "label": "Maximum", "helper": "auto (the default), a number, ~90 (at least up to 90), |+10| (10 above the data), an entity or [[[ ]]] code" },
   "yaxis.decimals": { "label": "Decimals", "helper": "Default: 1" },
   "yaxis.align_to": { "label": "Round to a multiple of", "helper": "Rounds the automatic minimum and maximum out to a multiple of this number" },
+  "yaxis.force_nice_scale": { "label": "Round to nice values", "helper": "Rounds the automatic minimum and maximum out to round numbers, with the same ticks on every axis" },
   "yaxis.echarts_config": { "label": "ECharts options", "helper": "Options of an ECharts y-axis (yAxis)" },
 
   "range_selector": { "label": "Period selector", "helper": "Buttons or a dropdown to switch between periods, and arrows to move in time" },
