@@ -1,7 +1,7 @@
 > [!NOTE]
 > ## `echarts-card`: `apexcharts-card` drawn with Apache ECharts
 >
-> This card is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) that renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) instead of ApexCharts.js. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](https://tvcsantos.github.io/echarts-card/advanced/echarts-config/). See [Migrating from apexcharts-card](https://tvcsantos.github.io/echarts-card/advanced/migrating/).
+> This card is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) that renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) instead of ApexCharts.js. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](https://tvcsantos.github.io/echarts-card/stable/advanced/echarts-config/). See [Migrating from apexcharts-card](https://tvcsantos.github.io/echarts-card/stable/advanced/migrating/).
 >
 > It started when the ApexCharts licence required a paid **OEM / Redistribution licence** to ship ApexCharts inside a card like this one, and `apexcharts-card` was archived. ApexCharts has since added an [open-source exception](https://apexcharts.com/license/#open-source) to its licence, so `apexcharts-card` is maintained again ([RomRider/apexcharts-card#1129](https://github.com/RomRider/apexcharts-card/issues/1129)). Both cards now exist side by side: use the one you prefer.
 >
@@ -42,7 +42,7 @@ It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/m
 
 Open the card in your Home Assistant instance and install it from the Home Assistant Marketplace or [HACS](https://hacs.xyz/). If prompted, add `https://github.com/tvcsantos/echarts-card` as a custom repository in the **Dashboard** category.
 <!-- ha-marketplace:exclude-start -->
-For a manual install, see the [installation guide](https://tvcsantos.github.io/echarts-card/installation/).
+For a manual install, see the [installation guide](https://tvcsantos.github.io/echarts-card/stable/installation/).
 <!-- ha-marketplace:exclude-end -->
 
 ## Quick start
