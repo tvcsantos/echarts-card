@@ -86,9 +86,27 @@ series:
 * `-1y` keeps the dates: on a chart of a week, last year's week starts on another day. `-52w` keeps the days of the week instead.
 * Home Assistant purges the history after 10 days (`purge_keep_days`). Older periods are drawn from its hourly long-term statistics, for entities that have a `state_class`. Without one, there's nothing to draw a year back.
 
-### Series index
+### With `echarts_config`
 
 Each previous period is drawn from a copy of its series, the series' own `echarts_config` included.
+
+Write the card's `echarts_config` as if there was no `compare`. A list in its `series` has one item per series of your config: each previous period uses the item of its series.
+
+```yaml
+graph_span: 1d
+series:
+  - entity: sensor.consumption
+    compare: true
+  - entity: sensor.production
+    compare: true
+echarts_config:
+  series:
+    # smooth for consumption and its previous day, steps for production and its previous day
+    - smooth: true
+    - step: end
+```
+
+### Series index
 
 If you use `seriesIndex` (in the rows and points of [`modern_tooltip.custom`](tooltip.md#custom-tooltip)), the previous periods are numbered after all your series. With a `consumption` and a `production` series, both with `compare: true` on a `graph_span: 1d`:
 

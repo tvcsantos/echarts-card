@@ -37,3 +37,33 @@ cards:
         show: { header_stats: [min, max] }
       - entity: sensor.total_energy_kwh
         name: Total
+  # Compare on or off: Second keeps its blue-to-red gradient, its axis and its labels, and each column stays beside its
+  # previous weeks'. The card's `echarts_config.series` has one item per series of the config: copies take their own
+  # series' item.
+  - type: custom:echarts-card
+    header: { show: true, title: 'compare + echarts_config.series list' }
+    graph_span: 1w
+    span: { start: isoWeek }
+    range_selector:
+      compare: { choices: [1, 2], default: 2 }
+      presets: [this_week]
+    all_series_config:
+      type: column
+      # A value for every day, whatever the entity's history
+      data_generator: |
+        return Array.from({ length: 7 }, (_, i) => [moment(start).add(i, 'day').valueOf(), 20 + ((moment(start).add(i, 'day').dayOfYear() * 7) % 30)]);
+    echarts_config:
+      series:
+        - {}
+        - itemStyle:
+            color: '[[[ return new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "blue" }, { offset: 1, color: "red" }]) ]]]'
+          label: { show: true, position: top, formatter: '[[[ return (p) => `B${Math.round(p.value[1])}` ]]]' }
+    yaxis: [{ id: first }, { id: second, opposite: true }]
+    series:
+      - entity: sensor.random0_100
+        name: First
+        yaxis_id: first
+      - entity: sensor.random0_100
+        name: Second
+        color: '#0000ff'
+        yaxis_id: second

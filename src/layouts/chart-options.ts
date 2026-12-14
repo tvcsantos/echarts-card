@@ -164,6 +164,9 @@ export function buildChartOption(
   }
   if (config.echarts_config) {
     const { dataZoom, ...rest } = config.echarts_config;
+    if (TIMESERIES_TYPES.includes(config.chart_type) && Array.isArray(rest.series)) {
+      rest.series = seriesConfigList(rest.series, config, option.series);
+    }
     option = mergeEChartsConfig(option, rest);
     if (dataZoom !== undefined) {
       if (option.dataZoom?.some((zoom: any) => zoom?.id === 'brush' || zoom?.id === 'zoom')) {
@@ -176,6 +179,40 @@ export function buildChartOption(
     }
   }
   return option;
+}
+
+/**
+ * The card's `echarts_config.series` when it's a list, laid out as the ECharts `series` of a chart over time. The list
+ * has one item for each series in the chart, in the order of the config, then one for each series of the brush, then
+ * one for the `now` marker. The card's series don't come in that order: a compared copy (`compare`) right after its
+ * series (see drawOrder), a band as two series, its lower edge first. Here a copy gets the item of its series, like
+ * upstream's compare-apex.ts, so the items stay on the same series with comparing on or off; a band's lower edge gets
+ * none. The items past those add series after the card's.
+ */
+export function seriesConfigList(list: unknown[], config: ChartCardConfig, series: { id?: unknown }[]): unknown[] {
+  // The position of each series of the list among those of the card's config: a copy has its series'
+  const positions = (list: ChartCardSeriesConfig[]) => {
+    const own = list.filter((serie) => serie.compare_of === undefined);
+    return list.map((serie) => own.findIndex((o) => o.index === (serie.compare_of ?? serie.index)));
+  };
+  const inGraph = positions(config.series_in_graph);
+  const inBrush = positions(config.series_in_brush);
+  const graphCount = config.series_in_graph.filter((serie) => serie.compare_of === undefined).length;
+  const brushCount = config.series_in_brush.filter((serie) => serie.compare_of === undefined).length;
+  const item = (position: number | undefined) => (position === undefined || position < 0 ? undefined : list[position]);
+  const laidOut = series.map(({ id }) => {
+    const main = /^main-(\d+)$/.exec(String(id));
+    if (main) return item(inGraph[Number(main[1])]);
+    const brush = /^brush-(\d+)$/.exec(String(id));
+    if (brush) {
+      const position = inBrush[Number(brush[1])];
+      return position === undefined || position < 0 ? undefined : list[graphCount + position];
+    }
+    if (id === 'annotations') return list[graphCount + brushCount];
+    return undefined;
+  });
+  const used = graphCount + brushCount + (series.some(({ id }) => id === 'annotations') ? 1 : 0);
+  return [...laidOut, ...list.slice(used)];
 }
 
 /**
