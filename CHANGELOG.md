@@ -1,3 +1,22 @@
+## [4.1.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.0.0...v4.1.0-dev.1) (2026-12-14)
+
+### Features
+
+* **brush:** `selection_position` to start the selection at the start of the brush or at the current time ([5c6c892](https://github.com/tvcsantos/echarts-card/commit/5c6c8926d1d5a20bac4b035293981e1a85910b31)), closes [RomRider/apexcharts-card#1321](https://github.com/RomRider/apexcharts-card/issues/1321)
+* **energy:** `today: graph_span` to show the card's own graph_span when the energy picker is on today ([7c0a4a5](https://github.com/tvcsantos/echarts-card/commit/7c0a4a5662ad13fc2d59e5ce3afd7027aecd2f25)), closes [RomRider/apexcharts-card#1326](https://github.com/RomRider/apexcharts-card/issues/1326)
+* **modern:** `fade: false` for flat areas ([0da6d93](https://github.com/tvcsantos/echarts-card/commit/0da6d93440f6ff06059c968f95b2a94361506b71)), closes [RomRider/apexcharts-card#1324](https://github.com/RomRider/apexcharts-card/issues/1324)
+* **templates:** `variables` and `this` in JavaScript code ([2a6a045](https://github.com/tvcsantos/echarts-card/commit/2a6a045912ad1bd4a344fec66049795480639406)), closes [RomRider/apexcharts-card#1320](https://github.com/RomRider/apexcharts-card/issues/1320)
+
+### Bug Fixes
+
+* **layout:** even spacing under the chart, side states that don't fit, rows for what the card shows ([a00532a](https://github.com/tvcsantos/echarts-card/commit/a00532a1cd515a2952a04a7afbd4086522d58bd4)), closes [RomRider/apexcharts-card#1319](https://github.com/RomRider/apexcharts-card/issues/1319)
+* **templates:** code runs again when the card shows another period ([a63a350](https://github.com/tvcsantos/echarts-card/commit/a63a3503b87e7399d73b694a6566abd26e2709f7)), closes [RomRider/apexcharts-card#1325](https://github.com/RomRider/apexcharts-card/issues/1325)
+* **yaxis:** labels with the decimals they need, no more missing or repeated values ([bfcdc09](https://github.com/tvcsantos/echarts-card/commit/bfcdc093ddd653a2d9161c1d813dafa1cb79a2a6)), closes [RomRider/apexcharts-card#1322](https://github.com/RomRider/apexcharts-card/issues/1322)
+
+### Documentation
+
+* **changelog:** complete the cut-off note on range_selector.navigation ([77b30e9](https://github.com/tvcsantos/echarts-card/commit/77b30e922cc2aac4cfbaf5280a1de98a4060efdc))
+
 ## [4.0.0](https://github.com/tvcsantos/echarts-card/compare/v3.1.0...v4.0.0) (2026-12-14)
 
 ### ⚠ BREAKING CHANGES
