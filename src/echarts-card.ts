@@ -1118,8 +1118,8 @@ class ChartsCard extends LitElement {
 
     // The defaults of 4.0.0: the modern layout, and the header with the colored states (see card-defaults.ts)
     const config = withCardDefaults(configDup);
-    // In a sections view, the card fills its cell unless `section_mode: false`
-    config.section_mode = sectionMode(configDup.section_mode, this._layout);
+    // In a sections view, the card fills its cell unless `section_mode: false` or `grid_options.rows: auto`
+    config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
     this._config = config;
 
     const defColors = this._config?.color_list || DEFAULT_COLORS;
@@ -3429,7 +3429,11 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    return sectionGridOptions(this._rawConfig?.section_mode, !!this._rawConfig && isRangeBar(this._rawConfig));
+    return sectionGridOptions(
+      this._rawConfig?.section_mode,
+      !!this._rawConfig && isRangeBar(this._rawConfig),
+      this._rawConfig?.header,
+    );
   }
 
   // Home Assistant's layout for the card: `grid` in a section, given after the config

@@ -6,8 +6,12 @@ export const stylesCard: CSSResultGroup = css`
     position: relative;
   }
 
+  /* A column: the content takes the room HA's own title (header.standard_format) leaves, not the whole card,
+     which pushed the bottom of the chart out of the card (#1314) */
   ha-card.section {
     height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 
   /* A range bar: its range_selector alone, centred in its cell of a section */
@@ -111,7 +115,7 @@ export const stylesCard: CSSResultGroup = css`
   }
 
   ha-card.section .wrapper {
-    height: 100%;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
   }
@@ -233,6 +237,10 @@ export const stylesCard: CSSResultGroup = css`
   ha-card.section #header {
     min-width: 0;
   }
+  /* Under HA's own title, which already leaves room below it, like HA's cards (#1314) */
+  ha-card[header] #header {
+    padding-top: 0;
+  }
   #header.floating {
     position: absolute;
     top: 0px;
@@ -337,6 +345,10 @@ export const stylesCard: CSSResultGroup = css`
   }
   #range > * {
     margin: 2px 4px;
+  }
+  /* At the bottom: room under the buttons, so that they don't touch the bottom of the card */
+  ha-card:not(.range-bar) .wrapper.range-bottom #range {
+    padding-bottom: 10px;
   }
   #range.align-start {
     justify-content: flex-start;

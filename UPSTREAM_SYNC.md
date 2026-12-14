@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.0.0 | `60032b8` |
-| dev | 3.0.0 and #1310, #1311 | `d90f800` |
+| dev | 3.0.1-dev.1 and #1318 | `14b7080` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline d90f800..upstream/dev
+git log --oneline 14b7080..upstream/dev
 git log --oneline 60032b8..upstream/master
 ```
 
@@ -84,6 +84,47 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-14: 3.0.1-dev.1, and #1318
+
+- Upstream range: `d90f800` to `14b7080`, on upstream's dev: 3.0.1-dev.1 (`9a7988c`), with #1312, then #1318, not
+  released yet.
+- Fork: one commit for #1318, and the merge record.
+
+#### Ported
+
+- Charts in a sections view (#1318):
+  - a chart under Home Assistant's title (`header.standard_format`) fits its cell: the title pushed the bottom of the
+    chart, the states and the range_selector under it out of the card (#1314). The header under that title has no
+    space above it, like Home Assistant's own cards;
+  - a range bar with a title asks for two rows: in one, the bar or the title was cut off;
+  - with `grid_options.rows: auto`, the card is as high as its content, as with `section_mode: false` (#1313);
+  - the range_selector at the bottom has room under its buttons, which touched the bottom of the card (in and out
+    of a section).
+- Its docs, and its test view `section-standard-title.yaml`: `layout: classic` for the card with a legend, and
+  `height` for `apex_config.chart.height`.
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **ApexCharts kept to itself (#1312).** Upstream's build step points ApexCharts' page-wide `window.Apex` and
+  `window.SVG` at an object of the card's own, so that another copy of ApexCharts on the page (edata's card) no
+  longer draws or styles the card's charts. ECharts keeps its state in its modules: the fork's bundle sets no
+  page-wide global but `window.customCards`, so another copy of ECharts or ApexCharts doesn't touch its charts.
+- **The space under a chart in a section, and above the states and the buttons under it (#1318).** ApexCharts
+  leaves `chart.parentHeightOffset` (15px) under a chart of a fixed height but not under one of 100%, as in a
+  section: upstream adds it back in a section (`sectionChartBottom`), and pulls the states and the buttons under a
+  chart up by as much. The fork's chart leaves the same few pixels under its labels (the `bottom` of its ECharts
+  grid) in and out of a section, and the states under it are as far from it in every header mode and size.
+
+#### Kept as the fork's own
+
+- **The changelog and the version (`9a7988c`).** Upstream's release commit of 3.0.1-dev.1.
 
 ---
 
