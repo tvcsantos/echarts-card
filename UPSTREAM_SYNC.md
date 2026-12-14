@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.0.0 | `60032b8` |
-| dev | 3.0.1-dev.1 and #1318 | `14b7080` |
+| dev | 3.1.0-dev.1 and #1327 | `3961073` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 14b7080..upstream/dev
+git log --oneline 3961073..upstream/dev
 git log --oneline 60032b8..upstream/master
 ```
 
@@ -85,6 +85,78 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-14: 3.1.0-dev.1, and #1327
+
+- Upstream range: `14b7080` to `3961073`, on upstream's dev: 3.1.0-dev.1 (`364ab93`), with #1319 to #1326, then
+  #1327, not released yet.
+- Fork: `5041215` (#1319), `3c5ca19` (#1320), `6f2b27d` (#1321), `410da06` (#1322), `fc9d277` (#1324), `15e90fb`
+  (#1325) and `8cadc49` (#1326), and the merge record.
+
+#### Ported
+
+- The layout of the card (#1319):
+  - states beside the chart that don't fit go on top of it (`src/header/side-states.ts`), and the card tries them
+    beside it again when it gets wider;
+  - in a section, the card asks for the rows of what it shows: the title, the states and their stats, a range
+    selector, the legend and a brush;
+  - the states under the chart are as far from it in every header mode, and so is the range selector under it;
+  - in the minimal layout, the states beside the chart are as far from it as in the other layouts;
+  - the Playwright tests of the layout (`npm run test:layout`, `e2e/`, the `layout tests` workflow), and the
+    "Minimal layout" test view.
+- `variables` and `this` in JavaScript code (#1320): `variables` in the card and its templates, given to every
+  `[[[ ]]]` code, `transform`, `data_generator` and the tooltip's code, with the card as `this`.
+- `brush.selection_position` (#1321): the selection starts at the start or end of the brush, or before, around or
+  after now. Its docs example and picture (`brush_now.png`).
+- Labels of the y-axis with the decimals they need (#1322): without `decimals`, `0.05`, `0.10`... when the step needs
+  them, none for whole-number data, and more when two labels would be the same.
+- `fade: false` (#1324): a flat area in the modern layout. Its docs picture (`area_fade.png`).
+- `[[[ ]]]` code runs again when the card shows another period (#1325): a range_selector preset or its arrows, a
+  followed synced card, or the energy date picker.
+- `energy_date_selection: { today: graph_span }` (#1326): on today, the card's `graph_span` up to now.
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **Areas next to a color_threshold (#1324).** ApexCharts takes one fill type for all the series of a chart: the
+  gradient of a color_threshold series made the areas of the modern layout gradients without stops, drawn empty.
+  Each ECharts series has its own fill: a color_threshold series is colored by its visualMap, the other areas fade out
+  in their own color.
+- **The space under the chart in a section, and the minimal layout's offset (#1319).** Upstream adds back the space
+  ApexCharts leaves under a chart of a fixed height (`chartBottomSpace`, `wrapperStyle`), and moves the minimal
+  layout's chart down by its `offsetY`, which drew it over the states under it. The fork's chart keeps the same space
+  under its labels in and out of a section, and its minimal chart stays in its box.
+- **The Living room chart of the home page picture (#1327).** Upstream spaces the humidity points like the columns,
+  as the first column stuck out of the plot (apexcharts.js#5479). ECharts keeps the columns in the plot: the fork's
+  `Header.png` and `docs-wide.yaml` card stay as they are.
+
+#### Adapted
+
+- **The layout tests (#1319):** the harness mounts `echarts-card` and waits for its ECharts chart. It measures the
+  plot from ECharts' grids (the brush is the second grid of the same chart), and the chart from the top of its box,
+  as ECharts draws no label on the top line of a short chart. The cards have `cache: false`: the test page has no
+  storage, where reading the cache never ends.
+- **The rows the card asks for (#1319):** `contentMinRows` with the fork's heights, measured at 8 rows: its title,
+  states, range selector and chart. The fork's HTML legend of the classic and minimal layouts counts its lines.
+- **The spacing under the chart (#1319):** with CSS on the states and the range selector under the chart, as the
+  fork's chart has no `parentHeightOffset`. The minimal layout keeps the states under the chart where they are: its
+  plot goes down to the bottom of its box.
+- **`variables` (#1320):** `echarts_card_templates` merge them; `echarts_config` code, the custom tooltip and the
+  tooltip's time formatter get them too.
+- **`brush.selection_position` (#1321):** from the window of the brush's ECharts dataZoom, with the selection kept
+  when the period doesn't change.
+- **The y-axis decimals (#1322):** ECharts places the ticks: the label formatter reads them from the axis when it
+  draws (`tickDecimals`), with its nice steps of 1, 2, 2.5, 3 and 5. An axis without `decimals` no longer keeps its
+  steps at 0.1 or more (`minInterval`); one with `decimals` still does.
+
+#### Kept as the fork's own
+
+- **The changelog and the version (`364ab93`).** Upstream's release commit of 3.1.0-dev.1.
 
 ---
 
