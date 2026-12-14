@@ -81,6 +81,12 @@ jobs:
           cache-dependency-path: docs/requirements.txt
       - name: Install docs dependencies
         run: pip install -r docs/requirements.txt
+      # The demo dashboard, in the docs' "Demo" tab, with the card of these docs. A release built it (npm version);
+      # a run that released nothing builds it here.
+      - name: Add the demo to the documentation
+        run: |
+          [ -f dist/echarts-card.js ] || npm run build
+          scripts/docs-demo.sh --require-card
       - name: Publish the documentation
         working-directory: docs
         run: |

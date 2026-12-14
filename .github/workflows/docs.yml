@@ -8,6 +8,8 @@ on:
     paths:
       - 'docs/**'
       - 'CHANGELOG.md' # included by the changelog page
+      - 'demo/**' # the "Demo" tab
+      - 'scripts/docs-demo.sh'
       - '.github/workflows/docs.yml'
   # Pushes to other branches are built by their pull request
   push:
@@ -17,6 +19,8 @@ on:
     paths:
       - 'docs/**'
       - 'CHANGELOG.md' # included by the changelog page
+      - 'demo/**' # the "Demo" tab
+      - 'scripts/docs-demo.sh'
       - '.github/workflows/docs.yml'
 
 jobs:
@@ -32,6 +36,12 @@ jobs:
           cache-dependency-path: docs/requirements.txt
       - name: Install dependencies
         run: pip install -r docs/requirements.txt
+      # The page only: the card is built by the release
+      - name: Add the demo to the documentation
+        run: scripts/docs-demo.sh
       - name: Build the documentation (fails on broken links)
         working-directory: docs
         run: zensical build --strict
+      # --strict checks the links to pages, not to the demo's files
+      - name: Check the demo is in the documentation
+        run: test -f docs/public/demo/index.html && test -f docs/public/demo/views/home.yaml

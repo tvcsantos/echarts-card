@@ -30,6 +30,8 @@ It is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card)
 
 3. Pick the options you need in [Configuration](config/main.md), or start from one of the [examples](examples/basics.md) or [recipes](examples/recipes.md).
 
+To see the card first, open the [demo](demo/index.html): a dashboard of every kind of chart, with the sensors of a simulated home, where you can change the configuration of each card.
+
 ## Need help?
 
 Ask in the [ECharts Card topic](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376) on the Home Assistant Community forum, in the [discussions](https://github.com/tvcsantos/echarts-card/discussions), or [open an issue](https://github.com/tvcsantos/echarts-card/issues) on GitHub.

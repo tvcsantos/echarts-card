@@ -15,4 +15,6 @@
 
 # Documentation build
 /docs/public/
+# The demo, copied in by scripts/docs-demo.sh
+/docs/source/demo/
 /docs/.cache/

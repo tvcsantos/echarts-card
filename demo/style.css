@@ -1,0 +1,466 @@
+/* Home Assistant's default theme (2026.12), light and dark */
+html {
+  --ha-font-family-body: Roboto, Noto, sans-serif;
+  --primary-color: #03a9f4;
+  --accent-color: #ff9800;
+  --error-color: #db4437;
+  --warning-color: #ffa600;
+  --success-color: #43a047;
+  --text-primary-color: #ffffff;
+  --ha-border-radius-lg: 12px;
+  --ha-font-size-l: 16px;
+  --ha-font-size-xl: 20px;
+  --ha-font-size-2xl: 24px;
+  --ha-line-height-condensed: 1.2;
+  --ha-line-height-normal: 1.6;
+  --ha-font-weight-normal: 400;
+  --ha-space-2: 8px;
+  --ha-space-4: 16px;
+  --ha-space-5: 20px;
+  --ha-space-6: 24px;
+  --row-height: 56px;
+  --row-gap: 8px;
+  --column-gap: 32px;
+  color-scheme: light;
+  --primary-background-color: #fafafa;
+  --secondary-background-color: #e5e5e5;
+  --card-background-color: #ffffff;
+  --primary-text-color: #141414;
+  --secondary-text-color: #727272;
+  --disabled-text-color: #bdbdbd;
+  --divider-color: rgba(0, 0, 0, 0.12);
+  --sidebar-background-color: #ffffff;
+  --sidebar-selected-background: rgba(3, 169, 244, 0.12);
+  --code-background: #f4f4f4;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --primary-background-color: #111111;
+  --secondary-background-color: #282828;
+  --card-background-color: #1c1c1c;
+  --primary-text-color: #e1e1e1;
+  --secondary-text-color: #9b9b9b;
+  --disabled-text-color: #6f6f6f;
+  --divider-color: rgba(225, 225, 225, 0.12);
+  --sidebar-background-color: #1c1c1c;
+  --sidebar-selected-background: rgba(3, 169, 244, 0.2);
+  --code-background: #111111;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: var(--ha-font-family-body);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  background: var(--primary-background-color);
+  color: var(--primary-text-color);
+  display: flex;
+  min-height: 100vh;
+}
+a {
+  color: var(--primary-color);
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- Sidebar */
+.sidebar {
+  width: 256px;
+  flex: none;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--sidebar-background-color);
+  border-right: 1px solid var(--divider-color);
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-title {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 20px;
+  border-bottom: 1px solid var(--divider-color);
+}
+.sidebar-title .mdi {
+  font-size: 24px;
+  color: var(--primary-color);
+}
+.sidebar nav {
+  padding: 4px 0;
+}
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 40px;
+  margin: 4px 8px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--primary-text-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+.sidebar nav a .mdi {
+  font-size: 24px;
+  color: var(--secondary-text-color);
+}
+.sidebar nav a:hover {
+  background: var(--secondary-background-color);
+}
+.sidebar nav a.active {
+  background: var(--sidebar-selected-background);
+  color: var(--primary-color);
+}
+.sidebar nav a.active .mdi {
+  color: var(--primary-color);
+}
+@media (max-width: 870px) {
+  .sidebar {
+    display: none;
+  }
+}
+
+/* ---- Toolbar and views */
+.app {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px 0 24px;
+  background: var(--primary-background-color);
+  border-bottom: 1px solid var(--divider-color);
+}
+.toolbar-title {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.tabs {
+  flex: 1;
+  display: flex;
+  align-self: stretch;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--secondary-text-color);
+  text-decoration: none;
+  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.tabs a .mdi {
+  font-size: 20px;
+}
+.tabs a:hover {
+  color: var(--primary-text-color);
+}
+.tabs a.active {
+  color: var(--primary-color);
+  border-bottom-color: var(--primary-color);
+}
+@media (max-width: 600px) {
+  .toolbar-title {
+    display: none;
+  }
+  .tabs a span {
+    display: none;
+  }
+}
+.icon-button {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-button .mdi {
+  font-size: 24px;
+}
+.icon-button:hover {
+  background: var(--secondary-background-color);
+}
+
+/* ---- Sections view: columns of sections, each a grid of 12 columns and 56px rows */
+main {
+  padding: 16px 16px 32px;
+}
+.sections {
+  display: grid;
+  grid-template-columns: repeat(var(--column-count, 1), minmax(0, 1fr));
+  gap: var(--row-gap) var(--column-gap);
+  max-width: calc(var(--column-count, 1) * 560px + (var(--column-count, 1) - 1) * var(--column-gap));
+  margin: 0 auto;
+  align-items: start;
+  grid-auto-flow: row dense;
+}
+.section {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--row-height), auto);
+  gap: var(--row-gap);
+  min-width: 0;
+}
+.cell {
+  position: relative;
+  min-width: 0;
+}
+.cell.fixed > :first-child {
+  height: 100%;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The heading card */
+.heading {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 4px 4px;
+  min-height: var(--row-height);
+}
+.heading .mdi {
+  font-size: 22px;
+  color: var(--secondary-text-color);
+}
+.heading h2 {
+  margin: 0;
+  font-size: var(--ha-font-size-l);
+  font-weight: 500;
+  line-height: 24px;
+}
+.heading .subtitle {
+  color: var(--secondary-text-color);
+  font-size: 14px;
+  line-height: 24px;
+  margin-left: auto;
+}
+
+/* The markdown card */
+.markdown {
+  padding: 16px;
+  line-height: 1.5;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown h3 {
+  font-size: var(--ha-font-size-xl);
+  font-weight: 400;
+  margin: 0 0 8px;
+}
+.markdown code {
+  background: var(--code-background);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 13px;
+}
+.markdown ul {
+  padding-left: 20px;
+}
+
+/* The button card */
+.button-card {
+  height: 100%;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+.button-card .mdi {
+  font-size: 32px;
+  color: var(--primary-color);
+}
+.button-card:hover {
+  background: var(--secondary-background-color);
+}
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 8px;
+}
+
+/* The edit button of each card */
+.edit {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--divider-color);
+  background: var(--card-background-color);
+  color: var(--secondary-text-color);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.edit .mdi {
+  font-size: 18px;
+}
+.cell:hover > .edit,
+.edit:focus-visible {
+  opacity: 1;
+}
+.edit:hover {
+  color: var(--primary-color);
+}
+@media (hover: none) {
+  .edit {
+    opacity: 0.85;
+  }
+}
+
+/* ---- The configuration dialog */
+dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: var(--card-background-color);
+  color: var(--primary-text-color);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px 20px;
+  max-height: calc(100vh - 64px);
+}
+dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+dialog h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+}
+dialog .hint {
+  margin: 0;
+  color: var(--secondary-text-color);
+}
+dialog textarea {
+  width: 100%;
+  height: 55vh;
+  min-height: 200px;
+  resize: vertical;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--divider-color);
+  background: var(--code-background);
+  color: var(--primary-text-color);
+  font:
+    13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  tab-size: 2;
+}
+dialog textarea:focus {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -1px;
+}
+dialog .error {
+  margin: 0;
+  color: var(--error-color);
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.spacer {
+  flex: 1;
+}
+.text-button,
+.filled-button {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.text-button {
+  background: none;
+  color: var(--primary-color);
+}
+.text-button:hover {
+  background: var(--sidebar-selected-background);
+}
+.filled-button {
+  background: var(--primary-color);
+  color: var(--text-primary-color);
+}
+
+/* ---- Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: calc(100vw - 32px);
+  padding: 14px 20px;
+  border-radius: 8px;
+  background: #323232;
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
