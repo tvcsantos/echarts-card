@@ -31,6 +31,7 @@ import { changePct, StatLine } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { downsampleThreshold } from '../data/downsample';
+import { keepEdgePoints } from './edge-points';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
 import {
   MODERN_AREA_OPACITY,
@@ -780,6 +781,11 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
     ];
   }
   if (dataZoom) option.dataZoom = dataZoom;
+  // A dataZoom leaving out the points outside the window keeps those just outside it (see keepEdgePoints)
+  const filtered = dataZoom?.some(
+    (zoom) => zoom?.filterMode === 'weakFilter' && [zoom.xAxisIndex ?? 0].flat().includes(0),
+  );
+  if (filtered) keepEdgePoints(series);
   option.tooltip = {
     ...tooltipBase(data),
     trigger: 'axis',
