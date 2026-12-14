@@ -80,6 +80,14 @@ describe('layout: modern', () => {
     expect(classic.areaStyle.color).toBeUndefined();
   });
 
+  it('draws an area flat at its opacity with fade: false, as in the classic layout', () => {
+    const [flat, faded] = option([{ type: 'area', fade: false }, { type: 'area' }], { layout: 'modern' }).series;
+    expect(flat.areaStyle).toEqual({ opacity: 0.7 });
+    expect(faded.areaStyle.color.type).toBe('linear');
+    const [own] = option([{ type: 'area', fade: false, opacity: 0.2 }], { layout: 'modern' }).series;
+    expect(own.areaStyle).toEqual({ opacity: 0.2 });
+  });
+
   it('leaves the color of an area with color_threshold to its thresholds', () => {
     const thresholds = [{ value: 0, color: '#000000' }] as unknown as ChartCardSeriesConfig['thresholds'];
     const [area] = option([{ type: 'area', thresholds }], { layout: 'modern' }).series;

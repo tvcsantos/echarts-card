@@ -1061,13 +1061,10 @@ function buildTimeseriesSerie(
   const isArea = serie.type === 'area' || serie.type === 'rangeArea';
   const band = serie.type === 'rangeArea' && type === 'line';
   const modern = config.layout === 'modern';
-  // The modern layout fades areas out from their opacity at the top: from a higher one than the classic flat fill
-  const opacity =
-    serie.opacity !== undefined
-      ? serie.opacity
-      : modern && serie.type === 'area'
-        ? MODERN_AREA_OPACITY
-        : defaultOpacity(serie.type);
+  // The modern layout fades areas out from their opacity at the top, unless `fade: false`: from a higher one than the
+  // classic flat fill
+  const fades = modern && serie.type === 'area' && serie.fade !== false;
+  const opacity = serie.opacity !== undefined ? serie.opacity : fades ? MODERN_AREA_OPACITY : defaultOpacity(serie.type);
   // The edges of the band, from the lowest one: an inverted band has its low edge above its high one
   const edges = (opts.range || []).map(([x, [lo, hi]]): [number, number | null, number | null] =>
     lo === null || hi === null ? [x, null, null] : [x, Math.min(lo, hi), Math.max(lo, hi)],
@@ -1128,8 +1125,8 @@ function buildTimeseriesSerie(
     if (isArea) {
       s.areaStyle = { opacity };
       // An area of the modern layout fades out towards the bottom, in its own color. Not with color_threshold, whose
-      // visualMap colors it, nor a band, stacked on its lower edge
-      if (modern && serie.type === 'area' && !serie.thresholds?.length) {
+      // visualMap colors it, nor a band, stacked on its lower edge, nor with `fade: false`: flat, as in the classic layout
+      if (fades && !serie.thresholds?.length) {
         s.areaStyle = { opacity: 1, color: fadingFill(opts.color, opacity, opts.resolveColor) };
       }
     }
