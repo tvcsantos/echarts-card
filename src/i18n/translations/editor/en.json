@@ -143,6 +143,7 @@
 
   "brush": { "label": "Brush" },
   "brush.selection_span": { "label": "Selected span", "helper": "The time the brush selects at first, eg. 10min" },
+  "brush.selection_position": { "label": "Selection position", "helper": "Where the selection starts and what it follows: start or end (the default) of the brush, before_now, around_now or after_now" },
   "brush.echarts_config": { "label": "ECharts options", "helper": "Options of the brush: grid, xAxis, yAxis, dataZoom and series" },
   "zoom": { "label": "Zoom", "helper": "Drag on the chart to zoom in, hold first on a phone. Default: on with the modern layout, without a brush" },
   "downsample": { "label": "Downsample", "helper": "Draws fewer points for long series, more as you zoom in. Not for timelines, and see the docs for its limits" },

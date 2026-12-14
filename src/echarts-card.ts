@@ -39,6 +39,7 @@ import {
 } from './utils/utils';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
+import { brushSelection, Span } from './interaction/brush-selection';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   BRUSH_HEIGHT,
@@ -342,6 +343,9 @@ class ChartsCard extends LitElement {
   private _updateDelay: number = DEFAULT_UPDATE_DELAY;
 
   private _brushSelectionSpan = 0;
+
+  // The selection the card set last: while the chart still shows it, the user hasn't moved it
+  private _brushLastSelection?: Span;
 
   // full range displayed in the brush
   private _brushRange?: [number, number];
@@ -2953,7 +2957,7 @@ class ChartsCard extends LitElement {
         renderData.xMin = xMin;
         renderData.xMax = xMax;
         if (this._config.series_in_brush.length) {
-          renderData.brushWindow = this._computeBrushWindow(xMin, xMax);
+          renderData.brushWindow = this._computeBrushWindow(xMin, xMax, this._chartTime(now.getTime()));
         }
       } else {
         // No timeline charts
@@ -3182,25 +3186,29 @@ class ChartsCard extends LitElement {
   }
 
   /*
-    Selected range of the brush: follows the end of the chart when the selection is at the end,
-    otherwise keeps the selection where the user put it.
+    Selected range of the brush: at `brush.selection_position`, which it follows while the user leaves it where the
+    card put it, otherwise where the user put it (see brushSelection).
   */
-  private _computeBrushWindow(min: number, max: number): [number, number] {
+  private _computeBrushWindow(min: number, max: number, now: number): [number, number] {
     const span = this._brushSelectionSpan ? this._brushSelectionSpan : this._graphSpan / 4;
     const previousRange = this._brushRange;
-    const previousWindow = this._brushWindow;
+    const current = this._brushWindow;
     this._brushRange = [min, max];
-    const atEnd =
-      previousRange &&
-      previousWindow &&
-      Math.abs(previousWindow[1] - previousRange[1]) <= Math.max(1000, (previousRange[1] - previousRange[0]) / 1000);
-    if (!previousWindow || atEnd) {
-      this._brushWindow = [Math.max(min, max - span), max];
-    } else {
-      const [currentMin, currentMax] = previousWindow;
-      this._brushWindow =
-        currentMin < min ? [min, Math.min(max, min + (currentMax - currentMin))] : [currentMin, currentMax];
-    }
+    const selection = brushSelection(
+      this._config?.brush?.selection_position,
+      { min, max },
+      now,
+      span,
+      previousRange && current
+        ? {
+            current: { min: current[0], max: current[1] },
+            last: this._brushLastSelection,
+            oldBrush: { min: previousRange[0], max: previousRange[1] },
+          }
+        : undefined,
+    );
+    this._brushLastSelection = selection;
+    this._brushWindow = [selection.min, selection.max];
     return this._brushWindow;
   }
 

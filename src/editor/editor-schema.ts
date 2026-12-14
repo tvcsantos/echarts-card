@@ -320,6 +320,11 @@ export const configForm = {
     ]),
     section('brush', [
       { name: 'selection_span', selector: text },
+      {
+        name: 'selection_position',
+        selector: select('start', 'end', 'before_now', 'around_now', 'after_now'),
+        default: 'end',
+      },
       { name: 'echarts_config', selector: yaml },
     ]),
     { name: 'zoom', selector: boolean },
