@@ -32,7 +32,7 @@ series:
 * The tooltip shows the band as `min - max`.
 * `show.extremas` marks the lowest point of the band and its highest one.
 * With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
-* `invert`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band. `color_threshold` doesn't color the band: it is drawn in the series' color.
+* `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band. With `color_threshold`, the band and its edges take the color of the value at each height of the chart.
 * The band has no edge lines by default: set `stroke_width` to draw them.
 * A `rangeArea` series needs `statistics`, a [`range`](#band-from-two-entities-or-attributes) or a [`data_generator`](../advanced/data-generator.md), only works with `chart_type: line` (the default) and not with `stacked: true`.
 

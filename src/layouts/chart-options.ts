@@ -669,13 +669,14 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
       config,
       serie,
       data.colors[index],
-      data.seriesMinMax[index],
+      serie.type === 'rangeArea' ? bandMinMax(data.ranges?.[index], serie.invert) : data.seriesMinMax[index],
       data.resolveColor,
     );
     // the series that shows the values comes last (a band is drawn on top of its lower edge)
     series.push(...built);
     if (visualMap) {
-      visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
+      // a band's two series, its lower edge and its height on it, are both colored by their value on the axis
+      built.forEach((_, k) => visualMaps.push({ ...visualMap, seriesIndex: series.length - built.length + k }));
     }
   });
 
@@ -774,12 +775,12 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
             config,
             serie,
             data.brushColors[index],
-            data.brushMinMax[index],
+            serie.type === 'rangeArea' ? bandMinMax(data.brushRanges?.[index], serie.invert) : data.brushMinMax[index],
             data.resolveColor,
           )
         : undefined;
       if (visualMap) {
-        visualMaps.push({ ...visualMap, seriesIndex: series.length - 1 });
+        list.forEach((_, k) => visualMaps.push({ ...visualMap, seriesIndex: series.length - list.length + k }));
       }
     });
   }
@@ -1349,8 +1350,6 @@ function buildColorThresholdVisualMap(
   if (
     PLAIN_COLOR_TYPES.includes(config.chart_type as string) ||
     serie.type === 'column' ||
-    // the band is stacked on its lower edge: its values are the heights of the band
-    serie.type === 'rangeArea' ||
     // a candle is drawn in the up or the down color
     serie.type === 'candlestick' ||
     !serie.thresholds ||
@@ -1390,6 +1389,26 @@ function buildColorThresholdVisualMap(
     inRange: { color: colors },
     outOfRange: { color: colors[colors.length - 1] },
   };
+}
+
+/**
+ * The lowest and highest values of a band, as the config gives them (not inverted), for its `color_threshold`. A band
+ * is stacked on its lower edge, so its own values are heights. But ECharts lays the colors of a line's visualMap out
+ * along the y axis, by the value at each height of it, so the band and its edges are still colored by their values.
+ */
+export function bandMinMax(range: RangePoint[] | undefined, invert = false): MinMax {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [, edges] of range ?? []) {
+    for (const drawn of edges) {
+      if (drawn === null) continue;
+      // `invert` negated each edge (see `invertRange()`)
+      const value = invert ? -drawn : drawn;
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+  }
+  return min <= max ? { min, max } : {};
 }
 
 /** Color (with opacity) of a value, interpolated between the 2 surrounding thresholds */
