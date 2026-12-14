@@ -3066,8 +3066,16 @@ class ChartsCard extends LitElement {
   // The chart's option, from the data as drawn: with `downsample`, the candles and bands merged for the window shown
   private _buildOption(renderData: ChartRenderData) {
     const config = this._config as ChartCardConfig;
+    renderData.yAxisTicks = (axis) => this._yAxisTicks(axis);
     this._drawnData = downsampleRenderData(config, renderData);
     return buildChartOption(config, this._hass, this._graphs, this._drawnData, this);
+  }
+
+  // The ticks of a y-axis as ECharts placed them: read when it draws their labels, so its new ones (see tickDecimals)
+  private _yAxisTicks(axis: number): number[] | undefined {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const scale = (this._chart as any)?.getModel?.()?.getComponent('yAxis', axis)?.axis?.scale;
+    return scale?.getTicks?.()?.map((tick: { value: number }) => tick.value);
   }
 
   // `downsample` merges candles or bands of the main chart (see downsampleRenderData): the chart is drawn again when

@@ -407,3 +407,30 @@ describe('headerIsLegend', () => {
     );
   });
 });
+
+describe('the decimals of the y-axis labels', () => {
+  const ticks = (list: number[]) => ({ ...renderData(1), yAxisTicks: () => list });
+
+  it('are those of the ticks ECharts placed, without `decimals`, with no step kept at 0.1 or more', () => {
+    const built = buildChartOption(makeConfig([{ name: 'A' }]), hass, undefined, ticks([0, 0.05, 0.1]));
+    expect(built.yAxis[0].axisLabel.formatter(0.05)).toBe('0.05');
+    expect(built.yAxis[0].minInterval).toBeUndefined();
+  });
+
+  it('are none with whole-number data, unless the step needs some', () => {
+    expect(buildChartOption(makeConfig([{ name: 'A' }]), hass, undefined, ticks([0, 5, 10])).yAxis[0].axisLabel.formatter(5)).toBe('5');
+    expect(buildChartOption(makeConfig([{ name: 'A' }]), hass, undefined, ticks([0, 0.5, 1])).yAxis[0].axisLabel.formatter(0.5)).toBe('0.5');
+  });
+
+  it('are one before the chart has ticks', () => {
+    const data = { ...renderData(1), series: [[[START, 10.5]]] as EntityCachePoints[] };
+    expect(buildChartOption(makeConfig([{ name: 'A' }]), hass, undefined, data).yAxis[0].axisLabel.formatter(10)).toBe('10.0');
+  });
+
+  it('are those of `decimals` when it is set, with no step finer than they show', () => {
+    const config = makeConfig([{ name: 'A' }], { yaxis: [{ decimals: 1 }] });
+    const built = buildChartOption(config, hass, undefined, { ...ticks([0, 0.05, 0.1]), seriesYAxisIndex: [0] });
+    expect(built.yAxis[0].axisLabel.formatter(0.05)).toBe('0.1');
+    expect(built.yAxis[0].minInterval).toBe(0.1);
+  });
+});

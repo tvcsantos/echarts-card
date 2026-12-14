@@ -27,6 +27,7 @@ import {
 import GraphEntry from '../data/graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from '../interaction/tooltip-date-format';
 import { evalString, liveHass } from '../data/eval-hass';
+import { tickDecimals, wholeNumbers } from '../series/yaxis-decimals';
 import { changePct, StatLine } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
@@ -128,6 +129,8 @@ export interface ChartRenderData {
   tooltipGap?: () => number;
   /** chart_type: timeline: one row per series shown in the chart, one bar per state */
   timeline?: TimelineRowData[];
+  /** the ticks of a y-axis of the chart, as ECharts placed them: read when it draws their labels */
+  yAxisTicks?: (axis: number) => number[] | undefined;
 }
 
 /** A row of a timeline: its name in the chart, and its bars */
@@ -1263,6 +1266,19 @@ function buildYAxes(
   const labelFormatter = (decimals: number) => (value: number) => myFormatNumber(value, hass?.locale, decimals) || '';
   // ticks closer than the displayed precision would show the same label several times
   const minInterval = (decimals: number) => Math.pow(10, -decimals);
+  // Without `decimals`: those its labels need, none for whole-number data unless its step needs some (yaxis-decimals)
+  const autoFormatter = (axis: number) => {
+    const values = data.series.flatMap((points, index) => {
+      if ((data.seriesYAxisIndex[index] ?? 0) !== axis) return [];
+      const bands = data.ranges?.[index] ?? data.candles?.[index];
+      return bands ? bands.flatMap((point) => point[1]) : points.map((point) => point[1]);
+    });
+    const base = wholeNumbers(values) ? 0 : DEFAULT_FLOAT_PRECISION;
+    return (value: number) => {
+      const ticks = data.yAxisTicks?.(axis);
+      return myFormatNumber(value, hass?.locale, ticks ? tickDecimals(ticks, base) : base) || '';
+    };
+  };
   if (!config.yaxis) {
     return [
       {
@@ -1270,11 +1286,10 @@ function buildYAxes(
         gridIndex: 0,
         show: !minimal,
         scale: !hasColumn,
-        minInterval: minInterval(DEFAULT_FLOAT_PRECISION),
         axisLabel: {
           ...axisLabelStyle(config, data.theme),
           hideOverlap: true,
-          formatter: labelFormatter(DEFAULT_FLOAT_PRECISION),
+          formatter: autoFormatter(0),
         },
         axisLine: { show: false },
         splitLine: { show: !minimal, lineStyle: { type: splitLineType, color: splitLineColor } },
@@ -1287,7 +1302,6 @@ function buildYAxes(
     const offset = sideCount[position] * MULTI_YAXIS_OFFSET;
     sideCount[position] += 1;
     const minMax = data.yAxisMinMax?.[index];
-    const decimals = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
     const axis: any = {
       type: 'value',
       gridIndex: 0,
@@ -1300,11 +1314,11 @@ function buildYAxes(
       min: minMax?.min ?? null,
       max: minMax?.max ?? null,
       ...(yaxis.force_nice_scale ? { interval: minMax?.interval ?? null } : {}),
-      minInterval: minInterval(decimals),
+      ...(yaxis.decimals === undefined ? {} : { minInterval: minInterval(yaxis.decimals) }),
       axisLabel: {
         ...axisLabelStyle(config, data.theme),
         hideOverlap: true,
-        formatter: labelFormatter(decimals),
+        formatter: yaxis.decimals === undefined ? autoFormatter(index) : labelFormatter(yaxis.decimals),
       },
       axisLine: { show: !modern && (config.yaxis?.length || 0) > 1, lineStyle: { color: axisLineColor } },
       splitLine: { show: !minimal && index === 0, lineStyle: { type: splitLineType, color: splitLineColor } },
