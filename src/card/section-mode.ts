@@ -10,16 +10,74 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
 // grid asks: so it is the section's size unless `section_mode: false` keeps the card as high as its content.
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
+// With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
+// Otherwise as many as what it shows around the chart needs (contentMinRows).
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
   header?: ChartCardHeaderExternalConfig,
+  brush = false,
+  contentRows = 2,
 ) {
   if (configured === false) return {};
   const barRows = header && titleShown(header) ? 2 : 1;
   return rangeBar
     ? { rows: barRows, columns: 12, min_rows: barRows, min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: 2, min_columns: 6 };
+    : { rows: 6, columns: 12, min_rows: Math.max(brush ? 6 : 2, contentRows), min_columns: 6 };
+}
+
+// The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
+// Assistant's font (14px Roboto, line-height 1.6), measured in the layout tests (e2e/). A row is 56px, 8px apart.
+// shortcut: states that wrap on a narrow card, or fonts changed by a theme, are not counted; measure the card's
+// content instead if this falls short.
+const PLOT_MIN = 32;
+// Around the plot: the card's borders, the room above it for the label of the y axis' top line, and the x axis'
+// labels under it. The minimal layout has no labels.
+const AROUND_PLOT = 43;
+const AROUND_MINIMAL_PLOT = 1;
+// The legend of the classic and minimal layouts: its first line, and each next one (two names a line)
+const LEGEND_LINE = 29;
+const LEGEND_NEXT_LINE = 22;
+const HA_TITLE = 73;
+const TITLE_LINE = 39;
+const RANGE_LINE = 41;
+// At the bottom, the range selector has as much room under its buttons as above them
+const RANGE_BOTTOM_LINE = 46;
+export function contentMinRows(
+  header: ChartCardHeaderExternalConfig = {},
+  statesCount: number,
+  range?: 'top' | 'header' | 'bottom',
+  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; layout: the card's;
+  // legend: the names in the legend of the classic and minimal layouts
+  { stats = false, narrow = false, layout = 'modern', legend = 0 }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number } = {},
+): number {
+  const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
+  const haTitle = !!header.standard_format && !!header.title;
+  const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
+  const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
+  const rangeInHeader = !!range && range === 'header' && headerShown;
+  const statesAround =
+    headerShown && !!header.show_states && statesCount > 0 && (narrow || !['left', 'right'].includes(header.position ?? ''));
+  let height = haTitle ? HA_TITLE : 0;
+  // The card's title and a range selector in the header share a line
+  if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE : 0) + (ownTitle && rangeInHeader ? 8 : 0);
+  if (statesAround) {
+    const mode = header.mode ?? 'stacked';
+    // A line of stats under each state, a row of their names over a table. Stacked: 2 states a line on a narrow card
+    const stacked = (height ? 58 : 66) + (stats ? 21 : 0);
+    const states =
+      mode === 'table'
+        ? (stats ? 39 : 8) + 26 * statesCount
+        : mode === 'compact'
+          ? (stats ? 3 + 26 * statesCount : 12 + 13 * statesCount)
+          : stacked * (narrow ? Math.ceil(statesCount / 2) : 1);
+    height += states * scale;
+  }
+  if (range && !rangeInHeader) height += range === 'bottom' ? RANGE_BOTTOM_LINE : RANGE_LINE;
+  const minimal = layout === 'minimal';
+  if (legend > 0 && layout !== 'modern') height += LEGEND_LINE + LEGEND_NEXT_LINE * (Math.ceil(legend / 2) - 1);
+  const around = minimal ? AROUND_MINIMAL_PLOT : AROUND_PLOT;
+  return Math.max(2, Math.ceil((height + around + PLOT_MIN + 8) / 64));
 }
 
 // Home Assistant's title (`standard_format`, a title only, whatever `show` says), or the card's own

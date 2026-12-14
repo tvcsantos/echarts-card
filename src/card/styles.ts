@@ -34,6 +34,8 @@ export const stylesCard: CSSResultGroup = css`
   }
 
   .wrapper {
+    /* A floating header is placed on the card's content: under Home Assistant's title (standard_format) */
+    position: relative;
     display: grid;
     grid-template-areas: 'header' 'range' 'graph';
     /* minmax(0, …): a plain 1fr can't get narrower than its widest item, so a range selector, title or legend wider than
@@ -86,6 +88,26 @@ export const stylesCard: CSSResultGroup = css`
   }
   .states-right #states-box {
     padding: 8px 16px 8px 0px;
+  }
+  /* At the bottom, right under the chart: the same space above the states in every mode. A stacked state has the
+     leading of its large value above it, a table the padding of its cells and the leading of its first row (in em:
+     they follow header.size). The box moves, not the states in it: it hides what goes past its edges */
+  .wrapper.states-bottom.header-stacked #states-box {
+    margin-top: calc(-4px - 0.57em * var(--ac-header-scale, 1));
+  }
+  .wrapper.states-bottom.header-table #states-box {
+    margin-top: calc(-4px - 0.2em * var(--ac-header-scale, 1));
+  }
+  /* The minimal layout's plot goes down to the bottom of its box: no room under it to move into */
+  ha-card.minimal .wrapper.states-bottom #states-box {
+    margin-top: 0;
+  }
+  /* The minimal layout's chart has no padding: room between it and the states */
+  ha-card.minimal .states-left #states-box {
+    padding-right: 8px;
+  }
+  ha-card.minimal .states-right #states-box {
+    padding-left: 8px;
   }
   ha-card.section #states-box {
     overflow-y: auto;
@@ -346,9 +368,9 @@ export const stylesCard: CSSResultGroup = css`
   #range > * {
     margin: 2px 4px;
   }
-  /* At the bottom: room under the buttons, so that they don't touch the bottom of the card */
+  /* At the bottom: room under the buttons, as much as above them, so that they don't touch the bottom of the card */
   ha-card:not(.range-bar) .wrapper.range-bottom #range {
-    padding-bottom: 10px;
+    padding-bottom: 6px;
   }
   #range.align-start {
     justify-content: flex-start;
