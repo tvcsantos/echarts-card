@@ -25,6 +25,12 @@ describe('mergeConfigTemplates', () => {
     assert.deepEqual(merged.header, { show: true, title: 'Monthly' });
   });
 
+  it("merges the card's variables with those of its templates: the card's win", () => {
+    const templates = lovelace({ power: { variables: { unit: 'W', room: 'kitchen' } } });
+    const merged = mergeConfigTemplates(templates, card({ config_templates: 'power', variables: { room: 'office' } }));
+    assert.deepEqual(merged.variables, { unit: 'W', room: 'office' });
+  });
+
   it('replaces the date format of a template with the one of the next template', () => {
     const merged = mergeConfigTemplates(TEMPLATES, card({ config_templates: ['styled', 'monthly'] }));
     assert.deepEqual(merged.tooltip_date_format, { year: 'numeric', month: 'long' });

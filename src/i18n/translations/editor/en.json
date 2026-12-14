@@ -177,6 +177,7 @@
   "show.background": { "label": "Card background", "helper": "Off: no background, border or shadow" },
   "show.version": { "label": "Card version" },
   "config_templates": { "label": "Configuration templates", "helper": "The name of a template, or a list of names" },
+  "variables": { "label": "Variables", "helper": "Values your [[[ ]]] code reads as variables.name" },
   "experimental": { "label": "Experimental" },
   "experimental.disable_config_validation": { "label": "No config validation", "helper": "At your own risk" },
   "echarts_config": { "label": "ECharts options", "helper": "Any option of Apache ECharts. [[[ ]]] code works here" },

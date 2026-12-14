@@ -282,6 +282,13 @@ describe('show.in_tooltip and modern_tooltip.custom', () => {
     expect(html).toBe('0:1:12,1:1:12');
   });
 
+  it('gives custom the variables and the card as `this`', () => {
+    const custom = '[[[ return this.name + rows.length + variables.unit; ]]]';
+    const config = makeConfig([{ name: 'A' }], { modern_tooltip: { custom }, variables: { unit: ' rows' } });
+    const built = buildChartOption(config, hass, undefined, renderData(1), { name: 'card ' });
+    expect(built.tooltip.formatter(hover)).toBe('card 1 rows');
+  });
+
   it('keeps the usual tooltip when custom returns nothing or fails', () => {
     for (const custom of ['EVAL:() => undefined', 'EVAL:() => { throw new Error("x"); }']) {
       const html = option([{ name: 'A' }], { modern_tooltip: { custom } }).tooltip.formatter(hover);

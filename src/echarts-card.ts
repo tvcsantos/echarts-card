@@ -57,7 +57,16 @@ import {
   TimelineRowData,
   zoomable,
 } from './layouts/chart-options';
-import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
+import {
+  CodeScope,
+  evalString,
+  evalText,
+  isCode,
+  liveHass,
+  TrackedHass,
+  trackedEntityChanged,
+  usesEval,
+} from './data/eval-hass';
 import { hasCode, resolveCode } from './data/code-config';
 import { historyState, legendStates, rawState } from './series/series-state';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -623,7 +632,7 @@ class ChartsCard extends LitElement {
     if (this._givenConfig && trackedEntityChanged(this._codeRead, previousStates, hass.states)) {
       let changed = true;
       try {
-        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass);
+        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass, this);
         this._codeRead = resolved.read;
         changed = JSON.stringify(resolved.config) !== this._appliedConfig;
       } catch {
@@ -841,7 +850,7 @@ class ChartsCard extends LitElement {
         return;
       }
       if (code) {
-        const resolved = resolveCode(configDup, () => this._hass);
+        const resolved = resolveCode(configDup, () => this._hass, this);
         configDup = resolved.config;
         this._codeRead = resolved.read;
       }
@@ -1186,7 +1195,14 @@ class ChartsCard extends LitElement {
           const editMode = getLovelace()?.editMode;
           // disable caching for editor
           const caching = editMode === true ? false : config.cache;
-          const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, this._config?.span);
+          const graphEntry = new GraphEntry(
+            index,
+            this._graphSpan,
+            caching,
+            serie,
+            this._config?.span,
+            this._codeScope(config),
+          );
           if (this._hass) graphEntry.hass = this._hass;
           return graphEntry;
         }
@@ -1221,7 +1237,7 @@ class ChartsCard extends LitElement {
         }
       }
       // Code (`[[[ ]]]` or `EVAL:`) reads the card's hass of the moment it runs, even if the card has none yet.
-      const evalHass = liveHass(() => this._hass);
+      const evalHass = liveHass(() => this._hass, this._codeScope(config));
       this._evalHass = evalHass;
       this._yAxisConfig = this._generateYAxisConfig(this._config);
       this._yAxisConfig?.forEach((yaxis) => {
@@ -1249,10 +1265,16 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // What the card gives its code besides hass: the card as `this`, and the `variables`
+  private _codeScope(config: ChartCardConfig): CodeScope {
+    return { card: this, variables: config.variables };
+  }
+
   // Runs the code of the `echarts_config`s with the states of now: their results are reused on every update
   private _runEChartsConfig(config: ChartCardConfig, strict: boolean) {
+    const scope = this._codeScope(config);
     const run = (options: unknown) => {
-      const tracked = liveHass(() => this._hass);
+      const tracked = liveHass(() => this._hass, scope);
       const value = options === undefined ? undefined : evalConfig(options, tracked.hass);
       return { value, read: new Set(tracked.entities), tracked };
     };
@@ -3041,7 +3063,7 @@ class ChartsCard extends LitElement {
   private _buildOption(renderData: ChartRenderData) {
     const config = this._config as ChartCardConfig;
     this._drawnData = downsampleRenderData(config, renderData);
-    return buildChartOption(config, this._hass, this._graphs, this._drawnData);
+    return buildChartOption(config, this._hass, this._graphs, this._drawnData, this);
   }
 
   // `downsample` merges candles or bands of the main chart (see downsampleRenderData): the chart is drawn again when

@@ -26,7 +26,7 @@ import {
 } from '../utils/utils';
 import GraphEntry from '../data/graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from '../interaction/tooltip-date-format';
-import { evalString } from '../data/eval-hass';
+import { evalString, liveHass } from '../data/eval-hass';
 import { changePct, StatLine } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
@@ -148,15 +148,17 @@ export function getSeriesNames(config: ChartCardConfig, hass: HomeAssistant | un
   );
 }
 
+// `card` is `this` in the card's code
 export function buildChartOption(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
   data: ChartRenderData,
+  card?: unknown,
 ): any {
   let option: any;
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
-    option = buildTimeseriesOption(config, hass, data);
+    option = buildTimeseriesOption(config, hass, data, card);
   } else if (config.chart_type === 'timeline') {
     option = buildTimelineOption(config, hass, data);
   } else if (config.chart_type === 'radialBar') {
@@ -477,12 +479,15 @@ export interface TooltipRow {
 export function customTooltip(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
+  card?: unknown,
 ): ((context: { title: string; time: Date; rows: TooltipRow[]; points: TooltipRow[] }) => string | undefined) | undefined {
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   let fn: (context: unknown) => unknown;
   try {
-    fn = evalString(code, hass as HomeAssistant, '{ time, title, rows, points }') as (context: unknown) => unknown;
+    // The card's `variables`, and the card as `this`
+    const codeHass = liveHass(() => hass, { card, variables: config.variables }).hass;
+    fn = evalString(code, codeHass, '{ time, title, rows, points }') as (context: unknown) => unknown;
   } catch (e) {
     console.error('echarts-card: modern_tooltip.custom failed', e);
     return undefined;
@@ -591,7 +596,12 @@ function compareTooltipRow(sub: ComparedSeries, value: string, change?: { text: 
 /* Timeseries (line, area, column, scatter)                                  */
 /* ------------------------------------------------------------------------- */
 
-function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): any {
+function buildTimeseriesOption(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  data: ChartRenderData,
+  card?: unknown,
+): any {
   const minimal = config.layout === 'minimal';
   const hasBrush = config.series_in_brush.length > 0;
   const brushHeight = hasBrush ? BRUSH_HEIGHT : 0;
@@ -790,9 +800,9 @@ function buildTimeseriesOption(config: ChartCardConfig, hass: HomeAssistant | un
 
   // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
   const xFormatter =
-    tooltipTimeFormatter(config, hass) ??
+    tooltipTimeFormatter(config, hass, card) ??
     getXTooltipFormatter(config, hass, data.xMin !== undefined && data.xMax !== undefined && spansDays(data.xMin, data.xMax));
-  const custom = customTooltip(config, hass);
+  const custom = customTooltip(config, hass, card);
   // The copies drawn over previous periods (see compareSeries), listed under their series
   const compared = comparedSeries(config, data.colors, getLang(config, hass));
   option.grid = grids;

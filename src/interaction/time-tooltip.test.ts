@@ -49,6 +49,14 @@ describe('tooltipTimeFormatter', () => {
     const hass = { x: 'h' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
     expect(tooltipTimeFormatter(config, hass)?.(time)).toBe('14h');
   });
+
+  it('gives the code the variables and the card as `this`', () => {
+    const config = {
+      modern_tooltip: { time_format: '[[[ return this.name + time.getHours() + variables.unit; ]]]' },
+      variables: { unit: 'h' },
+    } as unknown as ChartCardConfig;
+    expect(tooltipTimeFormatter(config, undefined, { name: 'card ' })?.(time)).toBe('card 14h');
+  });
 });
 
 describe('placeTooltip', () => {
