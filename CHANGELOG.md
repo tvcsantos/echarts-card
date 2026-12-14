@@ -3,7 +3,7 @@
 ### ⚠ BREAKING CHANGES
 
 * version 4.0, with the look of Home Assistant's own charts by default
-* range_selector.navigation.step and navigation.max are
+* range_selector.navigation.step and navigation.max are removed: set `step` and `max` on the presets instead ([RomRider/apexcharts-card#1269](https://github.com/RomRider/apexcharts-card/issues/1269))
 
 ### Features
 
@@ -117,7 +117,7 @@
 ### ⚠ BREAKING CHANGES
 
 * version 4.0, with the look of Home Assistant's own charts by default
-* range_selector.navigation.step and navigation.max are
+* range_selector.navigation.step and navigation.max are removed: set `step` and `max` on the presets instead ([RomRider/apexcharts-card#1269](https://github.com/RomRider/apexcharts-card/issues/1269))
 
 ### Features
 
