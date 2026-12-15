@@ -12,8 +12,8 @@ export interface CardLayout {
   error?: string;
   // The card's inside (border excluded)
   card: Box;
-  // Home Assistant's title (`standard_format`), the card's own title, the states, the range selector's controls,
-  // the chart (plot, axis labels and the card's legend) and the brush. Absent when not shown.
+  // Home Assistant's title (`standard_format`), the card's own title, the states, the range selector's pieces in each
+  // of its places, the chart (plot, axis labels and the card's legend) and the brush. Absent when not shown.
   blocks: Partial<Record<BlockName, Box>>;
   // Parts of the card cut off by an element that hides its overflow, vertically
   clipped: string[];
@@ -24,7 +24,9 @@ export interface CardLayout {
   plotHeight: number;
 }
 
-export type BlockName = 'haTitle' | 'title' | 'states' | 'range' | 'chart' | 'brush';
+// The header place: a block per side, the states are between them
+export const RANGE_BLOCKS = ['rangeTop', 'rangeBottom', 'rangeTitle', 'rangeHeaderStart', 'rangeHeaderCenter', 'rangeHeaderEnd'] as const;
+export type BlockName = 'haTitle' | 'title' | 'states' | (typeof RANGE_BLOCKS)[number] | 'chart' | 'brush';
 
 export function measure(page: Page): Promise<CardLayout> {
   return page.evaluate(() => {
@@ -137,7 +139,13 @@ export function measure(page: Page): Promise<CardLayout> {
       haTitle: haHeader ? union([haHeader]) : undefined,
       title: union(leaves(root.querySelector('#header__title'))),
       states: union(leaves(statesRoot)),
-      range: union([...(root.querySelector('#range')?.children ?? [])]),
+      // The pieces only: the header place also holds the states
+      rangeTop: union([...root.querySelectorAll('#range-top > .range-zone > *')]),
+      rangeBottom: union([...root.querySelectorAll('#range-bottom > .range-zone > *')]),
+      rangeTitle: union([...root.querySelectorAll('#range-title > .range-zone > *')]),
+      rangeHeaderStart: union([...root.querySelectorAll('#range-header > .range-start > *')]),
+      rangeHeaderCenter: union([...root.querySelectorAll('#range-header > .range-center > *')]),
+      rangeHeaderEnd: union([...root.querySelectorAll('#range-header > .range-end > *')]),
       chart: chartOf(0),
       brush: brushOn ? chartOf(1) : undefined,
     };

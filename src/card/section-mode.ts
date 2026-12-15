@@ -1,3 +1,5 @@
+import { RangeLayout } from '../interaction/range-layout';
+import { BRUSH_HEIGHT } from '../layouts/chart-options';
 import { ChartCardHeaderExternalConfig } from '../types/types-config';
 
 // Whether the card fills its cell of a sections view. Home Assistant gives the cards of a section the `grid`
@@ -35,7 +37,8 @@ const PLOT_MIN = 32;
 // labels under it. The minimal layout has no labels.
 const AROUND_PLOT = 43;
 const AROUND_MINIMAL_PLOT = 1;
-// The legend of the classic and minimal layouts: its first line, and each next one (two names a line)
+// The legend of the classic and minimal layouts: its first line, and each next one (two names a line, one on a narrow
+// card)
 const LEGEND_LINE = 29;
 const LEGEND_NEXT_LINE = 22;
 const HA_TITLE = 73;
@@ -46,23 +49,48 @@ const RANGE_BOTTOM_LINE = 46;
 export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
-  range?: 'top' | 'header' | 'bottom',
+  // The range_selector's places shown (placedLayout): title shares the title's line, header the states'
+  range: RangeLayout = {},
   // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; layout: the card's;
-  // legend: the names in the legend of the classic and minimal layouts
-  { stats = false, narrow = false, layout = 'modern', legend = 0 }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number } = {},
+  // legend: the names in the legend of the classic and minimal layouts; brush: under the chart
+  {
+    stats = false,
+    narrow = false,
+    layout = 'modern',
+    legend = 0,
+    brush = false,
+  }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number; brush?: boolean } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
   const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
   const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
-  const rangeInHeader = !!range && range === 'header' && headerShown;
+  const rangeInHeader = !!range.title && headerShown;
+  const pieces = (zones: RangeLayout['top']) => Object.values(zones ?? {}).flat();
+  // On a side with range pieces in their column, the states go on top when too high: counted there
+  const withPieces = pieces(range.header).length > 0;
+  // On a narrow card the arrows and their range take most of a line: what is beside them wraps
+  const rangeLines = (zones: RangeLayout['top']) =>
+    narrow && pieces(zones).includes('navigation') && pieces(zones).length > 1 ? 2 : 1;
   const statesAround =
-    headerShown && !!header.show_states && statesCount > 0 && (narrow || !['left', 'right'].includes(header.position ?? ''));
+    headerShown &&
+    !!header.show_states &&
+    statesCount > 0 &&
+    (narrow || withPieces || !['left', 'right'].includes(header.position ?? ''));
   let height = haTitle ? HA_TITLE : 0;
   // The card's title and a range selector in the header share a line
-  if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE : 0) + (ownTitle && rangeInHeader ? 8 : 0);
+  if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE * rangeLines(range.title) : 0) + (ownTitle && rangeInHeader ? 8 : 0);
   if (statesAround) {
     const mode = header.mode ?? 'stacked';
+    // The arrows beside several stacked states take the room of one: they wrap on a line more
+    // On a narrow card 2 a line, one beside range pieces
+    const lines = narrow
+      ? withPieces
+        ? statesCount
+        : Math.ceil(statesCount / 2)
+      : statesCount > 1 && pieces(range.header).includes('navigation')
+        ? 2
+        : 1;
     // A line of stats under each state, a row of their names over a table. Stacked: 2 states a line on a narrow card
     const stacked = (height ? 58 : 66) + (stats ? 21 : 0);
     const states =
@@ -70,12 +98,17 @@ export function contentMinRows(
         ? (stats ? 39 : 8) + 26 * statesCount
         : mode === 'compact'
           ? (stats ? 3 + 26 * statesCount : 12 + 13 * statesCount)
-          : stacked * (narrow ? Math.ceil(statesCount / 2) : 1);
+          : stacked * lines;
     height += states * scale;
   }
-  if (range && !rangeInHeader) height += range === 'bottom' ? RANGE_BOTTOM_LINE : RANGE_LINE;
+  if (range.top) height += RANGE_LINE * rangeLines(range.top);
+  if (range.bottom) height += RANGE_BOTTOM_LINE + RANGE_LINE * (rangeLines(range.bottom) - 1);
+  if (range.title && !rangeInHeader) height += RANGE_LINE * rangeLines(range.title);
+  if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
+  if (brush) height += BRUSH_HEIGHT;
   const minimal = layout === 'minimal';
-  if (legend > 0 && layout !== 'modern') height += LEGEND_LINE + LEGEND_NEXT_LINE * (Math.ceil(legend / 2) - 1);
+  // A name a line on a narrow card
+  if (legend > 0 && layout !== 'modern') height += LEGEND_LINE + LEGEND_NEXT_LINE * (Math.ceil(legend / (narrow ? 1 : 2)) - 1);
   const around = minimal ? AROUND_MINIMAL_PLOT : AROUND_PLOT;
   return Math.max(2, Math.ceil((height + around + PLOT_MIN + 8) / 64));
 }
