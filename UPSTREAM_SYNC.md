@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.0.0 | `60032b8` |
-| dev | 3.1.0-dev.1 and #1327 | `3961073` |
+| dev | 3.1.0-dev.3 | `0815385` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 3961073..upstream/dev
+git log --oneline 0815385..upstream/dev
 git log --oneline 60032b8..upstream/master
 ```
 
@@ -85,6 +85,84 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-15: 3.1.0-dev.2 and 3.1.0-dev.3
+
+- Upstream range: `3961073` to `0815385`, on upstream's dev: 3.1.0-dev.2 (`ed41088`), with #1330, #1331, #1332,
+  #1334, #1335 and #1336, then 3.1.0-dev.3 (`0815385`), with #1338.
+- Fork: `b778109` (#1331), `cd0ea66` (#1332), `ebf279a` (#1334), `90f00f2` (#1335), `9fe82a7` (#1336), `2b40085`
+  (#1338), and the merge record.
+
+#### Ported
+
+- `header.show_dots: false` hides the dots before the names of the modern header (#1331).
+- `range_selector.layout` (#1332): the arrows, the presets and the compare control each in a place (`title`,
+  `header`, `top`, `bottom`) and on a side of it (`start`, `center`, `end`). `header` puts them with the header
+  states, wherever `header.position` takes them. `position`, `align` and `navigation.position` are deprecated and
+  still work. In a section, states on a side go on top when the pieces in their column leave them too little height,
+  and the card asks for the rows of each place, of pieces that wrap on a narrow card, and of the brush. The layout
+  tests measure each place; the "Range layout" test views; the docs pictures `range_layout.png` and
+  `range_layout_side.png`.
+- The card picker's card shows hourly averages (#1334): a column for each reading of a sensor that updates every
+  second froze the browser.
+- The same space above the states under the chart in every mode (#1335): compact and table states were further from
+  the chart. The layout tests run in Firefox and WebKit too (`--project=`, a job per browser in the `layout tests`
+  workflow, the browsers in the devcontainer), and a test of the column under the pointer (`e2e/highlight.pw.ts`).
+- Areas of the modern layout fade towards zero (#1336): upwards below it, and as strong at the same distance on both
+  sides. The docs picture `area_fade_zero.png`, and the fade cards of the "Modern" test view.
+- `curve: monotoneCubic` is the default (#1338): a curve through the points that never goes above or below them.
+  `smooth` is the curve that flattens at each point. A test of the line with gaps and irregular points
+  (`e2e/curve.pw.ts`).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The hovered column in Safari (#1330).** Upstream brightened the column under the pointer with the CSS
+  `filter: brightness()`, which WebKit doesn't draw on an SVG shape, and now with an SVG filter. The fork's column is
+  brightened by ECharts' highlight, which changes its fill color: every browser draws it.
+- **The patch of ApexCharts' `monotoneCubic` (#1338, `scripts/monotone-curve.mjs`).** Upstream fixes ApexCharts in
+  its build: a series with gaps lost its line, and a line went back in time between irregular points. ECharts draws
+  a line on both sides of a gap, and keeps the handles of each segment between its two points.
+- **Redrawing the fade once the axes are drawn (#1336).** ApexCharts places a gradient over the whole plot: upstream
+  computes its stops from the y axes, which ApexCharts may only pick while drawing, and draws again. An ECharts
+  gradient spans the box of the area's fill, from its value furthest from zero to zero, or to the edge of the axis
+  nearest to it: the series' values place the stops.
+
+#### Adapted
+
+- **`range_selector.layout` (#1332):** the CSS of the places without upstream's pull under the chart, as the fork's
+  chart has no `parentHeightOffset`; a range selector at the bottom keeps the fork's room under its buttons. The
+  brush counts its `BRUSH_HEIGHT`. On a narrow card, `contentMinRows` also counts the range pieces of the title that
+  wrap, and the legend of the classic and minimal layouts at one name a line: the layout tests found plots under
+  10px there. A test of `contentMinRows` adds stats to its states, where a line more is a row more with the fork's
+  heights.
+- **The space above the states under the chart (#1335):** measured on the fork's card: 0.25em less 1px for compact
+  states, 0.57em plus 3px for stacked ones, 0.2em plus 4px for a table (upstream's 0.35em put the table over the
+  chart), and nothing beside range pieces (`layout: header`), which have no leading to move into. Without upstream's
+  pull. The layout tests measure drawn shapes without their outline (Firefox adds room for it) for
+  the charts without axes.
+- **The test of the column under the pointer (#1335):** finds the column from ECharts' layout of it, and waits for
+  the tooltip. ECharts' highlight brightens the column by about 10%, upstream's filter by 25%: the test asks for 5%.
+  A column at 0 isn't tested: a fork column has no outline (`stroke_width` is for lines), and one at 0 has no height.
+- **The fade towards zero (#1336):** the stops from the series' values (`areaFadeStops`). A y axis with `inverse`
+  (in an `echarts_config`, as upstream's `reversed`) turns the fade over, and a stacked area fades out towards the
+  area under it. In the test views, the reversed axis card has `inverse`, the docs card's axis `interval: 4`, and the
+  card of a gradient of `apex_config` is left out: the fork has no such option.
+- **The curves (#1338):** `monotoneCubic` is ECharts' smooth curve, which was the fork's `smooth`: the default curve
+  looks as before. `smooth` is ECharts' smooth curve with level handles (`smoothMonotone: 'x'`), which was the fork's
+  `monotoneCubic`. The 11 docs pictures of cards that set a curve are drawn again, among them `Header.png`, `modern.png`
+  and `aggregate_func.png`, which also lose the legend they had when drawn before the modern layout became the
+  default.
+
+#### Kept as the fork's own
+
+- **The changelog and the version (`ed41088`, `0815385`).** Upstream's release commits of 3.1.0-dev.2 and
+  3.1.0-dev.3.
 
 ---
 
