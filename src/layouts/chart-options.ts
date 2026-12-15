@@ -12,7 +12,7 @@ import {
 } from '../card/const';
 import { CandlePoint, ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { computeColor } from '../series/color';
-import { ColorThreshold, defaultOpacity, findThresholdIndex } from '../series/color-threshold';
+import { areaFadeStops, ColorThreshold, defaultOpacity, fadesOut, findThresholdIndex } from '../series/color-threshold';
 import {
   computeName,
   computeTextColor,
@@ -185,7 +185,23 @@ export function buildChartOption(
       }
     }
   }
+  if (TIMESERIES_TYPES.includes(config.chart_type)) turnFadesOver(option);
   return option;
+}
+
+// The fading fills of the modern areas, as the card made them: an `echarts_config` may replace them
+const FADES = new WeakSet<object>();
+
+// An inverted y axis (`inverse`, from an `echarts_config`) draws zero at the other end: the fade of its areas turns over
+function turnFadesOver(option: any) {
+  const axes = Array.isArray(option.yAxis) ? option.yAxis : [option.yAxis];
+  (Array.isArray(option.series) ? option.series : []).forEach((s: any) => {
+    const fill = s?.areaStyle?.color;
+    if (!fill || typeof fill !== 'object' || !FADES.has(fill) || !axes[s.yAxisIndex ?? 0]?.inverse) return;
+    fill.colorStops = fill.colorStops
+      .map((stop: { offset: number }) => ({ ...stop, offset: 1 - stop.offset }))
+      .reverse();
+  });
 }
 
 /**
@@ -1063,7 +1079,7 @@ function buildTimeseriesSerie(
   const modern = config.layout === 'modern';
   // The modern layout fades areas out from their opacity at the top, unless `fade: false`: from a higher one than the
   // classic flat fill
-  const fades = modern && serie.type === 'area' && serie.fade !== false;
+  const fades = modern && fadesOut(serie);
   const opacity = serie.opacity !== undefined ? serie.opacity : fades ? MODERN_AREA_OPACITY : defaultOpacity(serie.type);
   // The edges of the band, from the lowest one: an inverted band has its low edge above its high one
   const edges = (opts.range || []).map(([x, [lo, hi]]): [number, number | null, number | null] =>
@@ -1124,10 +1140,14 @@ function buildTimeseriesSerie(
     };
     if (isArea) {
       s.areaStyle = { opacity };
-      // An area of the modern layout fades out towards the bottom, in its own color. Not with color_threshold, whose
-      // visualMap colors it, nor a band, stacked on its lower edge, nor with `fade: false`: flat, as in the classic layout
+      // An area of the modern layout fades out towards zero, in its own color: upwards below it. Not with
+      // color_threshold, whose visualMap colors it, nor a band, stacked on its lower edge, nor with `fade: false`: flat,
+      // as in the classic layout. A stacked area fills down to the one under it: it fades out towards the bottom
       if (fades && !serie.thresholds?.length) {
-        s.areaStyle = { opacity: 1, color: fadingFill(opts.color, opacity, opts.resolveColor) };
+        const stops = config.stacked
+          ? areaFadeStops([], opacity)
+          : areaFadeStops((opts.points || []).map((point) => point[1] as number | null), opacity);
+        s.areaStyle = { opacity: 1, color: fadingFill(opts.color, stops, opts.resolveColor) };
       }
     }
   } else if (type === 'bar') {
@@ -1959,19 +1979,22 @@ function axisLabelStyle(config: ChartCardConfig, theme: ChartTheme): { color: st
 }
 
 // A vertical gradient from `color` at `opacity` at the top of the area to transparent at its bottom
-function fadingFill(color: string, opacity: number, resolveColor?: (color: string) => string): any {
+function fadingFill(
+  color: string,
+  stops: { offset: number; opacity: number }[],
+  resolveColor?: (color: string) => string,
+): any {
   const base = resolveColor ? resolveColor(color) : color;
-  return {
+  const fill = {
     type: 'linear',
     x: 0,
     y: 0,
     x2: 0,
     y2: 1,
-    colorStops: [
-      { offset: 0, color: alpha(base, opacity) },
-      { offset: 1, color: alpha(base, 0) },
-    ],
+    colorStops: stops.map(({ offset, opacity }) => ({ offset, color: alpha(base, opacity) })),
   };
+  FADES.add(fill);
+  return fill;
 }
 
 function alpha(color: string, value: number): string {

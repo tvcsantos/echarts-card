@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  areaFadeStops,
   drawnAxes,
+  fadesOut,
   drawnRange,
   findThresholdIndex,
   gradientBox,
@@ -689,5 +691,52 @@ describe('parseThresholds / resolveThresholds', () => {
     expect(() => parseThresholds([{ value: 0 }, { value }], makeHass().hass, 'series[2]')).toThrow(
       `series[2].color_threshold[1].value`,
     );
+  });
+});
+
+describe('the fade of the areas of the modern layout', () => {
+  const fade = (values: (number | null)[]) => areaFadeStops(values, 1).map((s) => [s.offset, s.opacity]);
+
+  it('is for the areas without fade: false', () => {
+    expect(fadesOut({ type: 'area' })).toBe(true);
+    expect(fadesOut({ type: 'area', fade: false })).toBe(false);
+    expect(fadesOut({ type: 'line' })).toBe(false);
+  });
+
+  it.each([
+    ['above zero', [20, 100]],
+    ['flat on zero', [0, 0]],
+    ['without anything drawn', []],
+    ['with gaps only', [null, null]],
+  ])('goes down to nothing %s', (_, values) => {
+    expect(fade(values)).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
+  });
+
+  // Filled up to zero, or to the top of the chart when zero is past it: the box of the fill starts there
+  it('goes up to nothing below zero', () => {
+    expect(fade([-20, null, -100])).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('is as strong at the same distance on both sides of zero', () => {
+    expect(fade([-25, 75])).toEqual([
+      [0, 1],
+      [0.75, 0],
+      [1, 25 / 75],
+    ]);
+    expect(fade([-75, 25])).toEqual([
+      [0, 25 / 75],
+      [0.25, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('starts at the opacity of the series', () => {
+    expect(areaFadeStops([10], 0.5)[0].opacity).toBe(0.5);
   });
 });

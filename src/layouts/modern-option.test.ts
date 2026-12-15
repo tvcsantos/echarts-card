@@ -80,6 +80,27 @@ describe('layout: modern', () => {
     expect(classic.areaStyle.color).toBeUndefined();
   });
 
+  it('fades an area out towards zero, upwards below it', () => {
+    const below = (points: [number, number][], extra: Partial<ChartCardConfig> = {}) =>
+      buildChartOption(makeConfig([{ type: 'area' }], { layout: 'modern', ...extra }), hass, undefined, {
+        ...renderData(1),
+        series: [points],
+      }).series[0].areaStyle.color.colorStops;
+    expect(below([[START, -20], [START + H, -100]])).toEqual([
+      { offset: 0, color: 'rgba(255, 0, 0, 0)' },
+      { offset: 1, color: 'rgba(255, 0, 0, 0.5)' },
+    ]);
+    expect(below([[START, -50], [START + H, 50]]).map((stop: { offset: number }) => stop.offset)).toEqual([0, 0.5, 1]);
+    // An inverted y axis draws zero at the top
+    const inverted = below([[START, 20], [START + H, 100]], { yaxis: [{ echarts_config: { inverse: true } }] } as Partial<ChartCardConfig>);
+    expect(inverted).toEqual([
+      { offset: 0, color: 'rgba(255, 0, 0, 0)' },
+      { offset: 1, color: 'rgba(255, 0, 0, 0.5)' },
+    ]);
+    // Stacked, it fills down to the area under it
+    expect(below([[START, -20], [START + H, -100]], { stacked: true })[0].color).toBe('rgba(255, 0, 0, 0.5)');
+  });
+
   it('draws an area flat at its opacity with fade: false, as in the classic layout', () => {
     const [flat, faded] = option([{ type: 'area', fade: false }, { type: 'area' }], { layout: 'modern' }).series;
     expect(flat.areaStyle).toEqual({ opacity: 0.7 });

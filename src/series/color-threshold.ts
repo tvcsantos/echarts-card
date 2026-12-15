@@ -325,6 +325,46 @@ export function defaultOpacity(type: string | undefined): number {
   return type === 'area' || type === 'rangeArea' ? DEFAULT_AREA_OPACITY : 1;
 }
 
+/** Whether the modern layout fades a series out: an area, unless it has `fade: false` */
+export function fadesOut(serie: Pick<ChartCardSeriesConfig, 'type' | 'fade'>): boolean {
+  return serie.type === 'area' && serie.fade !== false;
+}
+
+/**
+ * Stops of the modern fade of an area, from its top (offset 0) to its bottom (1): from `opacity` at its value furthest
+ * from zero to nothing at zero, as strong at the same distance on both sides. ECharts fills an area to zero, or to the
+ * edge of the y axis nearest to it, and draws the gradient over the box of the fill: the values drawn are enough to
+ * place it. Below zero, the fade goes up to nothing at the top.
+ */
+export function areaFadeStops(values: (number | null | undefined)[], opacity: number): { offset: number; opacity: number }[] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  // Nothing drawn, or nothing below zero: down to nothing at the bottom
+  if (!(min < 0)) {
+    return [
+      { offset: 0, opacity },
+      { offset: 1, opacity: 0 },
+    ];
+  }
+  if (max <= 0) {
+    return [
+      { offset: 0, opacity: 0 },
+      { offset: 1, opacity },
+    ];
+  }
+  const furthest = Math.max(max, -min);
+  return [
+    { offset: 0, opacity: (opacity * max) / furthest },
+    { offset: max / (max - min), opacity: 0 },
+    { offset: 1, opacity: (opacity * -min) / furthest },
+  ];
+}
+
 /** Whether the chart colors a series with plain threshold colors, one per data point, rather than a gradient */
 export function usesStepColors(chartType: string | undefined, serieType: string | undefined): boolean {
   return (chartType !== undefined && PLAIN_COLOR_TYPES.includes(chartType)) || serieType === 'column';
