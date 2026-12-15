@@ -2189,7 +2189,7 @@
 <td><code>fade</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>With the <code>modern</code> layout, an <code>area</code> fades out towards the bottom. With <code>false</code>, it's drawn flat at its <code>opacity</code>, like in the <code>classic</code> layout. See <a href="../layouts/">Layouts</a></td>
+<td>With the <code>modern</code> layout, an <code>area</code> fades out towards zero, upwards when it's below zero. With <code>false</code>, it's drawn flat at its <code>opacity</code>, like in the <code>classic</code> layout. See <a href="../layouts/">Layouts</a></td>
 </tr>
 <tr>
 <td><code>stroke_width</code></td>
@@ -2212,8 +2212,8 @@
 <tr>
 <td><code>curve</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>smooth</code></td>
-<td><code>smooth</code> (nice curve),  <code>straight</code> (direct line between points) or <code>stepline</code> (flat line until next point then straight up or down), <code>monotoneCubic</code> (create a monotone cubic spline)</td>
+<td style="text-align: center;"><code>monotoneCubic</code></td>
+<td><code>monotoneCubic</code> (a curve through the points that never goes above or below them), <code>smooth</code> (a curve that flattens at each point), <code>straight</code> (direct line between points) or <code>stepline</code> (flat line until next point then straight up or down)</td>
 </tr>
 <tr>
 <td>~~<code>extend_to_end</code>~~</td>
