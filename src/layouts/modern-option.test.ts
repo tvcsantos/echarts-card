@@ -463,3 +463,16 @@ describe('the decimals of the y-axis labels', () => {
     expect(built.yAxis[0].minInterval).toBe(0.1);
   });
 });
+
+describe('curve', () => {
+  // The brush's series are built the same way
+  it.each(['modern', 'classic', 'minimal'])('is monotoneCubic by default in the %s layout', (layout) => {
+    const built = option([{ type: 'line' }, { type: 'line', curve: 'smooth' }], { layout } as Partial<ChartCardConfig>);
+    // monotoneCubic: ECharts' smooth curve, between the points of each segment. smooth: flat at each point
+    const curves = built.series.map((serie: any) => [serie.smooth, serie.smoothMonotone]);
+    expect(curves.slice(0, 2)).toEqual([
+      [true, undefined],
+      [true, 'x'],
+    ]);
+  });
+});

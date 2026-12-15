@@ -156,7 +156,7 @@ const seriesFields: FormField[] = [
   { name: 'color', selector: text },
   { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
   { name: 'fade', selector: boolean, default: true },
-  { name: 'curve', selector: select('smooth', 'straight', 'stepline', 'monotoneCubic') },
+  { name: 'curve', selector: select('monotoneCubic', 'smooth', 'straight', 'stepline') },
   { name: 'stroke_width', selector: number },
   { name: 'stroke_dash', selector: yaml },
   { name: 'extend_to', selector: select('end', 'now', 'false') },

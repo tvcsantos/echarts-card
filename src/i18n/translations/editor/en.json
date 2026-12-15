@@ -30,7 +30,7 @@
   "series.color": { "label": "Colour", "helper": "A colour name, #aabbcc, rgb(…) or var(--a-css-variable)" },
   "series.opacity": { "label": "Opacity", "helper": "From 0 to 1. Default: 0.7 for area and rangeArea, else 1" },
   "series.fade": { "label": "Fade out", "helper": "Modern layout: the area fades out towards the bottom. Off: drawn flat at its opacity" },
-  "series.curve": { "label": "Curve", "helper": "smooth (the default), straight, stepline or monotoneCubic" },
+  "series.curve": { "label": "Curve", "helper": "monotoneCubic (the default, through the points without going above or below them), smooth (flat at each point), straight or stepline" },
   "series.stroke_width": { "label": "Line width", "helper": "Default: 5 for line and area, else 0" },
   "series.stroke_dash": { "label": "Dashes", "helper": "A number, the bigger the longer the dashes, or a list of numbers for a pattern" },
   "series.extend_to": { "label": "Extend the line to", "helper": "end (the default): to the end of the chart; now: to the current time; false: not at all" },

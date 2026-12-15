@@ -1118,17 +1118,20 @@ function buildTimeseriesSerie(
     s.symbol = 'circle';
     s.symbolSize = 6;
     s.connectNulls = false;
-    switch (serie.curve || 'smooth') {
+    switch (serie.curve || 'monotoneCubic') {
       case 'straight':
         s.smooth = false;
         break;
       case 'stepline':
         s.step = 'end';
         break;
-      case 'monotoneCubic':
+      // Flat at each point: ECharts keeps the handles of the points level
+      case 'smooth':
         s.smooth = true;
         s.smoothMonotone = 'x';
         break;
+      // monotoneCubic: ECharts keeps the handles of each segment between its two points, the curve never goes above or
+      // below them, nor flattens at each point
       default:
         s.smooth = true;
         break;
