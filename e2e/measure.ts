@@ -79,7 +79,8 @@ export function measure(page: Page): Promise<CardLayout> {
       ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
       const m = ctx.measureText(text);
       const font = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
-      const halfLeading = ((parseFloat(st.lineHeight) || font) - font) / 2;
+      // The box of inline text is its font's, without the rest of the line
+      const halfLeading = st.display === 'inline' ? 0 : ((parseFloat(st.lineHeight) || font) - font) / 2;
       const top = r.top + halfLeading + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
       const bottom = r.bottom - halfLeading - m.fontBoundingBoxDescent + m.actualBoundingBoxDescent;
       return { top, bottom, left: r.left, right: r.right, width: r.width, height: bottom - top };
@@ -95,6 +96,12 @@ export function measure(page: Page): Promise<CardLayout> {
     };
     if (warning) return { error: warning.textContent?.trim() || 'warning', card: inner, blocks: {}, clipped: [], overflowBottom: 0, overflowRight: 0, plotHeight: 0 };
 
+    // A drawn shape without its outline: Firefox's getBoundingClientRect adds room for it, up to 10px around a line
+    const shapeBox = (shape: SVGGraphicsElement) => {
+      const { x, y, width, height } = shape.getBBox();
+      const { a, d, e, f } = shape.getScreenCTM()!;
+      return { top: y * d + f, bottom: (y + height) * d + f, left: x * a + e, right: (x + width) * a + e };
+    };
     // The plot areas, from ECharts' grids: the chart's is the first, the brush's the second, in the same chart. A chart
     // without axes (pie, donut, radialBar) has the box of what it draws.
     const echart = card._chart;
@@ -103,7 +110,16 @@ export function measure(page: Page): Promise<CardLayout> {
     const plotOf = (index: number) => {
       if (!svg || !svg.isConnected) return undefined;
       const rect = echart?.getModel?.()?.getComponent('grid', index)?.coordinateSystem?.getRect?.();
-      if (!rect) return index === 0 ? union([...svg.querySelectorAll('path')]) : undefined;
+      if (!rect) {
+        const shapes = index === 0 ? [...svg.querySelectorAll<SVGGraphicsElement>('path')].filter(shown).map(shapeBox) : [];
+        if (!shapes.length) return undefined;
+        return {
+          top: Math.min(...shapes.map((b) => b.top)),
+          bottom: Math.max(...shapes.map((b) => b.bottom)),
+          left: Math.min(...shapes.map((b) => b.left)),
+          right: Math.max(...shapes.map((b) => b.right)),
+        };
+      }
       const r = svg.getBoundingClientRect();
       return { top: r.top + rect.y, bottom: r.top + rect.y + rect.height, left: r.left + rect.x, right: r.left + rect.x + rect.width };
     };
