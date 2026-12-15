@@ -143,7 +143,7 @@ import './editor/editor';
 import { stubConfig } from './card/stub-config';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
-import { headerIsLegend } from './layouts/modern';
+import { headerShowsDots } from './layouts/modern';
 import { gestureAction, HIDE_SERIES, ISOLATE_SERIES, SHOW_SERIES, TOGGLE_SERIES } from './series/series-toggle';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
@@ -2226,7 +2226,7 @@ class ChartsCard extends LitElement {
   private _renderStateName(serie: ChartCardSeriesConfig): TemplateResult | string {
     if (!serie.show.name_in_header) return '';
     return html`<div id="state__name">
-      ${this._config && headerIsLegend(this._config)
+      ${this._config && headerShowsDots(this._config)
         ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
         : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
     </div>`;

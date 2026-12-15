@@ -3,7 +3,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { buildChartOption, ChartRenderData, FADED_YAXIS_OPACITY, fadedYAxes, zoomable } from './chart-options';
 import { ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints } from '../types/types';
 import { seriesShowWithDefaults } from '../utils/utils';
-import { headerIsLegend, MODERN_BAR_RADIUS, MODERN_STROKE_WIDTH } from './modern';
+import { headerShowsDots, MODERN_BAR_RADIUS, MODERN_STROKE_WIDTH } from './modern';
 import { withCardDefaults } from '../card/card-defaults';
 
 const H = 3600e3;
@@ -401,16 +401,16 @@ describe('downsample', () => {
   });
 });
 
-describe('headerIsLegend', () => {
+describe('headerShowsDots', () => {
   it('is true with the modern layout when the header shows the state of every series of the chart', () => {
-    expect(headerIsLegend(makeConfig([{}, {}], withCardDefaults({}) as Partial<ChartCardConfig>))).toBe(true);
+    expect(headerShowsDots(makeConfig([{}, {}], withCardDefaults({}) as Partial<ChartCardConfig>))).toBe(true);
   });
 
   it('is false with another layout, without the states, or when a series is not in the header', () => {
     const states = { show: true, show_states: true };
-    expect(headerIsLegend(makeConfig([{}], { layout: 'classic', header: states }))).toBe(false);
-    expect(headerIsLegend(makeConfig([{}], { layout: 'modern', header: { show: true } }))).toBe(false);
-    expect(headerIsLegend(makeConfig([{}, { show: { in_header: false } as ChartCardSeriesConfig['show'] }], { layout: 'modern', header: states }))).toBe(
+    expect(headerShowsDots(makeConfig([{}], { layout: 'classic', header: states }))).toBe(false);
+    expect(headerShowsDots(makeConfig([{}], { layout: 'modern', header: { show: true } }))).toBe(false);
+    expect(headerShowsDots(makeConfig([{}, { show: { in_header: false } as ChartCardSeriesConfig['show'] }], { layout: 'modern', header: states }))).toBe(
       false,
     );
   });
