@@ -25,7 +25,7 @@ import {
   sideStatesTooHigh,
 } from './header/side-states';
 import * as pjson from '../package.json';
-import { computeColor, computeColors } from './series/color';
+import { computeColor, computeColors, haColor } from './series/color';
 import {
   computeName,
   computeUom,
@@ -1290,7 +1290,7 @@ class ChartsCard extends LitElement {
     if (this._config) {
       this._graphs = this._config.series.map((serie, index) => {
         fillSeries(serie, index, config.chart_type);
-        this._headerColors[index] = serie.color || defColors[index % defColors.length];
+        this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
 
         if (serie.entity) {
           const editMode = getLovelace()?.editMode;
