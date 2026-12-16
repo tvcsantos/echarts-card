@@ -162,6 +162,12 @@ export const stylesCard: CSSResultGroup = css`
     width: 100%;
     position: relative;
   }
+  /* The room of a chart not drawn yet (reserved-height.ts) */
+  #graph:empty::before {
+    content: '';
+    display: block;
+    padding-top: var(--ac-height);
+  }
   /* focused by a zoom's drag, for Esc (see _zoomGestures): no ring around the chart */
   #graph:focus {
     outline: none;
@@ -210,6 +216,9 @@ export const stylesCard: CSSResultGroup = css`
     padding: 0px 12px 8px;
     font-size: 12px;
     line-height: 20px;
+  }
+  #legend.pending {
+    visibility: hidden;
   }
   #legend.top {
     padding: 4px 12px 0px;

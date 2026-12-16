@@ -1911,7 +1911,7 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
 }
 
 /** Default height of a timeline chart, in px: a row per series in the chart, and room for the time axis */
-export function timelineHeight(config: ChartCardConfig): number {
+export function timelineHeight(config: Pick<ChartCardConfig, 'series_in_graph'>): number {
   return Math.max(config.series_in_graph.length, 1) * TIMELINE_ROW_HEIGHT + TIMELINE_AXIS_HEIGHT;
 }
 
