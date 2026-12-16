@@ -91,13 +91,14 @@ test.describe('the same space around the chart in and out of a section', () => {
   }
 });
 
-// A range selector under the chart: as much space above it as under it
+// A range selector under the chart: as much space above it as under it, within 2px, and half a pixel more: Firefox rounds the
+// height of a font up, and draws the labels of the chart that much lower
 test.describe('even space around a range selector at the bottom', () => {
   for (const c of combine({ container, title, header: ['states top stacked', 'states right table', 'no header'], range: ['range bottom'], brush })) {
     test(caseName(c), async ({ cardPage }) => {
       await mountCard(cardPage, caseConfig(c), CONTAINERS[c.container]);
       const s = spaceAround(await measure(cardPage), 'rangeBottom')!;
-      expect(Math.abs(s.above - s.below), `${s.above.toFixed(1)}px above, ${s.below.toFixed(1)}px under`).toBeLessThanOrEqual(2);
+      expect(Math.abs(s.above - s.below), `${s.above.toFixed(1)}px above, ${s.below.toFixed(1)}px under`).toBeLessThanOrEqual(2.5);
     });
   }
 });
