@@ -369,7 +369,6 @@ export const configForm = {
       { name: 'custom', selector: multiline },
     ]),
     { name: 'update_interval', selector: text },
-    { name: 'update_delay', selector: text },
     { name: 'cache', selector: boolean, default: true },
     { name: 'section_mode', selector: boolean },
     section('show', [
@@ -407,7 +406,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
       'section_mode',
     ],
   },
-  { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
+  { id: 'updates', fields: ['update_interval', 'cache'] },
   { id: 'advanced', fields: ['chart_id', 'config_templates', 'variables', 'experimental', 'echarts_config'] },
 ];
 
@@ -427,6 +426,8 @@ export const NOT_IN_FORM = [
   'll_priority',
   'index',
   'view_index',
+  // Does nothing any more
+  'update_delay',
   // No longer needed since 3.0.0
   'experimental.brush',
   'experimental.color_threshold',

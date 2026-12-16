@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { sharedRequest } from './shared-request';
-import { statisticsSlot } from './statistics-slot';
 
 const store = vi.hoisted(() => new Map<string, any>());
 vi.mock('localforage', () => ({
@@ -70,23 +69,6 @@ describe('sharedRequest', () => {
     ]);
     expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected']);
     expect(await sharedRequest(connection, 'a', request)).toBe('ok');
-  });
-});
-
-describe('statisticsSlot', () => {
-  const at = (now: number) => statisticsSlot(now - DAY, now, now);
-
-  it('is the same until Home Assistant has written new statistics', () => {
-    expect(at(T0 + MIN + SEC)).toBe(at(T0 + 4 * MIN));
-    expect(at(T0 + 4 * MIN)).not.toBe(at(T0 + 5 * MIN + SEC));
-    // The window is the one of the next 5 minutes already, the statistics of the last ones aren't there yet
-    expect(at(T0 + 5 * MIN + SEC)).not.toBe(at(T0 + 6 * MIN + SEC));
-  });
-
-  it('sets apart a window right on the start of a period', () => {
-    const now = T0 + 3 * MIN;
-    expect(statisticsSlot(T0, now, now)).not.toBe(statisticsSlot(T0 + 1, now, now));
-    expect(statisticsSlot(T0, now, now)).not.toBe(statisticsSlot(T0 - 1, now, now));
   });
 });
 
@@ -168,63 +150,35 @@ describe('statistics kept until Home Assistant has new ones', () => {
   const hourly = { statistics: { type: 'mean', period: 'hour', align: 'start' } };
   const NOW = T0 + 10 * HOUR + 2 * MIN;
 
-  it('asks once for the updates of the same 5 minutes', async () => {
+  it('asks once while the window holds the same periods, until there are new ones', async () => {
     const series = entry(hourly);
     const { callWS, load } = setUp([series]);
     await load(NOW);
     const { history } = series;
     expect(series.lastState).toBe(9);
-    for (let i = 1; i <= 10; i++) await load(NOW + i * 10 * SEC);
+    for (let i = 1; i <= 10; i++) await load(NOW + i * MIN);
     expect(callWS).toHaveBeenCalledTimes(1);
     expect(series.history).toEqual(history);
-    await load(NOW + 5 * MIN);
-    expect(callWS).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows a new hour once it is there', async () => {
-    const series = entry(hourly);
-    const { load } = setUp([series]);
-    await load(T0 + 10 * HOUR + 59 * MIN);
-    expect(series.lastState).toBe(9);
-    await load(T0 + 11 * HOUR + 2 * MIN);
-    expect(series.lastState).toBe(10);
-  });
-
-  it('asks again for another window', async () => {
-    const { callWS, load } = setUp([entry(hourly)]);
-    await load(NOW);
-    await load(NOW, 2 * DAY);
+    series.newStatistics(true);
+    await load(NOW + 11 * MIN);
     expect(callWS).toHaveBeenCalledTimes(2);
   });
 
   it('gives the same points as asking each time, as the window moves', async () => {
     const [kept, asked] = [entry(hourly), entry(hourly)];
-    asked.keepStatistics = false;
     const a = setUp([kept]);
     const b = setUp([asked]);
+    let hour = 0;
     for (let now = T0 + 8 * HOUR + 50 * MIN; now < T0 + 10 * HOUR + 10 * MIN; now += 20 * SEC) {
+      // Home Assistant tells the card when it has those of a new hour
+      if (Math.floor(now / HOUR) !== hour) kept.newStatistics(true);
+      hour = Math.floor(now / HOUR);
+      asked.newStatistics(true);
       await a.load(now, 3 * HOUR);
       await b.load(now, 3 * HOUR);
-      // The simulated statistics are there right on the hour, not those of Home Assistant: a minute at most apart
-      if (now % HOUR >= MIN) expect(kept.history).toEqual(asked.history);
+      expect(kept.history).toEqual(asked.history);
     }
     expect(a.callWS.mock.calls.length).toBeLessThan(b.callWS.mock.calls.length / 4);
-  });
-
-  it('asks on every update with update_interval', async () => {
-    const series = entry(hourly);
-    series.keepStatistics = false;
-    const { callWS, load } = setUp([series]);
-    await load(NOW);
-    await load(NOW + SEC);
-    expect(callWS).toHaveBeenCalledTimes(2);
-  });
-
-  it('asks again when there were none', async () => {
-    const { callWS, load } = setUp([entry(hourly)], false);
-    await load(NOW);
-    await load(NOW + SEC);
-    expect(callWS).toHaveBeenCalledTimes(2);
   });
 
   it('asks again after a failed request', async () => {
