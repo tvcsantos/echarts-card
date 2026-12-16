@@ -79,6 +79,14 @@ const lineColors = (page: Page): Promise<string[]> =>
 /** How many series have a line drawn */
 const drawnLines = async (page: Page) => (await lineColors(page)).filter((color) => COLORS.includes(color)).length;
 
+/** How many columns the cards of the page have drawn */
+const drawnBars = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<any>('echarts-card')]
+      .flatMap((card) => card._chart?.getModel()?.getSeriesByType('bar') ?? [])
+      .reduce((count, serie) => count + serie.getData().count(), 0),
+  );
+
 async function open(page: Page, config: Record<string, unknown>) {
   await openHarness(page);
   await fakeHistory(page);
@@ -231,6 +239,60 @@ test.describe('the window shown', () => {
     await expect.poll(() => requests(page)).toBe(before + 1);
     await quiet(page);
     expect(await shownWindow(page)).toEqual([-6, 0]);
+  });
+});
+
+test.describe('a sync group whose charts keep their own arrows', () => {
+  const presets = ['this_week', 'this_month'];
+  const bar = { range_selector: { presets, compare: true } };
+  const chart = (entity: string) => ({ ...FAST, range_selector: { presets, navigation: true }, series: [{ entity, type: 'column' }] });
+
+  /** Adds cards to the group. A card that keeps applying the group's range is stopped, else the page freezes. */
+  const add = (page: Page, ...configs: Record<string, unknown>[]) =>
+    page.evaluate((configs) => {
+      const w = window as any;
+      w.cards ??= [];
+      configs.forEach((config) => {
+        const card = document.createElement('echarts-card') as any;
+        card.setConfig({ type: 'custom:echarts-card', sync: { group: 'test' }, ...config });
+        const show = card._showRange;
+        card.shown = 0;
+        card._showRange = (...args: unknown[]) => ++card.shown < 20 && show.apply(card, args);
+        card.hass = w.testHass;
+        document.body.append(card);
+        w.cards.push(card);
+      });
+    }, configs);
+  /** How many series each card has, the compared copies included */
+  const series = (page: Page) => page.evaluate(() => (window as any).cards.map((card: any) => card._config.series.length));
+  const pick = (page: Page, compare: string[]) => page.evaluate((compare) => (window as any).cards[0]._pickCompare(compare), compare);
+
+  test('they show the comparison picked on another card, once, then stop showing it', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await add(page, bar, chart('sensor.temperature'), chart('sensor.humidity'));
+    await expect.poll(() => drawnBars(page)).toBeGreaterThan(0);
+    await pick(page, ['-1span']);
+    await expect.poll(() => series(page)).toEqual([0, 2, 2]);
+    await quiet(page);
+    expect(await page.evaluate(() => (window as any).cards.map((card: any) => card.shown))).toEqual([0, 1, 1]);
+    // Their own arrows and presets keep it
+    await page.evaluate(() => (window as any).cards[1]._pickRange('this_month'));
+    await expect.poll(() => page.evaluate(() => (window as any).cards.map((card: any) => card._rangePreset))).toEqual(Array(3).fill('this_month'));
+    expect(await series(page)).toEqual([0, 2, 2]);
+    await pick(page, []);
+    await expect.poll(() => series(page)).toEqual([0, 1, 1]);
+  });
+
+  test('one that comes later shows it too', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await add(page, bar, chart('sensor.temperature'));
+    await pick(page, ['-1span']);
+    await add(page, chart('sensor.humidity'));
+    await expect.poll(() => series(page)).toEqual([0, 2, 2]);
+    await quiet(page);
+    expect(await page.evaluate(() => (window as any).cards[2].shown)).toBe(1);
   });
 });
 
