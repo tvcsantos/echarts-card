@@ -2913,13 +2913,19 @@ class ChartsCard extends LitElement {
       if (this._resizeFrame) cancelAnimationFrame(this._resizeFrame);
       this._resizeFrame = requestAnimationFrame(() => {
         this._resizeFrame = undefined;
-        // Out of the page, it has no size
-        if (!this.isConnected) return;
-        this._applyHeight(graph);
-        this._chart?.resize();
+        this._fitChart();
       });
     });
     this._resizeObserver.observe(graph);
+  }
+
+  // Gives the chart the size of its box
+  private _fitChart() {
+    const graph = this.shadowRoot?.querySelector<HTMLElement>('#graph');
+    // Out of the page, it has no size
+    if (!graph || !this._chart || !this.isConnected) return;
+    this._applyHeight(graph);
+    if (graph.clientWidth !== this._chart.getWidth() || graph.clientHeight !== this._chart.getHeight()) this._chart.resize();
   }
 
   /*
@@ -3166,8 +3172,14 @@ class ChartsCard extends LitElement {
       this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
+      // The states and the legend first: in a section, the chart takes the height they leave. False when this moves the
+      // states to the top
+      this._legendItems = this._legendOf(renderData);
+      if (!(await this.updateComplete)) await this.updateComplete;
+      if (!current()) return;
       this._lastRenderData = renderData;
       this._lastSpan = { start, end };
+      this._fitChart();
       this._draw(renderData);
       this._drawn = true;
       if (!this.isConnected) this._drawnAway = true;
