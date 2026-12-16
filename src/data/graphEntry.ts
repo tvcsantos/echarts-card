@@ -18,7 +18,7 @@ import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { statisticsPeriodDuration } from './column-buckets';
-import { historyCache } from './history-cache';
+import { historyCache, isStale } from './history-cache';
 import { sharedRequest } from './shared-request';
 import { statisticsSlot } from './statistics-slot';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
@@ -430,11 +430,11 @@ export default class GraphEntry {
   }
 
   // The browser cache is read on the first load only: later updates start from the copy kept here
-  private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
+  private async _getCache<T extends EntityEntryCache | StateEntryCache = EntityEntryCache>(key: string): Promise<T | undefined> {
     if (this._cached) return { ...(this._cached.data as T) };
-    const cache = await historyCache();
     // A browser storage that can't be read must not stop the load: Home Assistant has the whole history
-    const data = await cache.getItem<T>(`${key}_${this.dataKey}-raw`).catch((err) => log(err));
+    const data = await historyCache.getItem<T>(`${key}_${this.dataKey}-raw`).catch((err) => log(err));
+    if (data && isStale(data, pjson.version, Date.now())) return undefined;
     // Not written yet: the next update writes it, so a series reloaded often still keeps the cache up to date
     if (data) this._cached = { data, written: -Infinity };
     return data ?? undefined;
@@ -448,10 +448,9 @@ export default class GraphEntry {
     const write = !this._cached || now - this._cached.written >= CACHE_WRITE_EVERY;
     this._cached = { data, written: write ? now : (this._cached?.written ?? now) };
     if (!write) return;
-    const cache = await historyCache();
-    await cache.setItem(`${key}_${this.dataKey}-raw`, data).catch((err) => {
+    await historyCache.setItem(`${key}_${this.dataKey}-raw`, data).catch((err) => {
       log(err);
-      return cache.clear().catch(log);
+      return historyCache.clear().catch(log);
     });
   }
 
