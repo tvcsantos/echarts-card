@@ -159,6 +159,7 @@ import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
+import { NearScreen } from './card/near-screen';
 import { fixedHeight, reservedHeight } from './card/reserved-height';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './interaction/tooltip-date-format';
@@ -354,6 +355,8 @@ class ChartsCard extends LitElement {
   private _sideStatesHeightTried = 0;
   private _cardObserver?: ResizeObserver;
   private _observedCard?: Element;
+  // Whether the card is near the screen: the first charts to draw are
+  private _nearScreen = new NearScreen();
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
 
@@ -580,6 +583,7 @@ class ChartsCard extends LitElement {
   private _leave(): void {
     this._leaving = undefined;
     this._cardObserver?.disconnect();
+    this._nearScreen.leave();
     this._observedCard = undefined;
     this._leaveCommands?.();
     this._stopInterval();
@@ -633,18 +637,20 @@ class ChartsCard extends LitElement {
     if (this._config && this._hass && this.isConnected && !this._loaded) {
       this._initialLoad();
     }
-    this._observeSize();
+    this._observeCard();
     this._fitSideStates();
   }
 
-  // The card's size: states on a side may no longer fit, or fit again. The card element itself is inline.
-  private _observeSize() {
+  // The card's place, and its size: states on a side may no longer fit, or fit again. The card element itself is inline.
+  private _observeCard() {
     const card = this.renderRoot.querySelector('ha-card');
-    if (!card || card === this._observedCard || typeof ResizeObserver === 'undefined') return;
+    if (!card || card === this._observedCard) return;
+    this._observedCard = card;
+    this._nearScreen.watch(card);
+    if (typeof ResizeObserver === 'undefined') return;
     this._cardObserver ??= new ResizeObserver(() => this._fitSideStates());
     this._cardObserver.disconnect();
     this._cardObserver.observe(card);
-    this._observedCard = card;
   }
 
   // States on a side that are wider than the room beside the chart go on top, until the card is wide enough
@@ -2533,8 +2539,8 @@ class ChartsCard extends LitElement {
   private async _initialLoad() {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await this.updateComplete;
-    // Disconnected while waiting: building the chart now would leak it.
-    if (!this.isConnected) return;
+    // Disconnected while waiting: building the chart now would leak it. Or done by another call.
+    if (!this.isConnected || this._loaded) return;
     // A range bar has no chart: its range_selector only drives its sync group
     if (this._rawConfig && isRangeBar(this._rawConfig)) {
       this._loaded = true;
@@ -2543,7 +2549,15 @@ class ChartsCard extends LitElement {
       if (sync && !this._leaveSync) this._leaveSync = joinSync(sync.group, this._syncMember, false, this._syncRange());
       return;
     }
+    this._observeCard();
+    // The first card of a sync group to load gives the others its range: they don't wait
+    if (this._config?.sync) this._nearScreen.loads();
+    else await this._nearScreen.turn();
+    await this.updateComplete;
+    if (!this.isConnected) return;
     const graph = this.shadowRoot?.querySelector('#graph') as HTMLElement | null;
+    // A warning instead of the chart
+    if (!graph) this._nearScreen.done();
     if (!this._chart && graph && this._config) {
       this._loaded = true;
       this._runEChartsConfig(this._config, false);
@@ -3190,6 +3204,7 @@ class ChartsCard extends LitElement {
       // (update_interval, state change) will ever run again.
       if (current()) {
         this._updating = false;
+        this._nearScreen.done();
         const next = nextUpdate({
           moved: this._rerunUpdate,
           loadRuns: this._loadRuns,
