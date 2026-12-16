@@ -11,7 +11,7 @@ import {
   TIMESERIES_TYPES,
 } from '../card/const';
 import { CandlePoint, ChartCardConfig, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
-import { computeColor } from '../series/color';
+import { computeColor, haColor } from '../series/color';
 import { areaFadeStops, ColorThreshold, defaultOpacity, fadesOut, findThresholdIndex } from '../series/color-threshold';
 import {
   computeName,
@@ -579,7 +579,7 @@ export function comparedSeries(
     return {
       of,
       label: formatOffset(serie.offset, lang),
-      color: colors[index] ?? serie.color ?? '',
+      color: colors[index] ?? haColor(serie.color ?? ''),
       dash: serie.stroke_dash,
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,
