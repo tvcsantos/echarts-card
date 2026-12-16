@@ -12,15 +12,15 @@ the same change as the sync.**
 
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
-| master | 3.0.0 | `60032b8` |
-| dev | 3.1.0-dev.3 | `0815385` |
+| master | 3.1.0 | `1446b5b` |
+| dev | 3.1.0 | `1446b5b` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 0815385..upstream/dev
-git log --oneline 60032b8..upstream/master
+git log --oneline 1446b5b..upstream/dev
+git log --oneline 1446b5b..upstream/master
 ```
 
 Fetch without tags: upstream's release tags (`v3.0.0`) clash with the fork's own.
@@ -85,6 +85,104 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-16: 3.1.0-dev.4 to 3.1.0
+
+- Upstream range: `0815385` to `1446b5b`, on upstream's dev: 3.1.0-dev.4 (`104a596`), with #1341, #1343, #1345, #1346
+  and #1347, then 3.1.0-dev.5 (`6864676`), with #1349 to #1352, then 3.1.0-dev.6 (`e159830`), with #1353, #1358 to
+  #1371, #1373 and #1374, then 3.1.0 (`1446b5b`, also on master).
+- Fork: `b0da348` (#1341), `e726a40` (#1343), `420daf8` (#1345), `c772c9c` (#1347), `3632819` (#1346),
+  `175a5e7` (#1349), `842c2b0` (#1350), `607a9b7` (#1351), `01b6562` (#1352), `e11944d` (#1353), `ccfb3f8` (#1358),
+  `e4aabe6` (#1359), `e9d8d17` (#1360), `953b3f5` (#1361), `bbe778f` (#1362), `acaaecf` (#1363), `b46c059` (#1366),
+  `abf7d98` (#1364), `f798741` (#1365), `8bb168f` (#1367), `5906de0` (#1368), `dc2739a` (#1369), `26be935` (#1370),
+  `e0743d6` (#1371), `c797f71` (#1373), `141b701` (#1374), and the merge record.
+
+#### Ported
+
+- Fixes of thresholds, stacked comparisons, variables, the history and failed loads (#1341), with the browser tests of
+  what the card does once drawn (`e2e/behaviour.pw.ts`), run on every pull request.
+- The compare control in a `sync` group without `follow` (#1343): no more freeze, and the other charts show the same
+  comparison.
+- The dates of the range selector, the bounds of the y axes, the label of a single point, a `data_generator` that
+  returns nothing, and a statistic looked up again after a failure (#1345).
+- Tests of time zones, time formats, data labels, the legend, units and templates (#1347).
+- The arrows of the range selector stay in place from one period to the next (#1346).
+- The browser's time zones instead of a list of the card's own (#1349): `dist/echarts-card.js` goes from 2.27 MB to
+  1.52 MB.
+- Weeks start on the first day of the week of the Home Assistant profile (#1350).
+- Home Assistant's color names, and its color picker in the editor (#1351).
+- The editor edits a threshold at 0, and shows a y-axis `min` or `max` of 0 (#1352).
+- The release notes link the pull requests directly (#1353), and list the performance improvements and the chores
+  (#1367).
+- The first chart sooner (#1358), less memory (#1360), the browser cache cleaned up after the charts (#1362), the
+  charts on the screen first (#1364), and those away from it updated once they are scrolled to (#1365).
+- No blank chart when the screen is rotated or the sidebar opened (#1361), no jump of the cards below (#1363), and no
+  chart that shrinks in a section (#1366).
+- The home page picture with a timeline and a donut (#1368).
+- The history from Home Assistant's live feed, and the statistics when Home Assistant has new ones (#1369).
+  `update_delay` does nothing any more.
+- Another period resets the zoom of the whole `sync` group (#1370).
+- Columns stay wide when a comparison is added (#1371): the fork had the same bug.
+- The last column of statistics is whole when the chart ends inside its day, week or month, and the chart starts at the
+  first column with `align: start` or `end` (#1373).
+- Charts that follow a range bar share their zoom (#1374).
+
+#### Left out
+
+- **The warning about `chart.events` in the docs of `sync` (#1343, #1370).** Upstream warns that a user's own `zoomed`
+  or `scrolled` handler in `apex_config` replaces the card's, which stops that card from sharing its zoom. ECharts takes
+  its event handlers in code (`chart.on`), not in its options, so an `echarts_config` can't replace the card's.
+
+#### Not needed with ECharts
+
+- **The line that stays visible while its thresholds are unavailable, and the marker colors next to a column (#1341).**
+  ApexCharts colors a line and its markers from lists by series, which these fixes complete. ECharts' `visualMap` and
+  series colors belong to one series each.
+- **The "No data" text and its translations (#1341).** Upstream replaces ApexCharts' "Loading...", which stayed on an
+  empty chart. The fork writes no text in an empty chart.
+- **`legendClusterGroupedSeries` (#1341).** An ApexCharts option for its own legend. The fork draws its legend itself.
+- **A candlestick's colors with `color_threshold` (#1345).** Upstream's threshold fill replaced them. The fork's
+  `visualMap` skips the candlesticks.
+- **One draw per update (#1359).** ApexCharts drew columns, bands and candlesticks twice. The fork gives ECharts its
+  option once: only the tests are ported, which count the calls of `setOption`.
+
+#### Adapted
+
+- **Every browser test:** reads the window, the plot, the columns and the hovered time from ECharts' model instead of
+  ApexCharts' state and its SVG classes.
+- **Stacked comparisons (#1341):** the compared lines and areas stay in a stacked chart, with a stack of their own.
+  Upstream takes them out of the stack.
+- **Range labels (#1345):** the tests accept the spaces that other versions of ICU put round a dash.
+- **Color names (#1351):** the colors of an `echarts_config` go to ECharts as they are: the docs say so.
+- **Links of the release notes (#1353):** a number at the end of a title links to upstream's pull request when the
+  commit was ported from there.
+- **Rotating the screen (#1361):** ECharts gets resolved colors, and the theme's can't be read while the card is out of
+  the page: an update that ended there is drawn again once it is back (`_drawnAway`).
+- **The reserved height (#1363):** `src/card/reserved-height.ts` computes it from the fork's `height` and layouts, and
+  the legend has a hidden placeholder: it is an element of the card, not a part of the chart.
+- **The height in a section (#1366):** the legend and the states are rendered first, then the chart is resized and drawn
+  (`_fitChart`).
+- **Statistics (#1369):** replaces the fork's own way to keep them for 5 minutes (`4d398b6`,
+  `src/data/statistics-slot.ts`, removed), which would give the old rows right after Home Assistant tells of new ones.
+  The fork's shared requests stay (`src/data/shared-request.ts`), for the statistics and for the history of the periods
+  that ended. A chart up to now has a live feed per series, as upstream: the series of one entity don't share it.
+- **The zoom of a `sync` group (#1370):** the card sends the reset from the same places as upstream, to the fork's
+  `_zoomWindow`.
+- **The axis of statistics columns (#1373):** `_chartAxis` starts from the fork's `timeAxisMin`, exactly `graph_span`
+  before the end. The brush is a slider on the chart's own axis, so it has no axis of its own to compute. With a single
+  column whose period started before the chart, ECharts draws a day on each side of it, as ApexCharts draws some days.
+- **The zoom of the charts that follow a range bar (#1374):** the docs of `sync` without the panning, which the fork's
+  charts don't have.
+- **The home page picture (#1368):** drawn by the fork, in the size of its other pictures. In the test view, the columns
+  have `z_index: 1`: ECharts draws an area in front of the columns. The heights are the fork's `height`.
+
+#### Kept as the fork's own
+
+- **The changelog, the version and the manual install of `installation.md` (`104a596`, `6864676`, `e159830`, `1446b5b`,
+  and #1353's links in the changelog).** Upstream's release commits. 3.1.0's points the install at upstream's own file:
+  the fork's release script sets its links to each stable release of the fork.
 
 ---
 
