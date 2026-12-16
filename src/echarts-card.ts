@@ -191,10 +191,14 @@ import { timeTooltipOn, tooltipGap } from './interaction/time-tooltip';
 import { headerThresholdColor, ParsedThreshold, parseThresholds, resolveThresholds } from './series/color-threshold';
 
 /* eslint no-console: 0 */
-console.info(
-  `%c ECHARTS-CARD %c v${pjson.version} `,
-  'color: orange; font-weight: bold; background: black',
-  'color: white; font-weight: bold; background: dimgray',
+// From a timer: a console call made while this file loads has Chromium parse all of it a second time, to know the line
+// it comes from. Any other one at the top level of a module would cost the same.
+setTimeout(() =>
+  console.info(
+    `%c ECHARTS-CARD %c v${pjson.version} `,
+    'color: orange; font-weight: bold; background: black',
+    'color: white; font-weight: bold; background: dimgray',
+  ),
 );
 
 declare global {
