@@ -1,3 +1,64 @@
+## [4.2.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v4.2.0-dev.1...v4.2.0-dev.2) (2026-12-16)
+
+### Features
+
+* Home Assistant's color names, like `light-green`, and its color picker in the editor ([607a9b7](https://github.com/tvcsantos/echarts-card/commit/607a9b71f7926078f54017d5bbc4a8100749edb8)), closes [RomRider/apexcharts-card#1351](https://github.com/RomRider/apexcharts-card/issues/1351)
+
+  The card's colors take the names of Home Assistant's own cards: `light-green`, `deep-orange`, `primary`... They follow
+  your theme. The editor has Home Assistant's color picker (from Home Assistant 2026.1).
+
+  Names that are also CSS colors, like `red`, `green` or `blue`, are now the ones of your theme: their shade changes a
+  little. To keep the previous one, write it another way: `color: rgb(255, 0, 0)` for `red`. Colors in `echarts_config` don't change.
+
+* **span:** weeks start on the first day of the week of your Home Assistant profile ([842c2b0](https://github.com/tvcsantos/echarts-card/commit/842c2b0acb0353a1da50b1ac83ace9a84fdcf4be)), closes [RomRider/apexcharts-card#1350](https://github.com/RomRider/apexcharts-card/issues/1350)
+
+  `span: { start: week }` (or `end: week`) and the `this_week` and `last_week` ranges use the first day of the week of
+  your Home Assistant profile. Until now, `week` always started on Sunday, and the ranges always on Monday.
+
+  **Your charts may move by a day.** To always start on Monday, use `isoWeek` instead of `week`, or
+  `{ name: this_week, config: { span: { start: isoWeek } } }` for a range. Home Assistant's weekly statistics always run
+  from Monday to Sunday: use `isoWeek` with them, or `period: day`.
+
+
+### Bug Fixes
+
+* charts no longer go blank and load again when the screen is rotated or the sidebar opened ([953b3f5](https://github.com/tvcsantos/echarts-card/commit/953b3f576420d7c31585dfd7edcdb7288f055e94)), closes [RomRider/apexcharts-card#1361](https://github.com/RomRider/apexcharts-card/issues/1361)
+* charts with thresholds, stacked comparisons, variables and failed loads ([b0da348](https://github.com/tvcsantos/echarts-card/commit/b0da348d887ca778b6b84ade5f40aab2810e19b3)), closes [RomRider/apexcharts-card#1341](https://github.com/RomRider/apexcharts-card/issues/1341)
+* **compare:** columns no longer turn thin when you add a comparison ([e0743d6](https://github.com/tvcsantos/echarts-card/commit/e0743d6018201deea01d35f886ee4b9b4289f9b8)), closes [RomRider/apexcharts-card#1371](https://github.com/RomRider/apexcharts-card/issues/1371)
+* **editor:** a threshold at 0 can be edited, and a y-axis `min` or `max` of 0 is shown ([01b6562](https://github.com/tvcsantos/echarts-card/commit/01b6562dda84042a11bc6227ad9b03bc4afd4f18)), closes [RomRider/apexcharts-card#1352](https://github.com/RomRider/apexcharts-card/issues/1352)
+* in a section, the chart no longer shrinks just after it is drawn ([b46c059](https://github.com/tvcsantos/echarts-card/commit/b46c059f7d688616e468a6a645cf907d3ef2cc0e)), closes [RomRider/apexcharts-card#1366](https://github.com/RomRider/apexcharts-card/issues/1366)
+* range selector dates, axis bounds and single-point labels ([420daf8](https://github.com/tvcsantos/echarts-card/commit/420daf8878c16b682b068977a858bb96716b9283)), closes [RomRider/apexcharts-card#1345](https://github.com/RomRider/apexcharts-card/issues/1345)
+* **range_selector:** the arrows stay in place from one period to the next ([3632819](https://github.com/tvcsantos/echarts-card/commit/363281904286e8bc9eaac65a019aaa35bbe5895e)), closes [RomRider/apexcharts-card#1346](https://github.com/RomRider/apexcharts-card/issues/1346)
+* **statistics:** the last column is no longer cut or missing when the chart ends inside a period ([c797f71](https://github.com/tvcsantos/echarts-card/commit/c797f7154fefe5a4bb9a423ae09fa6fd2f25b725)), closes [RomRider/apexcharts-card#1373](https://github.com/RomRider/apexcharts-card/issues/1373)
+* **sync:** charts that follow a range bar share their zoom ([141b701](https://github.com/tvcsantos/echarts-card/commit/141b7013d477673d1dbae8cd9c506626e2f7605b)), closes [RomRider/apexcharts-card#1374](https://github.com/RomRider/apexcharts-card/issues/1374)
+* **sync:** comparing with the previous period no longer freezes the page in a group without `follow` ([e726a40](https://github.com/tvcsantos/echarts-card/commit/e726a40382ebe640eccfa45ddc257bdce8cb52c8)), closes [RomRider/apexcharts-card#1343](https://github.com/RomRider/apexcharts-card/issues/1343)
+* **sync:** showing another period resets the zoom of the whole group ([26be935](https://github.com/tvcsantos/echarts-card/commit/26be9354a651329a3e759570f343466cc900fb86)), closes [RomRider/apexcharts-card#1370](https://github.com/RomRider/apexcharts-card/issues/1370)
+* the cards below no longer jump down when a chart is drawn ([acaaecf](https://github.com/tvcsantos/echarts-card/commit/acaaecf0b1a1844bff989aea8d68bef312a61680)), closes [RomRider/apexcharts-card#1363](https://github.com/RomRider/apexcharts-card/issues/1363)
+* the chart shows the last state right after it changes ([dc2739a](https://github.com/tvcsantos/echarts-card/commit/dc2739a8e39c389634e83ded3a12c8dd27c25ac5)), closes [RomRider/apexcharts-card#1369](https://github.com/RomRider/apexcharts-card/issues/1369)
+
+  A new state shows up about a second after it changed. Statistics load when Home Assistant has computed them: every 5
+  minutes for `period: 5minute`, every hour for the others. `update_delay` does nothing any more: you can remove it.
+
+
+### Performance
+
+* **cache:** charts load sooner: old browser cache entries are cleaned up after them, not before ([bbe778f](https://github.com/tvcsantos/echarts-card/commit/bbe778f10291b2fcf9f7f9cf9adb74b3e68ee00e)), closes [RomRider/apexcharts-card#1362](https://github.com/RomRider/apexcharts-card/issues/1362)
+* charts that aren't on the screen update once you scroll to them ([f798741](https://github.com/tvcsantos/echarts-card/commit/f7987416d69f432d469a15bd163cecb4eff61755)), closes [RomRider/apexcharts-card#1365](https://github.com/RomRider/apexcharts-card/issues/1365)
+* charts with a lot of points use less memory ([e9d8d17](https://github.com/tvcsantos/echarts-card/commit/e9d8d17fea271502072d396789f87ad1250dfa66)), closes [RomRider/apexcharts-card#1360](https://github.com/RomRider/apexcharts-card/issues/1360)
+* **data:** fewer requests for statistics, and for several series of the same entity ([4d398b6](https://github.com/tvcsantos/echarts-card/commit/4d398b6458f85917ffe961e0439707ee9228d73b))
+* the card is 33% smaller and loads faster ([175a5e7](https://github.com/tvcsantos/echarts-card/commit/175a5e7755af5ca900885b4fc566c91b4f8d35ca)), closes [RomRider/apexcharts-card#1349](https://github.com/RomRider/apexcharts-card/issues/1349)
+* the charts on the screen are drawn first, the others right after ([abf7d98](https://github.com/tvcsantos/echarts-card/commit/abf7d98d3f0bb7ae0636876ab856823537dde607)), closes [RomRider/apexcharts-card#1364](https://github.com/RomRider/apexcharts-card/issues/1364)
+* the first chart shows sooner in Chrome and Edge, on a first visit and after an update of the card ([ccfb3f8](https://github.com/tvcsantos/echarts-card/commit/ccfb3f8ccc4ee1724069e81831ddb42ea42a4950)), closes [RomRider/apexcharts-card#1358](https://github.com/RomRider/apexcharts-card/issues/1358)
+
+### Documentation
+
+* home page picture with more chart types and the new line curve ([5906de0](https://github.com/tvcsantos/echarts-card/commit/5906de0de662e7861e3192b30c466b3db83b8a20)), closes [RomRider/apexcharts-card#1368](https://github.com/RomRider/apexcharts-card/issues/1368)
+
+### Chores
+
+* list performance improvements and chores in the release notes ([8bb168f](https://github.com/tvcsantos/echarts-card/commit/8bb168f1be76f4c6160b7495549026154d0155aa)), closes [RomRider/apexcharts-card#1367](https://github.com/RomRider/apexcharts-card/issues/1367)
+* merge upstream apexcharts-card 3.1.0-dev.4 to 3.1.0, ported to ECharts ([424e9cb](https://github.com/tvcsantos/echarts-card/commit/424e9cbbb5967053304cb36bb6b61be0af10bda6)), closes [RomRider/apexcharts-card#1345](https://github.com/RomRider/apexcharts-card/issues/1345) [RomRider/apexcharts-card#1343](https://github.com/RomRider/apexcharts-card/issues/1343) [RomRider/apexcharts-card#1370](https://github.com/RomRider/apexcharts-card/issues/1370)
+
 ## [4.2.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.1.0...v4.2.0-dev.1) (2026-12-15)
 
 ### Features
