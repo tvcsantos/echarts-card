@@ -15,7 +15,7 @@ import {
   ActionHandlerDetail,
 } from './types/types';
 import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
-import { historyCache } from './data/history-cache';
+import { purgeLater } from './data/history-cache';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import {
   headerForStates,
@@ -241,8 +241,7 @@ function historyMinMax(graph: GraphEntry | undefined): MinMax {
 }
 
 
-// Purges the history cache as the card loads; the series wait for it before reading the cache
-historyCache();
+purgeLater();
 
 // How long a card out of the page keeps its chart. Home Assistant takes its cards out and puts them back in when the
 // number of columns changes (screen rotated, sidebar opened), over a few frames on a slow device
