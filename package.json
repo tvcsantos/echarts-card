@@ -1,6 +1,6 @@
 {
   "name": "echarts-card",
-  "version": "4.2.0-dev.2",
+  "version": "4.2.0",
   "description": "A Home Assistant Lovelace card using Apache ECharts to render graphs",
   "main": "src/echarts-card.ts",
   "scripts": {
