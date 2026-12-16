@@ -73,12 +73,18 @@ export function measure(page: Page): Promise<CardLayout> {
     const ctx = document.createElement('canvas').getContext('2d')!;
     const rectOf = (e: Element) => {
       const r = e.getBoundingClientRect();
-      const text = e.childElementCount === 0 && !(e instanceof SVGElement) ? e.textContent!.trim() : '';
+      const drawn = e instanceof SVGElement;
+      const text = e.childElementCount === 0 && (!drawn || e instanceof SVGTextElement) ? e.textContent!.trim() : '';
       if (!text) return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
       const st = getComputedStyle(e);
       ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
       const m = ctx.measureText(text);
       const font = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+      if (drawn) {
+        // A label of the chart: the size its font gives it. Firefox's boxes of it, getBBox() too, have room around it
+        const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+        return { top: y - font / 2, bottom: y + font / 2, left: x - m.width / 2, right: x + m.width / 2, width: m.width, height: font };
+      }
       // The box of inline text is its font's, without the rest of the line
       const halfLeading = st.display === 'inline' ? 0 : ((parseFloat(st.lineHeight) || font) - font) / 2;
       const top = r.top + halfLeading + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
