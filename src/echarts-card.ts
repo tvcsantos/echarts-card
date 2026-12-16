@@ -134,8 +134,8 @@ import {
   stackedPoints,
   yAxisBound,
 } from './series/yaxis';
-import { chartBuckets } from './data/column-buckets';
-import { groupedChartEnd } from './data/bucket-align';
+import { chartBuckets, statisticsEnds } from './data/column-buckets';
+import { groupedAxis } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { contentMinRows, sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
@@ -3217,12 +3217,12 @@ class ChartsCard extends LitElement {
         if (this._yAxisConfig) {
           renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
-        const xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
-        const xMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), false);
-        renderData.xMin = xMin;
-        renderData.xMax = xMax;
+        // The brush is a slider on this axis: it starts and ends with it
+        const { min, max } = this._chartAxis(start, end);
+        renderData.xMin = min;
+        renderData.xMax = max;
         if (this._config.series_in_brush.length) {
-          renderData.brushWindow = this._computeBrushWindow(xMin, xMax, this._chartTime(now.getTime()));
+          renderData.brushWindow = this._computeBrushWindow(min, max, this._chartTime(now.getTime()));
         }
       } else {
         // No timeline charts
@@ -3451,7 +3451,7 @@ class ChartsCard extends LitElement {
       start: this._chartTime(start.getTime()),
       end: chartEnd,
       now: this._chartTime(now.getTime()),
-      lastBucket: this._findEndOfChart(new Date(chartEnd), false, false),
+      lastBucket: this._chartAxis(start, end, false).max,
       drawnAt: this._drawnAt(serie.index),
       statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
     });
@@ -3732,16 +3732,22 @@ class ChartsCard extends LitElement {
   }
 
   /*
-    Makes the chart end at the last timestamp of the data when everything displayed is a
-    column and group_by is enabled for every serie, unless a serie is drawn at the middle or
-    the end of its buckets (group_by.align). With `aligned: false`, the start of the last
-    bucket whatever the align, which is where column padding stops.
+    Where the x-axis starts and ends: at the first and last columns when every serie is grouped or from statistics (see
+    groupedAxis). With `aligned: false`, the start of the last group_by bucket whatever its align, which is where column
+    padding stops.
   */
-  private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
-    const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
-    // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
+  private _chartAxis(start: Date, end: Date, aligned = true): { min: number; max: number } {
     const loaded = (serie: ChartCardSeriesConfig) => this._graphs?.[serie.index]?.statisticsPeriod;
-    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned, loaded));
+    const ends = (serie: ChartCardSeriesConfig): [number | undefined, number | undefined] => {
+      const [from, to] = this._seriesWindow(serie.index, start, end);
+      const drawnAt = this._drawnAt(serie.index);
+      const [first, last] = statisticsEnds(from, to, loaded(serie), serie.statistics?.align, this._hass?.config.time_zone);
+      return [drawnAt(first), drawnAt(last)];
+    };
+    // In chart time, which the browser's time zone shows: calendar durations are counted there.
+    const max = this._chartTime(end.getTime());
+    const min = timeAxisMin(max, this._graphSpanDuration);
+    return groupedAxis(min, max, chartBuckets(this._config?.series_in_graph || [], aligned, loaded, ends));
   }
 
   /**

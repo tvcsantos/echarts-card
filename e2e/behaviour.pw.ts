@@ -1155,6 +1155,99 @@ test.describe('before its chart is drawn, the card is already as high', () => {
     });
 });
 
+// #1355: Home Assistant cuts its periods at midnight, on Mondays..., wherever the chart starts and ends
+test.describe('the axis of statistics columns', () => {
+  /** Statistics by day or week as Home Assistant gives them, `offset` hours ahead of UTC */
+  const fakeStatistics = (page: Page, offset = 0) =>
+    page.evaluate(
+      ([NOW, HOUR, offset]) => {
+        (window as any).testHass.callWS = async (msg: any) => {
+          if (msg.type !== 'recorder/statistics_during_period') return [];
+          const length = { day: 24, week: 7 * 24 }[msg.period as string]! * HOUR;
+          // Monday, January 5th 1970, at midnight in Home Assistant's time zone
+          const origin = (4 * 24 - offset) * HOUR;
+          const rows = [];
+          let start = origin + Math.floor((Date.parse(msg.start_time) - origin) / length) * length;
+          for (; start <= Date.parse(msg.end_time) && start < NOW; start += length)
+            rows.push({ start, end: start + length, mean: 5, min: 0, max: 9, sum: 5, state: 5, change: 5 });
+          return { [msg.statistic_ids[0]]: rows };
+        };
+      },
+      [NOW, HOUR, offset],
+    );
+  const by = (period: string, align?: string, more = {}) => [{ ...SENSOR, type: 'column', statistics: { type: 'change', period, align }, ...more }];
+  const WEEK = { graph_span: '7d', cache: false };
+  const openStatistics = async (page: Page, config: Record<string, unknown>) => {
+    await openHarness(page);
+    await fakeStatistics(page);
+    await mountCard(page, { ...WEEK, ...config }, MASONRY);
+  };
+
+  test.use({ timezoneId: 'UTC' });
+
+  // In hours from now, Monday June 15th at 12:00. Last midnight: -12, the next one: 12
+  for (const [name, config, shown] of [
+    ['align: start, up to the day in progress', { series: by('day', 'start') }, [-168, -12]],
+    ['align: end, from the first midnight to the next one', { series: by('day', 'end') }, [-156, 12]],
+    ['align: middle, up to the noon of the last day', { span: { offset: '-6h' }, series: by('day') }, [-174, 0]],
+    ['align: start, ending at midnight', { span: { end: 'day' }, series: by('day', 'start') }, [-156, -12]],
+    // A day later in the week a year before: its last Monday is a Tuesday in this year
+    ['with the weeks of last year', { graph_span: '28d', span: { offset: '+2d' }, series: by('week', 'start', { compare: '-1y' }) }, [-624, 12]],
+    ['a line keeps the whole chart', { series: by('day', 'end', { type: 'line' }) }, [-168, 0]],
+  ] as const)
+    test(name, async ({ page }) => {
+      await openStatistics(page, config);
+      expect(await shownWindow(page)).toEqual(shown);
+    });
+
+  test('a chart shorter than a day still shows it whole', async ({ page }) => {
+    await openStatistics(page, { graph_span: '6h', series: by('day', 'start') });
+    const { plot, bars } = await page.evaluate(() => {
+      const model = (document.querySelector('echarts-card') as any)._chart.getModel();
+      const data = model.getSeriesByType('bar')[0].getData();
+      const bars = Array.from({ length: data.count() }, (_, i) => data.getItemLayout(i)).filter((bar) => bar?.height);
+      return { plot: model.getComponent('grid', 0).coordinateSystem.getRect(), bars };
+    });
+    expect(bars).toHaveLength(1);
+    expect(bars[0].x).toBeGreaterThan(plot.x);
+    expect(bars[0].x + bars[0].width).toBeLessThan(plot.x + plot.width);
+  });
+
+  test('the brush too', async ({ page }) => {
+    await openStatistics(page, { experimental: { brush: true }, brush: { selection_span: '2d' }, series: by('day', 'end', { show: { in_brush: true } }) });
+    // The brush is a slider under the chart, whose ends are those of the whole axis
+    const { brush, selected } = await page.evaluate(
+      ([NOW, HOUR]) => {
+        const card = document.querySelector('echarts-card') as any;
+        const hours = (range: number[]) => range.map((ts) => (ts - NOW) / HOUR);
+        return { brush: hours(card._brushRange), selected: hours(card._brushWindow) };
+      },
+      [NOW, HOUR],
+    );
+    expect(brush).toEqual([-156, 12]);
+    // Its selection ends with it
+    expect(selected).toEqual([-36, 12]);
+    expect(await shownWindow(page)).toEqual([-36, 12]);
+  });
+
+  test.describe('in another time zone', () => {
+    test.use({ timezoneId: 'America/New_York' });
+    test("up to the day in progress in Home Assistant's", async ({ page }) => {
+      await openHarness(page);
+      await fakeStatistics(page, 2);
+      await page.evaluate(() => {
+        const { testHass } = window as any;
+        testHass.config.time_zone = 'Europe/Paris';
+        testHass.locale.time_zone = 'local';
+      });
+      await page.clock.setFixedTime(new Date(NOW + 11 * HOUR));
+      await mountCard(page, { ...WEEK, span: { end: 'day' }, series: by('day', 'start') }, MASONRY);
+      // The chart ends at midnight in New York, 6:00 in Paris: the last day started at 22:00 UTC
+      expect(await shownWindow(page)).toEqual([-152, 10]);
+    });
+  });
+});
+
 test.describe('what is drawn', () => {
   const points = (values: number[]) => `return ${JSON.stringify(values)}.map((v, i) => [start.getTime() + (i + 1) * 4 * ${HOUR}, v]);`;
 
