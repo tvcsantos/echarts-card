@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { compareChange, compareConfigError, compareOffsets, compareSeries, periodSpan, spanOffsets } from './compare';
 import { DEFAULT_COLORS, moment } from '../card/const';
-import { ChartCardConfig } from '../types/types';
+import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { headerShowsDots } from '../layouts/modern';
+import { stackName } from '../layouts/chart-options';
 
 const TZ = 'Europe/Paris';
 // Set on the copies only, see ChartCardSeriesConfig
@@ -187,6 +188,49 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(compareSeries({ ...card, series }).map((s) => s.entity)).toEqual(['sensor.a', 'sensor.b', 'sensor.c', 'sensor.c']);
     expect(compareOf(compareSeries({ ...card, series })[3])).toBe(2);
     expect(compareSeries({ ...card, chart_type: 'donut', series })).toHaveLength(3);
+  });
+
+  describe('in a stacked chart', () => {
+    const groups = (series: object[]) =>
+      compareSeries({ ...card, stacked: true, series: series as ChartCardExternalConfig['series'] }).map((s) => s.stack_group);
+
+    it('stacks the columns of each period on their own, beside those of the series', () => {
+      const [a, b, a1, a2, b1, b2] = groups([
+        { entity: 'sensor.a', type: 'column', compare: 2 },
+        { entity: 'sensor.b', type: 'column', compare: 2 },
+      ]);
+      expect([a, b]).toEqual([undefined, undefined]);
+      expect([a1, a2]).toEqual([b1, b2]);
+      expect(new Set([a, a1, a2]).size).toBe(3);
+    });
+
+    it('keeps the stack groups apart', () => {
+      const compared = { type: 'column', compare: true };
+      const [a, b, a1, b1] = groups([
+        { entity: 'sensor.a', stack_group: 'in', ...compared },
+        { entity: 'sensor.b', stack_group: 'out', ...compared },
+      ]);
+      expect([a, b]).toEqual(['in', 'out']);
+      expect(new Set([a, b, a1, b1]).size).toBe(4);
+    });
+
+    it('stacks the lines and areas of each period on their own too, whatever their group', () => {
+      const series = [
+        { entity: 'sensor.a', type: 'line', compare: true },
+        { entity: 'sensor.b', type: 'area', compare: true },
+        { entity: 'sensor.c', type: 'area', compare: true, stack_group: 'ignored' },
+      ];
+      const stacks = compareSeries({ ...card, stacked: true, series: series as ChartCardExternalConfig['series'] }).map((s) =>
+        stackName(s as ChartCardSeriesConfig, s.type as string),
+      );
+      const [line, area, sameArea, line1, area1, sameArea1] = stacks;
+      expect([sameArea, sameArea1]).toEqual([area, area1]);
+      expect(new Set([line, area, line1, area1]).size).toBe(4);
+    });
+
+    it('sets no stack group without `stacked`', () => {
+      expect(compareSeries({ ...card, series: [{ entity: 'sensor.a', type: 'column', compare: true }] })[1].stack_group).toBeUndefined();
+    });
   });
 
   it('goes back by another span than the graph_span when given one', () => {

@@ -1,0 +1,316 @@
+import { expect, Page, test } from '@playwright/test';
+import { mountCard, openHarness } from './harness';
+
+// What the card does once it is drawn: it follows the states, its range selector, its actions, and survives failed loads.
+// The harness stops the clock at 2026-06-15 12:00 UTC; timers run as usual.
+
+const HOUR = 3600 * 1000;
+const NOW = Date.parse('2026-06-15T12:00:00Z');
+const MASONRY = { kind: 'masonry', width: 500 } as const;
+// Quick updates, and no browser cache: each load asks Home Assistant for its whole window
+const FAST = { graph_span: '24h', update_delay: '50ms', cache: false };
+const SENSOR = { entity: 'sensor.temperature' };
+const NAVIGATION = { range_selector: { presets: ['last_24h'], navigation: true } };
+
+/** Home Assistant's history: a value every hour. `down`: the entities whose requests fail. Lists the requests. */
+async function fakeHistory(page: Page) {
+  await page.evaluate((HOUR) => {
+    const w = window as any;
+    w.requests = [];
+    w.down = [];
+    w.testHass.callApi = async (_method: string, url: string) => {
+      const entity = url.match(/filter_entity_id=([^&]+)/)![1];
+      w.requests.push(entity);
+      if (w.down.includes(entity)) throw new Error('connection lost');
+      const start = new Date(decodeURIComponent(url.match(/period\/([^?]+)/)![1])).getTime();
+      const end = new Date(decodeURIComponent(url.match(/end_time=([^&]+)/)![1])).getTime();
+      const rows = [];
+      for (let t = start; t <= end; t += HOUR) {
+        const at = new Date(t).toISOString();
+        rows.push({ entity_id: entity, state: String((t / HOUR) % 24), attributes: {}, last_changed: at, last_updated: at });
+      }
+      return [rows];
+    };
+  }, HOUR);
+}
+
+/** An entity changes state, as Home Assistant tells its cards */
+const setState = (page: Page, value: string, entity = 'sensor.temperature') =>
+  page.evaluate(
+    ([entity, value]) => {
+      const w = window as any;
+      const state = { ...w.testHass.states[entity], state: value };
+      w.testHass = { ...w.testHass, states: { ...w.testHass.states, [entity]: state } };
+      document.querySelector<any>('echarts-card')!.hass = w.testHass;
+    },
+    [entity, value],
+  );
+
+const setDown = (page: Page, ...entities: string[]) => page.evaluate((entities) => ((window as any).down = entities), entities);
+const requests = (page: Page): Promise<number> => page.evaluate(() => (window as any).requests.length);
+/** Time for updates that must not come */
+const quiet = (page: Page) => page.waitForTimeout(400);
+
+/** The time window the chart draws, in hours from now */
+const shownWindow = (page: Page) =>
+  page.evaluate(
+    ([NOW, HOUR]) => {
+      const card = document.querySelector('echarts-card') as any;
+      const now = card._chartTime(NOW);
+      const extent: number[] = card._chart.getModel().getComponent('xAxis', 0).axis.scale.getExtent();
+      return extent.map((ts) => Math.round(((ts - now) / HOUR) * 10) / 10);
+    },
+    [NOW, HOUR],
+  );
+
+/** The colors of the lines drawn: the series', not the grid's */
+const COLORS = ['#ff9800', '#3498db'];
+const lineColors = (page: Page): Promise<string[]> =>
+  page.locator('#graph svg path[fill="none"]').evaluateAll((paths) =>
+    paths
+      .filter((p) => /[LC]/.test(p.getAttribute('d') ?? ''))
+      .map((p) => {
+        // ECharts writes a color as it got it: `#f00` or `rgb(255,0,0)`
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.fillStyle = p.getAttribute('stroke') ?? '#000';
+        return context.fillStyle as string;
+      }),
+  );
+/** How many series have a line drawn */
+const drawnLines = async (page: Page) => (await lineColors(page)).filter((color) => COLORS.includes(color)).length;
+
+async function open(page: Page, config: Record<string, unknown>) {
+  await openHarness(page);
+  await fakeHistory(page);
+  await mountCard(page, { ...FAST, ...config }, MASONRY);
+}
+
+test.describe('updates', () => {
+  test('a new state loads the data again', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    const before = await requests(page);
+    await setState(page, '22');
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    // Another entity changes nothing
+    await setState(page, '60', 'sensor.humidity');
+    await quiet(page);
+    expect(await requests(page)).toBe(before + 1);
+  });
+
+  test('with update_interval, the data follows the interval, not the states', async ({ page }) => {
+    await open(page, { update_interval: '300ms', series: [SENSOR] });
+    const before = await requests(page);
+    await expect.poll(() => requests(page)).toBeGreaterThan(before + 1);
+  });
+
+  test('a card that leaves the page keeps neither its timer nor its chart', async ({ page }) => {
+    await open(page, { update_interval: '300ms', series: [SENSOR] });
+    // Nothing shows them once the card is gone: they would keep it in memory
+    const left = await page.evaluate(() => {
+      const card = document.querySelector('echarts-card') as any;
+      const kept = () => [card._intervalTimeout, card._chart].map((item) => item !== undefined);
+      const before = kept();
+      card.remove();
+      return { before, after: kept() };
+    });
+    expect(left).toEqual({ before: [true, true], after: [false, false] });
+  });
+
+  test('a card moved in the page is drawn again', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    await page.evaluate(() => {
+      const card = document.querySelector('echarts-card')!;
+      const cell = card.parentElement!;
+      card.remove();
+      cell.append(card);
+    });
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await expect(page.locator('#graph svg')).toHaveCount(1);
+  });
+
+  test('an entity that was missing is drawn once it is there', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.temperature = w.testHass.states['sensor.temperature'];
+      delete w.testHass.states['sensor.temperature'];
+    });
+    await mountCard(page, { ...FAST, series: [SENSOR] }, MASONRY);
+    await expect(page.locator('#graph svg')).toHaveCount(0);
+    await page.evaluate(() => ((window as any).testHass.states['sensor.temperature'] = (window as any).temperature));
+    await setState(page, '20');
+    await expect.poll(() => drawnLines(page)).toBe(1);
+  });
+});
+
+test.describe('failed loads', () => {
+  test('a series that fails leaves the others drawn, and is drawn once it works', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await setDown(page, 'sensor.humidity');
+    await mountCard(page, { ...FAST, series: [SENSOR, { entity: 'sensor.humidity' }] }, MASONRY);
+    expect(await drawnLines(page)).toBe(1);
+    await setDown(page);
+    await setState(page, '60', 'sensor.humidity');
+    await expect.poll(() => drawnLines(page)).toBe(2);
+  });
+
+  test('a past period that failed to load is loaded on the next state, then left alone', async ({ page }) => {
+    await open(page, { ...NAVIGATION, series: [SENSOR] });
+    await setDown(page, 'sensor.temperature');
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await expect.poll(() => shownWindow(page)).toEqual([-48, -24]);
+    await setDown(page);
+    const before = await requests(page);
+    await setState(page, '22');
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await setState(page, '23');
+    await quiet(page);
+    expect(await requests(page)).toBe(before + 1);
+  });
+});
+
+test.describe('the window shown', () => {
+  test('the arrows of the range selector move it', async ({ page }) => {
+    await open(page, { ...NAVIGATION, series: [SENSOR] });
+    expect(await shownWindow(page)).toEqual([-24, 0]);
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await expect.poll(() => shownWindow(page)).toEqual([-48, -24]);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(() => shownWindow(page)).toEqual([-24, 0]);
+  });
+
+  test("the arrows don't wait for update_delay after a new state, which is still loaded afterwards", async ({ page }) => {
+    await open(page, { ...NAVIGATION, update_delay: '2s', series: [SENSOR] });
+    const before = await requests(page);
+    await setState(page, '22');
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-48, -24]);
+    await page.waitForTimeout(2500);
+    // A past window has nothing new to load
+    expect(await requests(page)).toBe(before + 1);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(() => requests(page)).toBe(before + 2);
+    await setState(page, '23');
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-24, 0]);
+    // Back at now, the new state is loaded once Home Assistant has written it
+    const back = await requests(page);
+    await expect.poll(() => requests(page)).toBe(back + 1);
+  });
+
+  test('a zoom stays after an update', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    const plot = (await page.locator('#graph svg').boundingBox())!;
+    const y = plot.y + plot.height / 2;
+    await page.mouse.move(plot.x + plot.width * 0.25, y);
+    await page.mouse.down();
+    await page.mouse.move(plot.x + plot.width * 0.5, y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await shownWindow(page))[1]).toBeLessThan(-6);
+    const zoomed = await shownWindow(page);
+    const before = await requests(page);
+    await setState(page, '22');
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    await quiet(page);
+    expect(await shownWindow(page)).toEqual(zoomed);
+  });
+
+  test("the brush's selection stays after an update", async ({ page }) => {
+    await open(page, {
+      experimental: { brush: true },
+      brush: { selection_span: '6h' },
+      series: [{ ...SENSOR, show: { in_brush: true } }],
+    });
+    await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
+    const before = await requests(page);
+    await setState(page, '22');
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    await quiet(page);
+    expect(await shownWindow(page)).toEqual([-6, 0]);
+  });
+});
+
+test.describe('actions of the header', () => {
+  const header = { show: true, show_states: true };
+  /** The gestures whose action the card asks Home Assistant for */
+  const listen = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as any;
+      w.actions = [];
+      document.addEventListener('hass-action', (ev: any) => w.actions.push(`${ev.detail.action} ${ev.detail.config.entity}`));
+    });
+  const actions = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).actions);
+
+  test('a tap on a state hides its series, and shows it again', async ({ page }) => {
+    await open(page, { header, series: [SENSOR, { entity: 'sensor.humidity' }] });
+    const states = page.locator('#states__state');
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await states.first().click();
+    await expect(states.first()).not.toHaveClass(/hidden/);
+    await expect.poll(() => drawnLines(page)).toBe(2);
+  });
+
+  test("a tap does the series' own action, for its entity", async ({ page }) => {
+    await open(page, { header, series: [{ ...SENSOR, header_actions: { tap_action: { action: 'more-info' } } }] });
+    await listen(page);
+    await page.locator('#states__state').click();
+    await expect.poll(() => actions(page)).toEqual(['tap sensor.temperature']);
+  });
+
+  test('a hold does its own action only', async ({ page }) => {
+    const hold_action = { action: 'navigate', navigation_path: '/energy' };
+    await open(page, { header, series: [{ ...SENSOR, header_actions: { hold_action } }] });
+    await listen(page);
+    await page.locator('#states__state').click({ delay: 700 });
+    await expect.poll(() => actions(page)).toEqual(['hold sensor.temperature']);
+  });
+
+  test('disable_actions turns them off', async ({ page }) => {
+    const header_actions = { tap_action: { action: 'more-info' } };
+    await open(page, { header: { ...header, disable_actions: true }, series: [{ ...SENSOR, header_actions }] });
+    await listen(page);
+    const { x, y, width, height } = (await page.locator('#states__state').boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await quiet(page);
+    expect(await actions(page)).toEqual([]);
+  });
+});
+
+test.describe('what is drawn', () => {
+  const points = (values: number[]) => `return ${JSON.stringify(values)}.map((v, i) => [start.getTime() + (i + 1) * 4 * ${HOUR}, v]);`;
+
+  test('a line stays visible while the entity of its color_threshold is missing', async ({ page }) => {
+    await open(page, { series: [{ ...SENSOR, color_threshold: [{ value: 'sensor.missing', color: 'red' }] }] });
+    expect(await drawnLines(page)).toBe(1);
+  });
+
+  test('in a stacked chart, the previous period is beside the current one, at the same scale', async ({ page }) => {
+    // The second column of each series: its place from left to right, and its height
+    const bars = async (compare: boolean) => {
+      await mountCard(
+        page,
+        { ...FAST, stacked: true, series: [[10, 20], [5, 8]].map((v) => ({ ...SENSOR, type: 'column', compare, data_generator: points(v) })) },
+        MASONRY,
+      );
+      return page.evaluate(() => {
+        const model = (document.querySelector('echarts-card') as any)._chart.getModel();
+        return (model.getSeries() as any[])
+          .filter((serie) => serie.id.startsWith('main-'))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((serie) => serie.getData().getItemLayout(1))
+          .map(({ x, height }) => ({ x: Math.round(x), height: Math.round(Math.abs(height)) }));
+      });
+    };
+    await openHarness(page);
+    const alone = await bars(false);
+    const compared = await bars(true);
+    expect(compared.map((bar) => bar.height)).toEqual([...alone, ...alone].map((bar) => bar.height));
+    expect(compared[2].x).toBeGreaterThan(compared[0].x);
+  });
+});

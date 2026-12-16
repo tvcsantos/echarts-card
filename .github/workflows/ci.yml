@@ -71,3 +71,8 @@ jobs:
         run: npm ci
       - name: Build the project
         run: npm run build --if-present
+      # What the built card does and draws, in one browser. The layout tests (layout.yml) are on demand
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Run the browser tests
+        run: npx playwright test behaviour curve highlight --project=chromium

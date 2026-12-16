@@ -18,6 +18,7 @@ import {
   computeTextColor,
   computeUom,
   getLang,
+  getValueFromPercent,
   is12Hour,
   myFormatNumber,
   pointObjectOptions,
@@ -1191,7 +1192,8 @@ function buildTimeseriesSerie(
       ...(s.itemStyle || {}),
       color: (params: any) => {
         const value = Array.isArray(params.value) ? params.value[1] : params.value;
-        return thresholdStepColor(thresholds, value, defColor, opts.resolveColor);
+        // `invert` draws the opposite of the value
+        return thresholdStepColor(thresholds, serie.invert ? -value : value, defColor, opts.resolveColor);
       },
     };
   }
@@ -1368,10 +1370,14 @@ function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Ma
   return config.series_in_graph.map((serie) => byStack[stackKey(serie)]);
 }
 
-/** Each type of series stacks on its own: columns (by `stack_group`) with columns, areas with areas, lines with lines */
+/**
+ * Each type of series stacks on its own: columns (by `stack_group`) with columns, areas with areas, lines with lines. Each
+ * compared period too, with a group of its own (see compareSeries): not on top of the current one
+ */
 export function stackName(serie: ChartCardSeriesConfig, type: string): string {
   if (type === 'bar') return `bar-${serie.stack_group || ''}`;
-  return serie.type === 'area' ? 'area' : type;
+  const name = serie.type === 'area' ? 'area' : type;
+  return serie.compare_of === undefined ? name : `${name}-${serie.stack_group || ''}`;
 }
 
 function strokeDash(dash: number | number[] | undefined): string | number[] {
@@ -1614,7 +1620,15 @@ function buildRadialBarOption(config: ChartCardConfig, hass: HomeAssistant | und
           cat === ringIndex(index)
             ? {
                 value: Math.max(0, Math.min(100, value || 0)),
-                itemStyle: { color: plainColor(serie, data.colors[index], value, data.resolveColor) },
+                // The thresholds are values of the series, not percentages of its min..max
+                itemStyle: {
+                  color: plainColor(
+                    serie,
+                    data.colors[index],
+                    getValueFromPercent(value, serie.min, serie.max),
+                    data.resolveColor,
+                  ),
+                },
               }
             : '-',
         ),
