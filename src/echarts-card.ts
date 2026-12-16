@@ -60,7 +60,6 @@ import {
   LegendItem,
   MinMax,
   stackName,
-  timelineHeight,
   TimelineRowData,
   zoomable,
 } from './layouts/chart-options';
@@ -160,6 +159,7 @@ import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
+import { fixedHeight, reservedHeight } from './card/reserved-height';
 import { createCheckers } from 'ts-interface-checker';
 import { validateTooltipDateFormat } from './interaction/tooltip-date-format';
 import { timeAxisMin } from './data/time-axis';
@@ -246,6 +246,9 @@ purgeLater();
 // How long a card out of the page keeps its chart. Home Assistant takes its cards out and puts them back in when the
 // number of columns changes (screen rotated, sidebar opened), over a few frames on a slow device
 const MOVE_TIME = 100;
+
+// What the legend shows before the first draw
+const NO_DATA = { colors: [], series: [], values: [] } as unknown as ChartRenderData;
 
 // `EVAL:` is deprecated: said once per page, not on each edit of the config
 let evalWarned = false;
@@ -1758,7 +1761,7 @@ class ChartsCard extends LitElement {
             ? html``
             : html`<div id="graph-wrapper">
                   ${!legendOnTop ? html`` : frozen ? noChange : this._renderLegend()}
-                  <div id="graph"></div>
+                  <div id="graph" style="--ac-height: ${reservedHeight(config)}"></div>
                   ${legendOnTop ? html`` : frozen ? noChange : this._renderLegend()} ${this._renderZoom()}
                 </div>
                 ${statesAt !== 'top'
@@ -1776,13 +1779,17 @@ class ChartsCard extends LitElement {
   private _renderLegend(): TemplateResult {
     // The modern layout has no legend: the header names the series. `echarts_config.legend.show: true` gives the
     // ECharts legend instead, in any layout
-    if (!this._legendItems.length || this._config?.layout === 'modern') return html``;
+    if (!this._config || this._config.layout === 'modern') return html``;
+    // Before the first draw, hidden: the room it takes
+    const items = this._drawn || this._legendItems.length ? this._legendItems : this._legendOf(NO_DATA);
+    if (!items.length) return html``;
     const classes: ClassInfo = {
-      top: this._config?.layout === 'minimal',
+      top: this._config.layout === 'minimal',
+      pending: !this._legendItems.length,
     };
     return html`
       <div id="legend" class=${classMap(classes)}>
-        ${this._legendItems.map((item) => {
+        ${items.map((item) => {
           const itemClasses: ClassInfo = {
             legend__item: true,
             hidden: this._legendSelected[item.name] === false,
@@ -2950,17 +2957,9 @@ class ChartsCard extends LitElement {
       graph.style.height = '';
       return;
     }
-    const brushHeight = this._config.series_in_brush.length ? BRUSH_HEIGHT : 0;
-    let height: string;
-    if (this._config.height !== undefined) {
-      const configured =
-        typeof this._config.height === 'number' || /^\d+(\.\d+)?$/.test(this._config.height)
-          ? `${this._config.height}px`
-          : this._config.height;
-      height = brushHeight ? `calc(${configured} + ${brushHeight}px)` : configured;
-    } else if (this._config.chart_type === 'timeline') {
-      height = `${timelineHeight(this._config)}px`;
-    } else {
+    let height = fixedHeight(this._config);
+    if (height === undefined) {
+      const brushHeight = this._config.series_in_brush.length ? BRUSH_HEIGHT : 0;
       const width = graph.clientWidth;
       if (!width) return;
       height = `${Math.round(width / DEFAULT_ASPECT_RATIO) + brushHeight}px`;
@@ -3210,17 +3209,19 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
+  private _legendOf(data: ChartRenderData): LegendItem[] {
+    if (!this._config || this._config.echarts_config?.legend?.show !== undefined) return [];
+    return getLegendItems(this._config, this._hass, data);
+  }
+
   private _draw(renderData: ChartRenderData) {
     if (!this._chart || !this._config) return;
     // The window shown now, which a zoom or the brush may have changed since the update
     renderData.zoomWindow = this._zoomWindow;
     if (this._config.series_in_brush.length) renderData.brushWindow = this._brushWindow;
     const option = this._buildOption(renderData);
-    // `legend.show` set in `echarts_config` hands the legend over to ECharts (true) or hides it (false)
-    this._legendItems =
-      this._config.echarts_config?.legend?.show !== undefined
-        ? []
-        : getLegendItems(this._config, this._hass, renderData);
+    this._legendItems = this._legendOf(renderData);
     // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates
     this._chart.setOption(option, { replaceMerge: ['visualMap'] });
     this._placeExtremaLabels(renderData);
