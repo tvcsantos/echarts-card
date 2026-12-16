@@ -48,10 +48,10 @@ describe('release notes', () => {
       'fix(brush): the brush stays inside the card (#1223)\n\nDetails for developers.',
     ]);
     expect(md).toContain(
-      '* **layout:** new modern layout ([#1227](https://github.com/RomRider/apexcharts-card/issues/1227)) ([0abcdef](https://github.com/RomRider/apexcharts-card/commit/0abcdef0123456789))\n\n  Give your charts the look of Home Assistant.\n\n  A tap hides a series.\n',
+      '* **layout:** new modern layout ([#1227](https://github.com/RomRider/apexcharts-card/pull/1227)) ([0abcdef](https://github.com/RomRider/apexcharts-card/commit/0abcdef0123456789))\n\n  Give your charts the look of Home Assistant.\n\n  A tap hides a series.\n',
     );
     expect(md).toContain(
-      '* **brush:** the brush stays inside the card ([#1223](https://github.com/RomRider/apexcharts-card/issues/1223)) ([1abcdef](https://github.com/RomRider/apexcharts-card/commit/1abcdef0123456789))\n',
+      '* **brush:** the brush stays inside the card ([#1223](https://github.com/RomRider/apexcharts-card/pull/1223)) ([1abcdef](https://github.com/RomRider/apexcharts-card/commit/1abcdef0123456789))\n',
     );
     expect(md).not.toContain('Details for developers');
   });
@@ -62,9 +62,16 @@ describe('release notes', () => {
       ['fix(main): the texts are translated (#1281)', 'fix: a fork fix\n\nFixes #7', 'docs(sync): the CI fixes of #1154 in the log'],
       'https://github.com/tvcsantos/echarts-card.git',
     );
-    expect(md).toContain('[RomRider/apexcharts-card#1281](https://github.com/RomRider/apexcharts-card/issues/1281)');
+    expect(md).toContain('[RomRider/apexcharts-card#1281](https://github.com/RomRider/apexcharts-card/pull/1281)');
     expect(md).toContain('the CI fixes of [RomRider/apexcharts-card#1154](https://github.com/RomRider/apexcharts-card/issues/1154)');
     expect(md).toContain('[#7](https://github.com/tvcsantos/echarts-card/issues/7)');
     expect(md).not.toContain('echarts-card/issues/1');
+  });
+
+  it('links the pull request at the end of a title to /pull/, and the issues to /issues/', async () => {
+    const md = await notes(['fix(sync): no more freeze (#1241) (#1242)\n\nCloses #1240']);
+    const url = 'https://github.com/RomRider/apexcharts-card';
+    expect(md).toContain(`no more freeze ([#1241](${url}/issues/1241)) ([#1242](${url}/pull/1242)) (`);
+    expect(md).toContain(`closes [#1240](${url}/issues/1240)`);
   });
 });

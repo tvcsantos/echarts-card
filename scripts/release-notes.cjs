@@ -85,6 +85,8 @@ function finalizeContext(context) {
       const note = releaseNote([commit.body, commit.footer].filter(Boolean).join('\n\n'));
       if (note) commit.releaseNote = note.replace(/^(?=.)/gm, '  ');
       upstreamLinks(commit, context);
+      // The preset links every number to /issues/: the one a squash merge adds at the end of the title is the pull request
+      commit.subject = commit.subject?.replace(/\/issues\/(\d+\)\))$/, '/pull/$1');
     }
   }
   return context;
