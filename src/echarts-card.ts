@@ -244,6 +244,10 @@ function historyMinMax(graph: GraphEntry | undefined): MinMax {
 // Purges the history cache as the card loads; the series wait for it before reading the cache
 historyCache();
 
+// How long a card out of the page keeps its chart. Home Assistant takes its cards out and puts them back in when the
+// number of columns changes (screen rotated, sidebar opened), over a few frames on a slow device
+const MOVE_TIME = 100;
+
 // `EVAL:` is deprecated: said once per page, not on each edit of the config
 let evalWarned = false;
 
@@ -300,6 +304,12 @@ class ChartsCard extends LitElement {
   private _statisticLookupFailed?: number;
 
   private _interval?: number;
+
+  // While the card is out of the page, until it has really left: see MOVE_TIME
+  private _leaving?: ReturnType<typeof setTimeout>;
+
+  // An update ended while the card was out of the page
+  private _drawnAway = false;
 
   private _intervalTimeout?: ReturnType<typeof setInterval>;
   private _intervalLength?: number;
@@ -535,27 +545,38 @@ class ChartsCard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
-    this._leaveCommands = joinCommands(() => this._seriesChart());
-    if (this._config && this._hass && !this._loaded) {
-      this._initialLoad();
-    } else if (this._config && this._hass && this._chart && !this._config.update_interval) {
-      window.requestAnimationFrame(() => {
-        this._updateOnInterval();
-      });
-    }
-    if (this._chart) {
-      this._observeResize();
-    }
+    const moved = this._movedBack();
+    if (!moved) this._leaveCommands = joinCommands(() => this._seriesChart());
+    const ready = !!this._config && !!this._hass;
+    if (ready && !this._loaded) this._initialLoad();
     if (this._sourceHass) this._followEnergy(this._sourceHass);
-    if (this._config?.update_interval) {
-      window.requestAnimationFrame(() => {
-        this._updateOnInterval();
-      });
+    if (!moved && (this._config?.update_interval || (ready && this._loaded && this._chart))) {
+      window.requestAnimationFrame(() => this._updateOnInterval());
     }
-    this._restartInterval();
+    this._restartInterval(moved);
   }
 
   disconnectedCallback() {
+    super.disconnectedCallback();
+    this._leaving = setTimeout(() => this._leave(), MOVE_TIME);
+  }
+
+  // Whether the card is back in the page with its chart still there: it goes on as if it had not left
+  private _movedBack(): boolean {
+    if (!this._leaving) return false;
+    clearTimeout(this._leaving);
+    this._leaving = undefined;
+    // The colors of the theme can't be read out of the page: an update that ended there is drawn again
+    if (this._drawnAway && this._chart && !this._updating && !this._swap) {
+      this._updating = true;
+      this._updateData('loaded');
+    }
+    this._drawnAway = false;
+    return true;
+  }
+
+  private _leave(): void {
+    this._leaving = undefined;
     this._cardObserver?.disconnect();
     this._observedCard = undefined;
     this._leaveCommands?.();
@@ -564,11 +585,11 @@ class ChartsCard extends LitElement {
     this._energyUnsub = undefined;
     this._energyKey = undefined;
     this._updating = false;
+    this._drawnAway = false;
     // ECharts keeps every chart in a global registry until it is disposed, so a chart left alive here keeps the
     // whole card in memory after HA discards it (dashboard save or navigation). connectedCallback rebuilds it
     // through _initialLoad().
     this._destroyCharts();
-    super.disconnectedCallback();
   }
 
   private _stopInterval(): void {
@@ -2886,6 +2907,8 @@ class ChartsCard extends LitElement {
       if (this._resizeFrame) cancelAnimationFrame(this._resizeFrame);
       this._resizeFrame = requestAnimationFrame(() => {
         this._resizeFrame = undefined;
+        // Out of the page, it has no size
+        if (!this.isConnected) return;
         this._applyHeight(graph);
         this._chart?.resize();
       });
@@ -3149,6 +3172,7 @@ class ChartsCard extends LitElement {
       this._lastSpan = { start, end };
       this._draw(renderData);
       this._drawn = true;
+      if (!this.isConnected) this._drawnAway = true;
     } catch (err) {
       log(err);
     } finally {
