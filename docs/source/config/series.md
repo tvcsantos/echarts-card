@@ -3,7 +3,7 @@
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `entity` | string | | The `entity_id` of the sensor to display. With [`statistics`](statistics.md), it can also be the id of a statistic that has no entity (since v4.0.0). Optional for a `rangeArea` series whose [`range`](../charts/range-area.md#band-from-two-entities-or-attributes) gives both edges an entity (since v4.0.0) |
-| `attribute` | string | | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
+| `attribute` | string | | Instead of retrieving the state, it will retrieve an `attribute` of the entity. |
 | `name` | string or list | | Override the name of the entity. Since v4.0.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `z_index` | number | `0` | Which series is drawn in front of the others: a higher `z_index` in front of a lower one, whatever their `type`. Without it, the series are drawn in the order of `series`, the last one in front. Series with the same `z_index` keep that order. Eg. `z_index: 1` on an area draws it in front of the columns |

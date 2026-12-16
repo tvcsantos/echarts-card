@@ -8,6 +8,7 @@ export interface ChartCardOptionsExternalConfig {
   tooltip_date_format?: ChartCardDateTimeFormat;
   chart_type?: ChartCardChartType;
   update_interval?: string;
+  // Does nothing any more, accepted for the configs that have it
   update_delay?: string;
   all_series_config?: ChartCardAllSeriesExternalConfig;
   graph_span?: string;
