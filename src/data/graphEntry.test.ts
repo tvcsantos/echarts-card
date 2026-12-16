@@ -1248,7 +1248,8 @@ describe('GraphEntry rangeArea from range', () => {
     entry.hass = { ...entry._hass, states: { 'weather.home': entityState } };
     await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
     expect(entry.range).toEqual([[T0, [8, 17]]]);
-    expect(calls.filter((url) => url.includes('weather.home') && !url.includes('no_attributes'))).toHaveLength(2);
+    // Once for both edges, which read the same entity
+    expect(calls.filter((url) => url.includes('weather.home') && !url.includes('no_attributes'))).toHaveLength(1);
   });
 
   it('has no value of its own without an entity: the band still sizes the chart', async () => {

@@ -1098,6 +1098,7 @@ class ChartsCard extends LitElement {
       (this._graphs ?? []).map((graph, index) => {
         if (!graph) return undefined;
         graph.cache = caching;
+        graph.keepStatistics = !this._config?.update_interval;
         const [from, to] = this._seriesWindow(index, start, end).map((ts) => new Date(ts));
         return once ? graph.loadOnce(from, to) : graph._updateHistory(from, to);
       }),

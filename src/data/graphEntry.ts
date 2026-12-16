@@ -19,6 +19,8 @@ import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtr
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache } from './history-cache';
+import { sharedRequest } from './shared-request';
+import { statisticsSlot } from './statistics-slot';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
@@ -153,6 +155,12 @@ export default class GraphEntry {
 
   private _cache: boolean;
 
+  // Whether the statistics loaded are kept until Home Assistant can have new ones (see _periodRows)
+  private _keepStatistics = true;
+
+  // The statistics last loaded, by period
+  private _periods = new Map<StatisticsPeriod | undefined, { slot: string; rows: StatisticValue[] }>();
+
   // The browser cache entry last read or written, and when it was last written
   private _cached?: { data: unknown; written: number };
 
@@ -257,6 +265,12 @@ export default class GraphEntry {
   set cache(cache: boolean) {
     this._cache = this._config.statistics ? false : cache;
     this._edges?.forEach((edge) => (edge.cache = cache));
+  }
+
+  /** False to ask for the statistics on every update, for a card that sets its own pace (`update_interval`) */
+  set keepStatistics(keep: boolean) {
+    this._keepStatistics = keep;
+    this._edges?.forEach((edge) => (edge.keepStatistics = keep));
   }
 
   /** The band of a rangeArea series, empty for other series */
@@ -657,13 +671,13 @@ export default class GraphEntry {
           /*
           hack because HA doesn't return anything if skipInitialState is false
           when retrieving for attributes so we retrieve it and we remove it.
+          In a copy: other series may share the answer (see sharedRequest).
           */
-          if ((this._config.attribute || this._config.transform) && skipInitialState) {
-            newHistory[0].shift();
-          }
-          const lastEntry = newHistory[0][newHistory[0].length - 1];
+          const entries =
+            (this._config.attribute || this._config.transform) && skipInitialState ? newHistory[0].slice(1) : newHistory[0];
+          const lastEntry = entries[entries.length - 1];
           if (lastEntry) lastUpdated = new Date(lastEntry.last_updated).getTime();
-          newStateHistory = newHistory[0].map((item) => {
+          newStateHistory = entries.map((item) => {
             let stateParsed: number | null = null;
             [lastNonNull, stateParsed] = this._transformAndFill(this._rawState(item) ?? null, item, lastNonNull);
             return [this._changeTime(item), !Number.isNaN(stateParsed) ? stateParsed : null];
@@ -847,7 +861,8 @@ export default class GraphEntry {
     // large (lists of prices, forecasts) and come with every state. Not `minimal_response`: it drops the entries
     // that repeat the same state, which the lines and `group_by` count.
     if (!this._config.attribute && !this._config.transform) url += '&no_attributes';
-    return this._hass?.callApi('GET', url);
+    const hass = this._hass;
+    return hass && sharedRequest(hass.connection ?? hass, url, () => hass.callApi<HassHistory>('GET', url));
   }
 
   private async _generateData(start: Date, end: Date): Promise<EntityEntryCache> {
@@ -936,13 +951,13 @@ export default class GraphEntry {
     const from = (period: StatisticsPeriod | undefined) => moved(start, period, 2);
     const to = (period: StatisticsPeriod | undefined) => moved(end, period, -2);
     const { period, type, align } = this._config.statistics || {};
-    const rows = await this._fetchStatistics(from(period), to(period), period);
+    const rows = await this._periodRows(from(period), to(period), period);
     const first = rows?.find((row) => row.end > start.getTime())?.start ?? Infinity;
     const line = ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
     this._hourlyBefore = -Infinity;
     this._loadedPeriod = period;
     if (period === '5minute' && (line || this._config.period_picked) && first - start.getTime() >= 5 * 60 * 1000) {
-      const hourly = await this._fetchStatistics(from('hour'), to('hour'), 'hour');
+      const hourly = await this._periodRows(from('hour'), to('hour'), 'hour');
       // The hourly ones in the window go further back: those before it only lead the line in
       const firstHourly = hourly?.find((row) => row.start >= start.getTime());
       if (hourly && firstHourly && firstHourly.end <= first) {
@@ -959,18 +974,37 @@ export default class GraphEntry {
     return rows;
   }
 
+  // The statistics from `start` to `end`: those of the last update when Home Assistant can't have others yet. A state
+  // change updates the chart, but doesn't make new statistics. No rows are asked for again: they may come any time
+  private async _periodRows(
+    start: Date,
+    end: Date,
+    period: StatisticsPeriod | undefined,
+  ): Promise<StatisticValue[] | undefined> {
+    const slot = statisticsSlot(start.getTime(), end.getTime(), Date.now());
+    const kept = this._periods.get(period);
+    if (this._keepStatistics && kept?.slot === slot) return kept.rows;
+    const rows = await this._fetchStatistics(start, end, period);
+    if (rows?.length) this._periods.set(period, { slot, rows });
+    else this._periods.delete(period);
+    return rows;
+  }
+
   private async _fetchStatistics(
     start: Date | undefined,
     end: Date | undefined,
     period: StatisticsPeriod = DEFAULT_STATISTICS_PERIOD,
   ): Promise<StatisticValue[] | undefined> {
-    const statistics = await this._hass?.callWS<Statistics>({
+    const hass = this._hass;
+    const message = {
       type: 'recorder/statistics_during_period',
       start_time: start?.toISOString(),
       end_time: end?.toISOString(),
       statistic_ids: [this._entityID],
       period,
-    });
+    };
+    const statistics =
+      hass && (await sharedRequest(hass.connection ?? hass, JSON.stringify(message), () => hass.callWS<Statistics>(message)));
     if (statistics && this._entityID in statistics) {
       // By day, week or month, HA also returns the period starting right on end_time: it is after the chart
       return statistics[this._entityID].filter((row) => !end || row.start < end.getTime());
