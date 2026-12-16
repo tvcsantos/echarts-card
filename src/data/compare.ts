@@ -114,7 +114,8 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
- * those out of the chart, or charts without a time axis.
+ * those out of the chart, or charts without a time axis. In a stacked chart, each period has its own
+ * stacks, like those of the series (see stackName).
  */
 export function compareSeries(
   config: ChartCardExternalConfig,
@@ -141,6 +142,8 @@ export function compareSeries(
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
       delete copy.compare;
+      // Lines and areas have no groups of their own
+      if (config.stacked) copy.stack_group = `${(serie.type === 'column' && serie.stack_group) || ''} ${offset}`;
       const type = serie.type || DEFAULT_SERIE_TYPE;
       if (type === 'line' || type === 'area') {
         // Each period back fainter, thinner, and dashed, then dotted
