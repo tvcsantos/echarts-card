@@ -43,6 +43,7 @@ import {
   isUsingServerTimezone,
   serverTimeToChartTime,
 } from './utils/utils';
+import { deepEqual } from './utils/deep-equal';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
 import { brushSelection, Span } from './interaction/brush-selection';
@@ -496,7 +497,10 @@ class ChartsCard extends LitElement {
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
     },
-    zoom: (window) => this._zoomTo(window ? [window.min, window.max] : undefined, false),
+    zoom: (window) => {
+      // Not the chart about to be replaced: the new one gets the group's zoom when it joins
+      if (!this._swap) this._zoomTo(window ? [window.min, window.max] : undefined, false);
+    },
   };
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
@@ -1126,10 +1130,14 @@ class ChartsCard extends LitElement {
   }
 
   // Another preset, period or comparison, picked here or in the sync group, or the energy dates
-  private _showPicked(shown: ReturnType<ChartsCard['_shownData']>) {
+  private _showPicked(shown: ReturnType<ChartsCard['_shownData']>, keepZoom = false) {
+    const same = sameWindow(shown, { period: this._rangePeriod, preset: this._rangePreset, shift: this._rangeShift });
+    const spans = (config?: ChartCardConfig) => [config?.graph_span, config?.span];
+    // As in _reloadWindow. A comparison keeps the window, and the zoom into it
+    const moved = !same || !deepEqual(spans(shown.config), spans(this._config));
+    if (moved && !keepZoom) this._syncSend('zoom', undefined);
     if (this._reconfigure(shown)) return;
-    const next = { period: this._rangePeriod, preset: this._rangePreset, shift: this._rangeShift };
-    this._showNew(shown, sameWindow(shown, next) && this._keepLoaded(shown), true);
+    this._showNew(shown, same && this._keepLoaded(shown), true);
   }
 
   // The series that are no longer there stop following their history
@@ -1530,8 +1538,6 @@ class ChartsCard extends LitElement {
   private _pickRange(name: string, period?: CalendarPeriod, sampling?: StatisticsPeriod) {
     const shown = this._shownData();
     if (!this._showRange(name, period, sampling)) return;
-    // A zoom into the old window is gone, on the other cards of the group too
-    if (this._zoomWindow) this._syncSend('zoom', undefined);
     const range = this._syncRange();
     if (range) this._syncSend('range', range);
     this._showPicked(shown);
@@ -1615,7 +1621,8 @@ class ChartsCard extends LitElement {
     }
     this._rangePeriod = energyToday(this._rawConfig, window.period, this._timezone()) ? undefined : window.period;
     this._rangeShift = 0;
-    this._showPicked(shownData);
+    // The first dates are not a pick: a card that comes later leaves the zoom of its sync group
+    this._showPicked(shownData, !shown);
   }
 
   // The language of the card's texts (see localize)
@@ -1666,8 +1673,9 @@ class ChartsCard extends LitElement {
 
   // The window moved: its data again
   private _reloadWindow() {
-    // A zoom into the old window would stay there, without data: reset, on the other cards of the group too
-    if (this._zoomWindow) this._syncSend('zoom', undefined);
+    // A zoom into the old window would stay there, without data: reset, on the other cards of the group too. Also from a
+    // range bar, which has no zoom of its own
+    this._syncSend('zoom', undefined);
     this._zoomWindow = undefined;
     // The brush selection starts again at the end of the new window
     this._brushRange = undefined;
