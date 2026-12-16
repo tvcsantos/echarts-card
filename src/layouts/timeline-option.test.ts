@@ -4,7 +4,7 @@ import echarts from '../card/echarts';
 import { buildChartOption, ChartRenderData, timelineHeight } from './chart-options';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { seriesShowWithDefaults } from '../utils/utils';
-import { StateColors, timelineSeries, toSegments, TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT } from '../series/timeline';
+import { StateColors, timelineRowEnd, timelineSeries, toSegments, TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT } from '../series/timeline';
 
 const H = 3600e3;
 const START = new Date(2026, 11, 7, 0, 0, 0, 0).getTime();
@@ -114,5 +114,71 @@ describe('timeline chart', () => {
     const { getLegendItems } = await import('./chart-options');
     const config = makeConfig([{}]);
     expect(getLegendItems(config, undefined, renderData(config))).toEqual([]);
+  });
+
+  it('combines history and data_generator rows with future timestamps, state_map colors, labels, and tooltips', () => {
+    const now = START + 12 * H;
+    const config = makeConfig([
+      {
+        name: 'History',
+        state_map: { on: { color: '#11aa22', label: 'Active' } },
+        show: { datalabels: true } as ChartCardSeriesConfig['show'],
+      },
+      {
+        name: 'Forecast',
+        data_generator: 'return [];',
+        extend_to: 'end',
+        state_map: { sunny: { color: '#ffaa00', label: 'Sunny' }, cloudy: { color: '#8899aa', label: 'Cloudy' } },
+        show: { datalabels: true } as ChartCardSeriesConfig['show'],
+      },
+    ]);
+    const colors = new StateColors(
+      ['#ff0000', '#00ff00', '#0000ff'],
+      config.series.map((serie) => serie.state_map),
+    );
+    const historyStates: [number, string | null][] = [
+      [START, 'on'],
+      [START + 6 * H, 'off'],
+    ];
+    const generatedStates: [number, string | null][] = [
+      [START + 10 * H, 'sunny'],
+      [START + 16 * H, 'cloudy'],
+    ];
+    const rows = [
+      {
+        name: 'History',
+        segments: toSegments(historyStates, START, timelineRowEnd('now', START + 6 * H, now, END)),
+        stateMap: config.series[0].state_map,
+      },
+      {
+        name: 'Forecast',
+        segments: toSegments(generatedStates, START, timelineRowEnd('end', START + 16 * H, now, END)),
+        stateMap: config.series[1].state_map,
+      },
+    ];
+    const data: ChartRenderData = {
+      ...renderData(config),
+      now: { x: now, color: '#ff9800' },
+      timeline: timelineSeries(rows, colors),
+    };
+    const option = buildChartOption(config, makeHass(config), undefined, data);
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: timelineHeight(config) });
+    try {
+      chart.setOption({ ...option, animation: false });
+      const svg = chart.renderToSVGString();
+      expect(svg).toContain('fill="#11aa22"');
+      expect(svg).toContain('fill="#ffaa00"');
+      expect(svg).toContain('fill="#8899aa"');
+      expect(svg).toContain('>Active<');
+      expect(svg).toContain('>Sunny<');
+      expect(svg).toContain('>Cloudy<');
+    } finally {
+      chart.dispose();
+    }
+    const formatter = option.tooltip.formatter as (params: { seriesId: string; dataIndex: number }) => string;
+    const forecastTooltip = formatter({ seriesId: 'timeline', dataIndex: 3 });
+    expect(forecastTooltip).toContain('Forecast');
+    expect(forecastTooltip).toContain('Cloudy');
+    expect(forecastTooltip).toContain('#8899aa');
   });
 });

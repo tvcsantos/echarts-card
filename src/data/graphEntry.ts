@@ -780,6 +780,20 @@ export default class GraphEntry {
 
   // Timeline series: the raw states as text, cached like the numeric history.
   private async _fetchStates(start: Date, end: Date): Promise<boolean> {
+    if (this._config.data_generator) {
+      const generated = await this._generateData(start, end);
+      const data: unknown[] = Array.isArray(generated?.data) ? generated.data : [];
+      const points: StatePoint[] = data
+        .filter((item): item is [number | string | Date, unknown] => Array.isArray(item) && item.length >= 2)
+        .map(([time, value]): StatePoint => {
+          const timestamp = typeof time === 'number' ? time : new Date(time).getTime();
+          return [timestamp, timelineState(value)];
+        })
+        .filter(([time]) => !Number.isNaN(time))
+        .sort((a, b) => a[0] - b[0]);
+      this._states = points.length > 0 ? points : undefined;
+      return points.length > 0;
+    }
     const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
     const usable = cached?.span === this._graphSpan ? cached : undefined;
     const resumed = resumeStateCache(usable?.data, start.getTime(), usable?.last_updated);

@@ -181,7 +181,7 @@ export function timelineSeries(
   }));
 }
 
-const UNSUPPORTED_SERIES_OPTIONS = ['statistics', 'data_generator', 'color_threshold', 'type', 'invert'];
+const UNSUPPORTED_SERIES_OPTIONS = ['statistics', 'color_threshold', 'type', 'invert'];
 
 /** Why a `chart_type: timeline` config can't be drawn, or undefined when it can. */
 export function timelineConfigError(config: ChartCardExternalConfig): string | undefined {
@@ -201,8 +201,9 @@ export function timelineConfigError(config: ChartCardExternalConfig): string | u
 }
 
 /**
- * Where the last state of a row ends: now (the default, never past the end of the chart),
- * the end of the chart, or its own change with extend_to: false (it is then not drawn).
+ * Where the last state of a row ends: now (the default, never past the end of the chart;
+ * future changes are not clipped at now and stop at the last change), the end of the chart,
+ * or its own change with extend_to: false (it is then not drawn).
  */
 export function timelineRowEnd(
   extendTo: 'end' | 'now' | false | undefined,
@@ -210,9 +211,9 @@ export function timelineRowEnd(
   now: number,
   end: number,
 ): number {
-  if (extendTo === false) return lastChange;
+  if (extendTo === false) return Math.min(lastChange, end);
   if (extendTo === 'end') return end;
-  return Math.min(now, end);
+  return Math.min(Math.max(lastChange, now), end);
 }
 
 // Default height of a timeline: a row per series, and room for the time axis

@@ -591,6 +591,36 @@ describe('GraphEntry timeline states', () => {
     await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
     expect(entry.lastStateText).toBe('on');
   });
+
+  it('populates states from data_generator with string states, gaps, and future timestamps', async () => {
+    const future = Date.now() + 2 * HOUR;
+    const points = [
+      [future + HOUR, 'partlycloudy'],
+      [T0, 'sunny'],
+      [T0 + HOUR, null],
+      [future, 'cloudy'],
+    ];
+    const { entry, calls } = timelineEntry({
+      data_generator: `return ${JSON.stringify(points)};`,
+    });
+    expect(await entry._updateHistory(new Date(T0), new Date(future + 2 * HOUR))).toBe(true);
+    expect(calls).toHaveLength(0);
+    expect(entry.states).toEqual([
+      [T0, 'sunny'],
+      [T0 + HOUR, null],
+      [future, 'cloudy'],
+      [future + HOUR, 'partlycloudy'],
+    ]);
+    expect(entry.lastStateText).toBe('partlycloudy');
+    expect(entry.history).toEqual([]);
+  });
+
+  it('returns false and clears states when data_generator returns no points', async () => {
+    const { entry } = timelineEntry({ data_generator: 'return [];' });
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(false);
+    expect(entry.states).toEqual([]);
+    expect(entry.lastStateText).toBeNull();
+  });
 });
 
 describe('GraphEntry statistics with missing periods', () => {

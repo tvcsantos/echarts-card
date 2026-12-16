@@ -381,6 +381,7 @@ describe('timelineConfigError', () => {
           {
             attribute: 'hvac_action',
             transform: 'return x;',
+            data_generator: 'return [];',
             state_map: { on: { color: 'red' } },
             extend_to: 'now',
             offset: '-1d',
@@ -398,7 +399,6 @@ describe('timelineConfigError', () => {
   it.each([
     [{ group_by: { func: 'avg' } }, 'series[0].group_by'],
     [{ statistics: {} }, 'series[0].statistics'],
-    [{ data_generator: 'return [];' }, 'series[0].data_generator'],
     [{ color_threshold: [{ value: 0, color: 'red' }] }, 'series[0].color_threshold'],
     [{ type: 'column' }, 'series[0].type'],
     [{ invert: true }, 'series[0].invert'],
@@ -445,6 +445,16 @@ describe('timelineRowEnd', () => {
 
   it('ends now by default', () => {
     expect(timelineRowEnd(undefined, last, now, end)).toBe(now);
+  });
+
+  it('does not clip future changes at now, and respects extend_to: end and extend_to: false', () => {
+    const future = 8 * H;
+    expect(timelineRowEnd('now', future, now, end)).toBe(future);
+    expect(timelineRowEnd(undefined, future, now, end)).toBe(future);
+    expect(timelineRowEnd('end', future, now, end)).toBe(end);
+    expect(timelineRowEnd(false, future, now, end)).toBe(future);
+    expect(timelineRowEnd('now', 12 * H, now, end)).toBe(end);
+    expect(timelineRowEnd(false, 12 * H, now, end)).toBe(end);
   });
 });
 
