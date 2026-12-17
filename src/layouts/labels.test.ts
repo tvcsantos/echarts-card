@@ -165,3 +165,66 @@ describe('legend value', () => {
     expect(series.find((serie: any) => serie.id === 'center-label').detail.formatter()).toBe('42.3%');
   });
 });
+
+// The values of a series that has states show as these states (RomRider/apexcharts-card#1386)
+describe('values of a series with states', () => {
+  const show = { in_legend: true, legend_value: true, datalabels: true };
+  const boiler: Serie = { show, state_map: { on: { label: 'Burning' } } };
+  const points: EntityCachePoints = [
+    [START, 0],
+    [START + H, 1],
+  ];
+  const withStates = (hasStates = true, at = points) => ({ ...renderData([at]), hasStates: [hasStates] });
+  // The tooltip reads the value of the series at the hovered time: off at START, on an hour later
+  const tooltip = (x: number, hasStates = true) =>
+    buildChartOption(makeConfig([boiler]), hass, undefined, withStates(hasStates)).tooltip.formatter([
+      { seriesId: 'main-0', value: [x, null] },
+    ]);
+
+  it('show their state in the tooltip, without the unit', () => {
+    expect(tooltip(START + H)).toContain('>Burning</strong>');
+    // No Home Assistant formatter in this hass: the state as it is
+    expect(tooltip(START)).toContain('>off</strong>');
+    expect(tooltip(START + H)).not.toContain('kWh');
+    expect(tooltip(START + H, false)).toContain('>1 kWh</strong>');
+  });
+
+  it('show their state in the legend', () => {
+    const legend = (data: ChartRenderData) =>
+      getLegendItems(makeConfig([boiler]), hass, data).map(({ displayName, value }) => [displayName, value]);
+    expect(legend(withStates())).toEqual([['Energy', 'Burning']]);
+    expect(legend(withStates(false))).toEqual([['Energy', '1 kWh']]);
+  });
+
+  it('show their state in the data labels', () => {
+    const label = (hasStates: boolean) =>
+      buildChartOption(makeConfig([boiler]), hass, undefined, withStates(hasStates)).series[0].label;
+    expect(label(true).formatter({ value: [START + H, 1] })).toBe('Burning');
+    expect(label(true).formatter({ value: [START, 0] })).toBe('off');
+    expect(label(false).formatter({ value: [START + H, 1] })).toBe('1');
+  });
+
+  // A heater drawn up to the temperature while it is on: its state, not the temperature (RomRider/apexcharts-card#1390)
+  it("show the state of a band's series in the tooltip, also where the band isn't drawn", () => {
+    const heater: Serie = { type: 'rangeArea', state_map: { on: { label: 'Heating' }, off: { label: 'Idle' } } };
+    const tooltipAt = (ranges: unknown[], x: number) =>
+      buildChartOption(makeConfig([heater]), hass, undefined, {
+        ...renderData([[]]),
+        ranges: [ranges],
+        hasStates: [true],
+      } as ChartRenderData).tooltip.formatter([{ seriesId: 'main-0', value: [x, null] }]);
+    const on = [
+      [START, [18, 21], 1],
+      [START + H, [null, null], 0],
+    ];
+    expect(tooltipAt(on, START)).toContain('>Heating</strong>');
+    expect(tooltipAt(on, START)).not.toContain('–');
+    expect(tooltipAt(on, START + H)).toContain('>Idle</strong>');
+    // Before its first state: nothing to show
+    const unknown = [
+      [START, [null, null], null],
+      [START + H, [18, 21], 1],
+    ];
+    expect(tooltipAt(unknown, START)).toBe('');
+  });
+});

@@ -125,6 +125,8 @@ Newest first.
   `max` keep every state on it. An axis whose `echarts_config` has its own `axisLabel.formatter` keeps its numbers, as
   one with its own `labels.formatter` upstream. ApexCharts' `showDuplicates` has no counterpart: ECharts shows a label
   each time it is drawn. The tests of ApexCharts' y-axis options are written for the formatter.
+- **The tests of the tooltip, the legend and the data labels (#1387, #1390):** in `src/layouts/labels.test.ts` and
+  `src/layouts/tooltip-points.test.ts`, for the fork's options instead of ApexCharts' formatters.
 - **Bands up to the top or the bottom (#1390):** without a `yaxis`, the card sets the range of the axis as with
   `force_nice_scale: true`, at the `min` and `max` of `echarts_config.yAxis` when they are numbers, instead of
   ApexCharts' `forceNiceScale`. `inverse: true` swaps the top and the bottom, like `reversed` upstream. A card with

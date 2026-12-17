@@ -93,4 +93,22 @@ describe('hoveredPoints', () => {
     ]);
     expect(listed(both, data, names, H)).toEqual([{ index: 1, j: 1 }]);
   });
+
+  // A band drawn only while its series is on carries the value of its series (RomRider/apexcharts-card#1390)
+  it('lists a band where it is not drawn but its series has a value, not before its first state', () => {
+    const band = makeConfig(['rangeArea']);
+    const data = makeData({
+      series: [[]],
+      ranges: [
+        [
+          [0, [null, null], null],
+          [H, [1, 2], 1],
+          [2 * H, [null, null], 0],
+        ] as never,
+      ],
+    });
+    expect(listed(band, data, ['Band'], 0)).toEqual([]);
+    expect(listed(band, data, ['Band'], H)).toEqual([{ index: 0, j: 1 }]);
+    expect(listed(band, data, ['Band'], 2 * H)).toEqual([{ index: 0, j: 2 }]);
+  });
 });
