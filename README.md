@@ -37,9 +37,9 @@ It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/m
 
 ## Installation
 
-[![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
+[![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
 
-Open the card in your Home Assistant instance and install it from the Home Assistant Marketplace or [HACS](https://hacs.xyz/). If prompted, add `https://github.com/tvcsantos/echarts-card` as a custom repository in the **Dashboard** category.
+Open the card in your Home Assistant instance and install it from the Home Assistant [Marketplace](https://www.home-assistant.io/integrations/marketplace/) (**Settings** > **Marketplace**). On Home Assistant 2026.10 or older, use [HACS](https://hacs.xyz/) instead. If prompted, add `https://github.com/tvcsantos/echarts-card` as a custom repository in the **Dashboard** category.
 <!-- ha-marketplace:exclude-start -->
 For a manual install, see the [installation guide](https://tvcsantos.github.io/echarts-card/stable/installation/).
 <!-- ha-marketplace:exclude-end -->
