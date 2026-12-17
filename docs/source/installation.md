@@ -1,10 +1,11 @@
 # Installation
 
-## Home Assistant Marketplace or HACS
+## Home Assistant Marketplace (recommended)
 
-Open the card in your Home Assistant instance and install it. If prompted, add it as a custom repository in the **Dashboard** category.
+Open the card in your Home Assistant instance and install it from the [Marketplace](https://www.home-assistant.io/integrations/marketplace/), under **Settings** > **Marketplace**. If prompted, add it as a custom repository in the **Dashboard** category.
+<small>_The Marketplace is built into Home Assistant since 2026.11. On older versions, install the card from [HACS](https://hacs.xyz/) instead._</small>
 
-[![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
+[![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
 
 You can also add `https://github.com/tvcsantos/echarts-card` through **Custom repositories** in the Marketplace or HACS. After installation, reload your dashboard and use `type: custom:echarts-card` in your card configuration.
 
