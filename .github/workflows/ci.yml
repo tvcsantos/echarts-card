@@ -75,4 +75,4 @@ jobs:
       - name: Install the browser
         run: npx playwright install --with-deps chromium
       - name: Run the browser tests
-        run: npx playwright test behaviour curve highlight --project=chromium
+        run: npx playwright test behaviour curve highlight demo --project=chromium
