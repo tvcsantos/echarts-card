@@ -12,7 +12,6 @@
 ![GitHub Activity](https://img.shields.io/github/commit-activity/y/tvcsantos/echarts-card.svg?label=commits)
 [![Stable](https://img.shields.io/github/release/tvcsantos/echarts-card.svg)](https://github.com/tvcsantos/echarts-card/releases/latest)
 [![Beta](https://img.shields.io/github/package-json/v/tvcsantos/echarts-card/dev?label=release%40dev)](https://github.com/tvcsantos/echarts-card/releases)
-[![Discussions](https://img.shields.io/github/discussions/tvcsantos/echarts-card?label=discussions)](https://github.com/tvcsantos/echarts-card/discussions)
 
 # ECharts Card
 
