@@ -179,6 +179,11 @@ describe('statLines, the lines chart_stats draws', () => {
   it('draws an inverted series below 0, still labelled with its own value', () => {
     expect(statLines(['avg'], [12], format, true)).toEqual([{ y: -12, text: '⌀ 12 W' }]);
   });
+
+  it('formats each value as its stat', () => {
+    const byStat = (value: number, stat: string) => `${stat}=${value}`;
+    expect(statLines(['min', 'avg'], [0, 0.4], byStat).map((line) => line.text)).toEqual(['↓ min=0', '⌀ avg=0.4']);
+  });
 });
 
 describe('statColor, show.header_stats_color', () => {
