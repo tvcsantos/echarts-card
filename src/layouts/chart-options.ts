@@ -138,6 +138,8 @@ export interface ChartRenderData {
    * show as these states (RomRider/apexcharts-card#1386)
    */
   hasStates?: (boolean | undefined)[];
+  /** whether a series draws its states on its y-axis, indexed like `config.series`: not a band, drawn at its edges */
+  drawsStates?: boolean[];
 }
 
 /** A row of a timeline: its name in the chart, and its bars */
@@ -900,6 +902,12 @@ function buildTimeseriesOption(
           html,
         });
         if (serie.type === 'rangeArea') {
+          // A band drawn while its series is on: the value of its series, a state
+          const own = bandValue(point);
+          if (own !== undefined && own !== null) {
+            const label = valueLabel(own, serie, data.hasStates?.[serie.index], hass);
+            return row(own, label ?? formatSerieValue(config, hass, serie, index, own), point);
+          }
           const band = point[1] as [number, number];
           const value = serie.invert ? [-band[0], -band[1]] : [band[0], band[1]];
           return row(value, formatRange(config, hass, serie, index, [band[0], band[1]]), point);
@@ -1322,7 +1330,7 @@ function buildYAxes(
     the states drawn at a tick name it, the other ticks are empty. Unless its echarts_config writes its own labels.
   */
   const axisSeries = (axis: number) => config.series_in_graph.filter((_, index) => (data.seriesYAxisIndex[index] ?? 0) === axis);
-  const hasStates = (serie: { index: number }) => data.hasStates?.[serie.index];
+  const hasStates = (serie: { index: number }) => data.drawsStates?.[serie.index];
   const stateAxis = (axis: number, own: unknown, formatter: (value: number) => string) => {
     const range = ownAxisLabels(own) ? undefined : axisStateRange(axisSeries(axis), hasStates);
     if (!range) return { formatter };
@@ -2012,8 +2020,13 @@ export function hoveredPoints(
     if (j < 0 || Math.abs(points[j][0] - time) > tooltipReach(serie.type, points)) return [];
     const value = points[j][1];
     const empty = Array.isArray(value) ? value.some((v) => v === null) : value === null || value === undefined;
-    return empty ? [] : [{ index, j, point: points[j] }];
+    return empty && (bandValue(points[j]) ?? null) === null ? [] : [{ index, j, point: points[j] }];
   });
+}
+
+// The value of its series a band carries where it is only drawn while that series is on (see band-edges.ts)
+function bandValue(point: unknown): number | null | undefined {
+  return Array.isArray(point) && Array.isArray(point[1]) && point.length > 2 ? (point[2] as number | null) : undefined;
 }
 
 // A data_generator point given as an object, `{ x, y, fillColor }` (ApexCharts' format): its own color, for a column or
