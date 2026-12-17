@@ -36,6 +36,7 @@ import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
+import { axisStateLabel, axisStateRange, ownAxisLabels, valueLabel, withStateLabels } from '../series/state-values';
 import {
   MODERN_AREA_OPACITY,
   MODERN_BAR_RADIUS,
@@ -132,6 +133,11 @@ export interface ChartRenderData {
   timeline?: TimelineRowData[];
   /** the ticks of a y-axis of the chart, as ECharts placed them: read when it draws their labels */
   yAxisTicks?: (axis: number) => number[] | undefined;
+  /**
+   * whether a series met states that aren't numbers (on, off, a state_map's), indexed like `config.series`: its values
+   * show as these states (RomRider/apexcharts-card#1386)
+   */
+  hasStates?: (boolean | undefined)[];
 }
 
 /** A row of a timeline: its name in the chart, and its bars */
@@ -375,8 +381,11 @@ function legendValue(
   // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true` for a
   // rangeArea series, whose chart data is only its band. That value was never inverted.
   const state = data.legendStates?.[serie.index];
+  // A state, without the unit (RomRider/apexcharts-card#1386)
+  const label = (value: number) => valueLabel(value, serie, data.hasStates?.[serie.index], hass);
   if (state !== undefined) {
     if (state === null) return withUnit(serie, NO_VALUE, uom);
+    if (label(state) !== undefined) return label(state) as string;
     if (serie.show.as_duration) return prettyPrintTime(state, serie.show.as_duration);
     return withUnit(serie, myFormatNumber(state, hass?.locale, serie.float_precision) || '', uom);
   }
@@ -389,6 +398,7 @@ function legendValue(
   if (value === undefined || value === null) {
     return withUnit(serie, NO_VALUE, uom);
   }
+  if (typeof value === 'number' && label(value) !== undefined) return label(value) as string;
   if (serie.show.as_duration) {
     return prettyPrintTime(value, serie.show.as_duration);
   }
@@ -690,6 +700,7 @@ function buildTimeseriesOption(
       yAxisIndex,
       brush: false,
       totals: totals[index],
+      hasStates: data.hasStates?.[serie.index],
       markPoints: alignEdgeLabels(data.markPoints[index], data.xMin, data.xMax),
       statLines: data.statLines?.[index],
       theme,
@@ -902,7 +913,9 @@ function buildTimeseriesOption(
         }
         let value = point[1] as number;
         if (serie.invert && value) value = -value;
-        return row(value, formatSerieValue(config, hass, serie, index, value), point);
+        // A state, without the unit (RomRider/apexcharts-card#1386)
+        const label = valueLabel(value, serie, data.hasStates?.[serie.index], hass);
+        return row(value, label ?? formatSerieValue(config, hass, serie, index, value), point);
       });
       // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
       const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex].show.in_tooltip !== false);
@@ -1057,6 +1070,8 @@ interface SerieBuildOptions {
   yAxisIndex: number;
   brush: boolean;
   totals?: Map<number, number>;
+  /** whether the series met states: its data labels show them (RomRider/apexcharts-card#1386) */
+  hasStates?: boolean;
   markPoints?: any[];
   statLines?: StatLine[];
   theme: ChartTheme;
@@ -1222,7 +1237,8 @@ function buildTimeseriesSerie(
           }
           if (value === null || value === undefined) return '';
           if (serie.invert && value) value = -value;
-          return myFormatNumber(value, hass?.locale, serie.float_precision) || '';
+          const label = valueLabel(value, serie, opts.hasStates, hass);
+          return label ?? (myFormatNumber(value, hass?.locale, serie.float_precision) || '');
         },
       };
       s.labelLayout = { hideOverlap: true };
@@ -1301,17 +1317,35 @@ function buildYAxes(
       return myFormatNumber(value, hass?.locale, ticks ? tickDecimals(ticks, base) : base) || '';
     };
   };
+  /*
+    An axis whose series all draw states (RomRider/apexcharts-card#1386) shows them, from the lowest to the highest:
+    the states drawn at a tick name it, the other ticks are empty. Unless its echarts_config writes its own labels.
+  */
+  const axisSeries = (axis: number) => config.series_in_graph.filter((_, index) => (data.seriesYAxisIndex[index] ?? 0) === axis);
+  const hasStates = (serie: { index: number }) => data.hasStates?.[serie.index];
+  const stateAxis = (axis: number, own: unknown, formatter: (value: number) => string) => {
+    const range = ownAxisLabels(own) ? undefined : axisStateRange(axisSeries(axis), hasStates);
+    if (!range) return { formatter };
+    return {
+      formatter: withStateLabels(formatter, (value) => axisStateLabel(axisSeries(axis), value, hasStates, hass)),
+      // Every state, also those the chart doesn't show: ECharts gives a function the range of the data
+      min: (extent: { min: number }) => Math.min(extent.min, range[0]),
+      max: (extent: { max: number }) => Math.max(extent.max, range[1]),
+    };
+  };
   if (!config.yaxis) {
+    const states = stateAxis(0, config.echarts_config?.yAxis, autoFormatter(0));
     return [
       {
         type: 'value',
         gridIndex: 0,
         show: !minimal,
         scale: !hasColumn,
+        ...(states.min ? { min: states.min, max: states.max } : {}),
         axisLabel: {
           ...axisLabelStyle(config, data.theme),
           hideOverlap: true,
-          formatter: autoFormatter(0),
+          formatter: states.formatter,
         },
         axisLine: { show: false },
         splitLine: { show: !minimal, lineStyle: { type: splitLineType, color: splitLineColor } },
@@ -1324,6 +1358,11 @@ function buildYAxes(
     const offset = sideCount[position] * MULTI_YAXIS_OFFSET;
     sideCount[position] += 1;
     const minMax = data.yAxisMinMax?.[index];
+    const states = stateAxis(
+      index,
+      yaxis.echarts_config,
+      yaxis.decimals === undefined ? autoFormatter(index) : labelFormatter(yaxis.decimals),
+    );
     const axis: any = {
       type: 'value',
       gridIndex: 0,
@@ -1333,14 +1372,14 @@ function buildYAxes(
       show: minimal ? false : (yaxis.show === undefined ? true : yaxis.show) && data.seriesYAxisIndex.includes(index),
       scale: !hasColumn,
       // null (and not undefined) so that a previous value is cleared when the option is merged
-      min: minMax?.min ?? null,
-      max: minMax?.max ?? null,
+      min: minMax?.min ?? states.min ?? null,
+      max: minMax?.max ?? states.max ?? null,
       ...(yaxis.force_nice_scale ? { interval: minMax?.interval ?? null } : {}),
       ...(yaxis.decimals === undefined ? {} : { minInterval: minInterval(yaxis.decimals) }),
       axisLabel: {
         ...axisLabelStyle(config, data.theme),
         hideOverlap: true,
-        formatter: yaxis.decimals === undefined ? autoFormatter(index) : labelFormatter(yaxis.decimals),
+        formatter: states.formatter,
       },
       axisLine: { show: !modern && (config.yaxis?.length || 0) > 1, lineStyle: { color: axisLineColor } },
       splitLine: { show: !minimal && index === 0, lineStyle: { type: splitLineType, color: splitLineColor } },

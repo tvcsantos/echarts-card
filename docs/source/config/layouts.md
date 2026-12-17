@@ -19,8 +19,6 @@ A layout changes the look of the chart. You can still change anything with `echa
       - entity: sensor.temperature
         yaxis_id: temperature
       - entity: binary_sensor.dark_outside
-        # on and off are not numbers: without this, there is nothing to draw
-        transform: "return x === 'on' ? 1 : 0;"
         type: area
         fade: false
         opacity: 0.2

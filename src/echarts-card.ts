@@ -159,6 +159,7 @@ import { headerShowsDots } from './layouts/modern';
 import { gestureAction, HIDE_SERIES, ISOLATE_SERIES, SHOW_SERIES, TOGGLE_SERIES } from './series/series-toggle';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
+import { statShowsState, stateFormatter, valueLabel, withStateRange } from './series/state-values';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
 import { NearScreen } from './card/near-screen';
@@ -173,6 +174,7 @@ import {
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
+  HeaderStat,
   StatisticsPeriod,
 } from './types/types-config';
 import exportedTypeSuite from './types/types-config-ti';
@@ -808,7 +810,7 @@ class ChartsCard extends LitElement {
         // A new state gives no new statistics: see _followStatistics. The legend may still show it
         if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
         if (serie.show.in_header === 'raw') {
-          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
+          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision, serie.state_map);
           rawHeaderStatesUpdated = true;
         }
       }
@@ -2432,18 +2434,23 @@ class ChartsCard extends LitElement {
         >
       </div>`;
     }
+    // A state shows as its text, without the unit (RomRider/apexcharts-card#1386)
+    const label = valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
+    const unit = label === undefined && !serie.show.as_duration;
     return html`<div id="state__value">
-      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+      ${unit && serie.show.unit === 'before_value'
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}
       <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-        >${this._headerState?.[index] === 0
+        >${label !== undefined
+          ? label
+          : this._headerState?.[index] === 0
           ? 0
           : serie.show.as_duration
           ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
           : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
       >
-      ${!serie.show.as_duration && serie.show.unit === true
+      ${unit && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}${withCompare ? this._renderCompareChange(serie) : ''}
     </div>`;
@@ -2569,9 +2576,15 @@ class ChartsCard extends LitElement {
       text =
         stat === 'diff_pct'
           ? `${sign}${this._computeLastState(value, serie.index)}%`
-          : `${sign}${this._formatStat(serie, value, serie.index)}`;
+          : `${sign}${this._statText(serie, stat as HeaderStat, value)}`;
     }
     return html`<span class="stat__value" style="color: ${color || 'inherit'}">${text}</span>`;
+  }
+
+  // A stat of the series' values shows as a state when it is one (RomRider/apexcharts-card#1386)
+  private _statText(serie: ChartCardSeriesConfig, stat: HeaderStat, value: number): string | number | null {
+    const hasStates = statShowsState(stat) && this._graphs?.[serie.index]?.hasStates;
+    return valueLabel(value, serie, hasStates, this._hass) ?? this._formatStat(serie, value, serie.index);
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
@@ -3127,6 +3140,7 @@ class ChartsCard extends LitElement {
       const theme = this._getTheme();
       const renderData: ChartRenderData = {
         theme,
+        hasStates: this._config.series.map((serie) => this._graphs?.[serie.index]?.hasStates),
         colors: computeColors(this._colors, this),
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
@@ -3210,7 +3224,7 @@ class ChartsCard extends LitElement {
             ? statLines(
                 serie.show.chart_stats,
                 this._seriesStats(serie, serie.show.chart_stats, start, end),
-                (value) => this._formatStat(serie, value, serie.index),
+                (value, stat) => this._statText(serie, stat, value),
                 serie.invert,
               )
             : [],
@@ -3576,7 +3590,13 @@ class ChartsCard extends LitElement {
         (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined || nice);
       if (!computeMin && !computeMax) return result;
       const minMax = series.map(({ index: id }) => {
-        const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
+        const graph = this._graphs?.[id];
+        // Each state has its label on the axis, also those the chart doesn't show (RomRider/apexcharts-card#1386)
+        const lMinMax = withStateRange(
+          graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end)),
+          this._config?.series[id].state_map,
+          graph?.hasStates,
+        );
         if (!lMinMax) return undefined;
         if (this._config?.series[id].invert) {
           const cmin = lMinMax.min[1];
@@ -3691,22 +3711,9 @@ class ChartsCard extends LitElement {
 
   // Home Assistant's own text for a state of the series' entity or attribute ("Open" for a door's "on")
   private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
-    const hass = this._hass as
-      | (HomeAssistant & {
-          formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
-          formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
-        })
-      | undefined;
-    const stateObj = hass?.states[serie.entity];
     // With a transform, the states are the transform's results, not the entity's: shown as they are
-    if (!hass || !stateObj || serie.transform) return undefined;
-    const attribute = serie.attribute;
-    if (attribute) {
-      if (!hass.formatEntityAttributeValue) return undefined;
-      return (state) => hass.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
-    }
-    if (!hass.formatEntityState) return undefined;
-    return (state) => hass.formatEntityState?.(stateObj, state) ?? state;
+    if (serie.transform) return undefined;
+    return stateFormatter(this._hass, serie.entity, serie.attribute);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {

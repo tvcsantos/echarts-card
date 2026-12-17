@@ -131,12 +131,12 @@ export interface StatLine {
 export function statLines(
   stats: HeaderStat[],
   values: (number | null)[],
-  format: (value: number) => string | number | null,
+  format: (value: number, stat: HeaderStat) => string | number | null,
   invert = false,
 ): StatLine[] {
   return stats.flatMap((stat, i) => {
     const value = values[i];
     if (value === null || value === undefined) return [];
-    return [{ y: invert ? -value : value, text: `${statSymbol(stat)} ${format(value)}` }];
+    return [{ y: invert ? -value : value, text: `${statSymbol(stat)} ${format(value, stat)}` }];
   });
 }
