@@ -86,7 +86,7 @@ import { fireEvent } from './card/fire-event';
 import { extremaPlot, ExtremaPlot } from './series/extremas';
 import { extremaAnnotations, ExtremaMarkPoint } from './series/annotations';
 import GraphEntry from './data/graphEntry';
-import { chartPoints, ChartPoints } from './data/chart-points';
+import { bandPoints, chartPoints, ChartPoints } from './data/chart-points';
 import {
   headerActions,
   LOOK_UP_RETRY,
@@ -139,6 +139,18 @@ import { groupedAxis } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { contentMinRows, sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
+import {
+  chartSide,
+  chartSideValue,
+  curveBetween,
+  edgeSeriesIndex,
+  entityEdge,
+  followedCurves,
+  followsSeries,
+  hasSideEdge,
+  isChartEdge,
+  sideYAxes,
+} from './series/band-edges';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { toDateKind } from './data/to-date';
 import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './header/header-compare';
@@ -801,7 +813,7 @@ class ChartsCard extends LitElement {
       } else if (
         this._entities[index] !== entityState ||
         // The band of a range follows the states of its edges
-        [serie.range?.low?.entity, serie.range?.high?.entity].some(
+        [entityEdge(serie.range?.low)?.entity, entityEdge(serie.range?.high)?.entity].some(
           (edge) => edge && previousStates?.[edge] !== hass.states[edge],
         )
       ) {
@@ -888,7 +900,7 @@ class ChartsCard extends LitElement {
   private _followStatistics(hass: HomeAssistant) {
     const wanted =
       this.isConnected &&
-      !!this._config?.series.some((serie) => serie.statistics || serie.range?.low?.statistics || serie.range?.high?.statistics);
+      !!this._config?.series.some((serie) => serie.statistics || entityEdge(serie.range?.low)?.statistics || entityEdge(serie.range?.high)?.statistics);
     if (wanted === !!this._statisticsUnsub) return;
     this._statisticsUnsub?.();
     this._statisticsUnsub = wanted ? followStatistics(hass.connection, (hourly) => this._newStatistics(hourly)) : undefined;
@@ -1203,7 +1215,7 @@ class ChartsCard extends LitElement {
   private _missed(): ReturnType<typeof missedUpdates> {
     const entities = new Set(
       (this._config?.series ?? []).flatMap((serie) =>
-        [serie.entity, serie.range?.low?.entity, serie.range?.high?.entity].filter((id): id is string => !!id),
+        [serie.entity, entityEdge(serie.range?.low)?.entity, entityEdge(serie.range?.high)?.entity].filter((id): id is string => !!id),
       ),
     );
     return missedUpdates({
@@ -1274,6 +1286,7 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       return graph && previous?.dataKey === graph.dataKey ? previous : graph;
     });
+    this._linkBands();
     if (!this._allLoaded()) return false;
     this._headerState = shown.headerState;
     this._headerText = shown.headerText;
@@ -1281,6 +1294,24 @@ class ChartsCard extends LitElement {
     this._comparedValues = shown.comparedValues;
     this._legendNow = shown.legendNow;
     return true;
+  }
+
+  // The bands that follow other series span them (see GraphEntry.followed)
+  private _linkBands() {
+    const series = this._config?.series ?? [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = series[index];
+      if (!graph || !serie || !followsSeries(serie)) return;
+      graph.followed = [serie.range?.low, serie.range?.high].map((edge) =>
+        isChartEdge(edge) ? this._graphs?.[edgeSeriesIndex(series, edge)] : undefined,
+      );
+    });
+  }
+
+  // Whether a series draws its states (RomRider/apexcharts-card#1386) on its y-axis: not a band, drawn at the values
+  // of its edges
+  private _drawsStates(index: number): boolean {
+    return this._config?.series[index]?.type !== 'rangeArea' && !!this._graphs?.[index]?.hasStates;
   }
 
   private _allLoaded(): boolean {
@@ -1410,6 +1441,10 @@ class ChartsCard extends LitElement {
         }
         return undefined;
       });
+      this._linkBands();
+      followedCurves(config.series);
+      // `top` and `bottom` edges of bands need the card to set the range of the y-axis
+      config.yaxis = config.yaxis ?? (sideYAxes(config) as ChartCardConfig['yaxis']);
       this._config.series_in_graph = [];
       this._config.series_in_brush = [];
       this._config.series.forEach((serie, index) => {
@@ -3141,6 +3176,7 @@ class ChartsCard extends LitElement {
       const renderData: ChartRenderData = {
         theme,
         hasStates: this._config.series.map((serie) => this._graphs?.[serie.index]?.hasStates),
+        drawsStates: this._config.series.map((serie) => this._drawsStates(serie.index)),
         colors: computeColors(this._colors, this),
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
@@ -3165,6 +3201,9 @@ class ChartsCard extends LitElement {
         renderData.xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
         renderData.xMax = this._chartTime(end.getTime());
       } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
+        // Before the points: the `top` and `bottom` edges of bands are the ends of their y-axis
+        if (this._yAxisConfig) renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
+        const pointsOf = this._pointsOf(start, end, now, renderData.yAxisMinMax);
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
@@ -3177,7 +3216,7 @@ class ChartsCard extends LitElement {
           }
           if (serie.type === 'rangeArea') {
             // A rangeArea series draws its band, its history is the value shown in the header and legend
-            const band = this._chartPoints(serie, graph, start, end, now) as RangePoint[];
+            const band = pointsOf(index) as RangePoint[];
             if (serie.show.in_chart) {
               renderData.series.push([]);
               renderData.ranges?.push(band);
@@ -3192,7 +3231,7 @@ class ChartsCard extends LitElement {
           }
           if (serie.type === 'candlestick') {
             // A candlestick series draws its candles, its history is the value shown in the header and legend
-            const candles = this._chartPoints(serie, graph, start, end, now) as CandlePoint[];
+            const candles = pointsOf(index) as CandlePoint[];
             if (serie.show.in_chart) {
               renderData.series.push([]);
               renderData.ranges?.push(undefined);
@@ -3213,7 +3252,7 @@ class ChartsCard extends LitElement {
             renderData.brushRanges?.push(undefined);
             renderData.brushCandles?.push(undefined);
           }
-          const result = this._chartPoints(serie, graph, start, end, now) as EntityCachePoints;
+          const result = pointsOf(index) as EntityCachePoints;
           if (this._config?.series[index].show.in_chart) renderData.series.push(result);
           if (this._config?.series[index].show.in_brush) renderData.brushSeries.push(result);
         });
@@ -3230,9 +3269,6 @@ class ChartsCard extends LitElement {
             : [],
         );
         renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
-        if (this._yAxisConfig) {
-          renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
-        }
         // The brush is a slider on this axis: it starts and ends with it
         const { min, max } = this._chartAxis(start, end);
         renderData.xMin = min;
@@ -3401,6 +3437,13 @@ class ChartsCard extends LitElement {
     if (this._swap) return;
     const renderData = this._lastRenderData;
     if (!this._chart || !this._config || !renderData) return;
+    // Bands at the top or the bottom of a y-axis follow its new range: the chart is drawn again from its data
+    if (this._config.series.some(hasSideEdge)) {
+      if (this._updating) return;
+      this._updating = true;
+      this._updateData('loaded');
+      return;
+    }
     try {
       if (this._yAxisConfig && this._lastSpan) {
         renderData.yAxisMinMax = this._computeYAxisAutoMinMax(this._lastSpan.start, this._lastSpan.end);
@@ -3461,16 +3504,55 @@ class ChartsCard extends LitElement {
   }
 
   // The points series `serie` draws over the chart's `start`..`end` (see chartPoints)
-  private _chartPoints(serie: ChartCardSeriesConfig, graph: GraphEntry, start: Date, end: Date, now: Date): ChartPoints {
-    const chartEnd = this._chartTime(end.getTime());
-    return chartPoints(serie, graph, {
+  /*
+    The points of each series as the chart draws them, made once: a band may follow the line of a series drawn before
+    or after it, or not at all. `yAxes`, the ranges of the card's y-axes: the `top` and `bottom` edges of bands.
+  */
+  private _pointsOf(start: Date, end: Date, now: Date, yAxes: MinMax[] | undefined): (index: number) => ChartPoints {
+    const series = this._config?.series ?? [];
+    const options = {
       start: this._chartTime(start.getTime()),
-      end: chartEnd,
+      end: this._chartTime(end.getTime()),
       now: this._chartTime(now.getTime()),
       lastBucket: this._chartAxis(start, end, false).max,
-      drawnAt: this._drawnAt(serie.index),
       statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
-    });
+    };
+    const drawn = new Map<number, ChartPoints>();
+    const pointsOf = (index: number): ChartPoints => {
+      const serie = series[index];
+      const graph = this._graphs?.[index];
+      if (!serie || !graph) return [];
+      const known = drawn.get(index);
+      if (known) return known;
+      const o = { ...options, drawnAt: this._drawnAt(index) };
+      const data =
+        serie.type === 'rangeArea'
+          ? bandPoints(serie, graph, o, !serie.band_only && !!graph.hasStates, (id) => {
+              const side = chartSide(id);
+              if (side) return chartSideValue(this._bandYAxis(serie, yAxes), side);
+              const followed = edgeSeriesIndex(series, id);
+              if (followed < 0) return undefined;
+              const points = pointsOf(followed) as EntityCachePoints;
+              return { points, between: curveBetween(series[followed].curve) };
+            })
+          : chartPoints(serie, graph, o);
+      drawn.set(index, data);
+      return data;
+    };
+    return pointsOf;
+  }
+
+  // The range of a band's y-axis, as computed for this update, and whether an echarts_config turns it upside down
+  private _bandYAxis(
+    serie: ChartCardSeriesConfig,
+    yAxes: MinMax[] | undefined,
+  ): { min?: number; max?: number; reversed?: boolean } | undefined {
+    const config = this._config;
+    if (!config?.yaxis || !yAxes) return undefined;
+    const index = config.yaxis.length === 1 ? 0 : config.yaxis.findIndex((yaxis) => yaxis.id === serie.yaxis_id);
+    const own = config.echarts_config?.yAxis;
+    const inverse = [config.yaxis[index]?.echarts_config?.inverse, (Array.isArray(own) ? own[index] : own)?.inverse];
+    return { ...yAxes[index], reversed: inverse.some((value) => value === true) };
   }
 
   // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
@@ -3595,7 +3677,7 @@ class ChartsCard extends LitElement {
         const lMinMax = withStateRange(
           graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end)),
           this._config?.series[id].state_map,
-          graph?.hasStates,
+          this._drawsStates(id),
         );
         if (!lMinMax) return undefined;
         if (this._config?.series[id].invert) {

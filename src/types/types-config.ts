@@ -269,9 +269,10 @@ export interface ChartCardAllSeriesExternalConfig {
   header_actions?: ActionsConfig;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   echarts_config?: any;
+  // An edge is an entity, the id of another series (the band follows its line), or `top` or `bottom` of the y-axis
   range?: {
-    low?: ChartCardRangeEdgeConfig;
-    high?: ChartCardRangeEdgeConfig;
+    low?: ChartCardRangeEdgeConfig | string;
+    high?: ChartCardRangeEdgeConfig | string;
   };
 }
 
