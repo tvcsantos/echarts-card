@@ -9,11 +9,26 @@ A layout changes the look of the chart. You can still change anything with `echa
     ![An area that fades towards zero on both sides](../images/area_fade_zero.png)
 
     ```yaml
+    yaxis:
+      - id: temperature
+      - id: dark
+        show: false
+        min: 0
+        max: 1
     series:
+      - entity: sensor.temperature
+        yaxis_id: temperature
       - entity: binary_sensor.dark_outside
+        # on and off are not numbers: without this, there is nothing to draw
+        transform: "return x === 'on' ? 1 : 0;"
         type: area
         fade: false
         opacity: 0.2
+        curve: stepline
+        stroke_width: 0
+        yaxis_id: dark
+        show:
+          in_header: false
     ```
 
     ![A flat area in the modern layout](../images/area_fade.png)

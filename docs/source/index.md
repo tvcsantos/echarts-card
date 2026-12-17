@@ -5,7 +5,7 @@ hide:
 
 # ECharts Card
 
-[![Stable](https://img.shields.io/github/release/tvcsantos/echarts-card.svg)](https://github.com/tvcsantos/echarts-card/releases/latest) [![Beta](https://img.shields.io/github/package-json/v/tvcsantos/echarts-card/dev?label=release%40dev)](https://github.com/tvcsantos/echarts-card/releases) ![Downloads](https://img.shields.io/github/downloads/tvcsantos/echarts-card/total) [![License](https://img.shields.io/github/license/tvcsantos/echarts-card.svg)](licence.md) [![Discussions](https://img.shields.io/github/discussions/tvcsantos/echarts-card?label=discussions)](https://github.com/tvcsantos/echarts-card/discussions)
+[![Stable](https://img.shields.io/github/release/tvcsantos/echarts-card.svg)](https://github.com/tvcsantos/echarts-card/releases/latest) [![Beta](https://img.shields.io/github/package-json/v/tvcsantos/echarts-card/dev?label=release%40dev)](https://github.com/tvcsantos/echarts-card/releases) ![Downloads](https://img.shields.io/github/downloads/tvcsantos/echarts-card/total) [![License](https://img.shields.io/github/license/tvcsantos/echarts-card.svg)](licence.md)
 
 ![Header](images/Header.png)
 
@@ -34,4 +34,4 @@ To see the card first, open the [demo](demo/index.html): a dashboard of every ki
 
 ## Need help?
 
-Ask in the [ECharts Card topic](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376) on the Home Assistant Community forum, in the [discussions](https://github.com/tvcsantos/echarts-card/discussions), or [open an issue](https://github.com/tvcsantos/echarts-card/issues) on GitHub.
+Ask in the [ECharts Card topic](https://community.home-assistant.io/t/echarts-card-the-continuation-of-apexcharts-card-a-highly-customizable-graph-card/1038376) on the Home Assistant Community forum, or [open an issue](https://github.com/tvcsantos/echarts-card/issues) on GitHub.
