@@ -45,6 +45,9 @@ Besides `custom:echarts-card`, the demo knows the `heading`, `markdown`, `button
 A card's `cache` is off: the history is made in the page. The page loads the fonts, the icons and `js-yaml` from
 jsDelivr, and `./echarts-card.js` when it is published next to it, else `../dist/echarts-card.js`.
 
+When the card asks Home Assistant for something new, `demo/fake-hass.js` has to answer it too. The CI checks that every
+chart of the demo has data; to check it locally, after `npm run build`: `npx playwright test demo --project=chromium`.
+
 The documentation's "Demo" tab is this dashboard: `scripts/docs-demo.sh` copies `demo/` into `docs/source/demo/`
 (ignored by git), with the card built in `dist/`. The release does it before publishing the docs, so each version of the
 documentation has the demo of its own card; the docs check of a pull request copies the page only. To see it in the
