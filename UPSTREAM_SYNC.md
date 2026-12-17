@@ -12,15 +12,15 @@ the same change as the sync.**
 
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
-| master | 3.1.0 | `1446b5b` |
-| dev | 3.1.0 | `1446b5b` |
+| master | 3.1.0, and two docs commits | `3ce89e5` |
+| dev | 3.2.0-dev.2 | `a528b68` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 1446b5b..upstream/dev
-git log --oneline 1446b5b..upstream/master
+git log --oneline a528b68..upstream/dev
+git log --oneline 3ce89e5..upstream/master
 ```
 
 Fetch without tags: upstream's release tags (`v3.0.0`) clash with the fork's own.
@@ -85,6 +85,60 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-17: 3.1.1-dev.1 to 3.2.0-dev.2
+
+- Upstream range: `1446b5b` (3.1.0) to `a528b68`, on upstream's dev: two docs commits (`bc683db`, `3ce89e5`, also on
+  master), 3.1.1-dev.1 (`ed9af72`) with #1379 and #1380, 3.1.1-dev.2 (`b521b81`) with #1382, #1384 and #1385,
+  3.2.0-dev.1 (`71d1d80`) with #1387, then 3.2.0-dev.2 (`a528b68`) with #1390.
+- Fork: `3679e1f` (`3ce89e5`), `c15b0ae` (#1379), `3ae09c6` (#1385), `1494586` (#1387), `fe34459` (#1390), and the
+  merge record.
+
+#### Ported
+
+- The install button and the docs point to the Home Assistant Marketplace, and to HACS before Home Assistant 2026.11
+  (`3ce89e5`).
+- `chart_type: line` works like leaving it out (#1379): the fork had the same bug, which turned areas, columns,
+  candlesticks and bands back into lines and switched `compare` off.
+- The card keeps the rows set in `grid_options` (#1385).
+- On, off and other states without a `transform` (#1387): drawn at `1` and `0` or at their `state_map` `value`, and
+  shown as their text in the header, the legend, the tooltip, the data labels, the stats that are values of the series,
+  and on a y-axis whose series all draw states. The fade example of the layouts no longer needs its `transform`.
+- A `rangeArea` band along the line of another series, or up to the top or down to the bottom of the chart, drawn only
+  while its state is on when it has states (#1390).
+
+#### Not needed with ECharts
+
+- **The y-axis of stacked lines and areas (#1380, #1382).** ApexCharts stacks lines and areas as running totals, the
+  areas apart from the lines, and its y-axis made room for values it never draws. ECharts stacks the positive values
+  above zero and the negative ones below it, each type of series in a stack of its own (`stackName`), and the fork's
+  y-axis already adds them up the same way.
+- **The data loaded at once when `apex_config` code fails on the chart's first, empty draw (#1384).** The fork draws the
+  chart once its data is there, and a draw that fails is logged without stopping the next updates.
+- **The link to the installation guide in the README (`bc683db`).** The fork's was already right.
+
+#### Adapted
+
+- **The y-axis of states (#1387):** an ECharts label formatter names the states, and functions for the axis' `min` and
+  `max` keep every state on it. An axis whose `echarts_config` has its own `axisLabel.formatter` keeps its numbers, as
+  one with its own `labels.formatter` upstream. ApexCharts' `showDuplicates` has no counterpart: ECharts shows a label
+  each time it is drawn. The tests of ApexCharts' y-axis options are written for the formatter.
+- **Bands up to the top or the bottom (#1390):** without a `yaxis`, the card sets the range of the axis as with
+  `force_nice_scale: true`, at the `min` and `max` of `echarts_config.yAxis` when they are numbers, instead of
+  ApexCharts' `forceNiceScale`. `inverse: true` swaps the top and the bottom, like `reversed` upstream. A card with
+  several y-axes in `echarts_config.yAxis` and no `yaxis` is refused, as one with several in `apex_config.yaxis`
+  upstream. Hiding a series draws the chart again from its data, so that the bands follow the new range.
+- **The tooltip of a band drawn while its state is on (#1390):** in the fork's tooltip, which writes the state with the
+  series' value formatting.
+- **The docs pictures (#1387, #1390):** `states.png`, `range_area_series.png` and `range_area_sides.png` are drawn by
+  the fork in the browser tests' page, from data simulated like upstream's (a room, its setpoint, the heating and a
+  window), in the size of the fork's other pictures.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commits (`ed9af72`, `b521b81`, `71d1d80`, `a528b68`).**
 
 ---
 
