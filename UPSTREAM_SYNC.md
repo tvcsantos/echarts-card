@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.1.0, and two docs commits | `3ce89e5` |
-| dev | 3.2.0-dev.2, and two docs commits | `e5b225b` |
+| dev | 3.2.0-dev.3 | `21c9a8f` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline e5b225b..upstream/dev
+git log --oneline 21c9a8f..upstream/dev
 git log --oneline 3ce89e5..upstream/master
 ```
 
@@ -85,6 +85,33 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-18: 3.2.0-dev.3
+
+- Upstream range: `e5b225b` to `21c9a8f` (3.2.0-dev.3), on upstream's dev: #1396 and #1397.
+- Fork: `b1794bd` (#1396), `2705318` (#1397), and the merge record.
+
+#### Ported
+
+- A `stepline` band between two entities holds the values of its edges and steps with them, and the docs tell when to
+  use the `id` of a line instead (#1396).
+- With `group_by`, a series whose entity becomes unavailable stops there, also at the end of the chart, and `time_avg`
+  leaves the unavailable time out (#1397).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The low edge of a stepline band drawn one step late (#1396).** ApexCharts' own drawing of it. ECharts draws the two
+  edges with the same steps: the fork only had the edges blended between their values.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commit (`21c9a8f`).**
 
 ---
 
