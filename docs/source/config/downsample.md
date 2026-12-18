@@ -1,6 +1,6 @@
 # `downsample` Options
 
-A series with many points (a long `graph_span` of raw history, a sensor that changes every few seconds) is slow to draw and too dense to read. With `downsample`, the chart only draws enough points to keep the shape of each such series: about one per pixel of the chart's width, with ECharts' [`sampling`](https://echarts.apache.org/en/option.html#series-line.sampling). [Candlesticks](../charts/candlestick.md) and [min/max bands](../charts/range-area.md) merge neighbouring points instead. When you [zoom](main.md) in, it samples or merges the points of the zoomed window again, so the detail comes back.
+A series with many points (a long `graph_span` of raw history, a sensor that changes every few seconds) is slow to draw and too dense to read. With `downsample`, the chart only draws enough points to keep the shape of each such series: about one per pixel of the chart's width, with ECharts' [`sampling`](https://echarts.apache.org/en/option.html#series-line.sampling). [Candlesticks](../charts/candlestick.md) and [range area](../charts/range-area.md) bands merge neighbouring points instead. When you [zoom](main.md) in, it samples or merges the points of the zoomed window again, so the detail comes back.
 
 It changes what's drawn, not the data: the header, the legend, [`chart_stats`](series.md) and the [extrema labels](series.md) still use every point.
 
@@ -29,7 +29,7 @@ downsample:
 
 * A line, area or column series keeps the points that hold its shape (ECharts' `lttb` sampling): each high or low that stands out is usually kept, small wiggles are dropped.
 * A [candlestick](../charts/candlestick.md) series merges neighbouring candles into one: first open, highest high, lowest low, last close.
-* A [min/max band](../charts/range-area.md) merges neighbouring points into one: lowest low, highest high.
+* A [range area](../charts/range-area.md) band merges neighbouring points into one: lowest low, highest high.
 
 The candles and the band points are merged in the window shown: the zoom, else the [brush](brush.md)'s selection, else the whole chart. The brush itself shows the whole chart.
 
