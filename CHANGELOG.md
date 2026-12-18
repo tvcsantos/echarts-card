@@ -1,3 +1,12 @@
+## [4.4.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v4.4.0-dev.1...v4.4.0-dev.2) (2026-12-18)
+
+### Bug Fixes
+
+* **color_threshold:** a line or an area whose values are all the same is drawn ([875802e](https://github.com/tvcsantos/echarts-card/commit/875802e86878ab95b486efa8656fac5649a1cffd)), closes [#4](https://github.com/tvcsantos/echarts-card/issues/4)
+
+  A line or an area with `color_threshold` whose values are all the same, or with a single point, shows again instead of
+  leaving the chart empty.
+
 ## [4.4.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.3.0...v4.4.0-dev.1) (2026-12-18)
 
 ### Features
