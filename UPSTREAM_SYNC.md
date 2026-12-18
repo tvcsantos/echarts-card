@@ -100,14 +100,15 @@ Newest first.
 
 #### Left out
 
-- **The bar thickness of a timeline (#1393).** Upstream's docs set it with ApexCharts' `plotOptions`. The fork draws the
-  bars itself, at a fixed height, and has no option for it.
+- Nothing.
 
 #### Adapted
 
 - **The options of ApexCharts (#1393):** the pages keep the fork's own text on `echarts_config`, `height`, `locale`, the
   tooltip, `force_nice_scale`, the order of the series and the rows a card needs in a section.
 - **Versions (#1392, #1393):** upstream's v2 to v3 is the fork's v3 to v4.
+- **The bar thickness of a timeline (#1393):** upstream's docs set it with ApexCharts' `plotOptions.bar.barHeight`. The
+  fork draws these bars itself, and takes ECharts' `barWidth` from `echarts_config.series` (`9074514`).
 - **The weeks in the migration page (#1393):** upstream's text names the `this_week` preset, but the fork's v3 had no
   range selector. The page says that a `week` of `span` always started on Sunday in v3.
 - **The pictures of the basic examples (#1393):** drawn by the fork in the browser tests' page, from simulated data.
