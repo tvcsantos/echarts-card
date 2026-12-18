@@ -100,18 +100,22 @@ Newest first.
 
 #### Left out
 
-- **`show: false` on the axes of the `minimal` layout (#1393).** Upstream's axes show again with a `yaxis` option. The
-  fork's `minimal` layout always hides them.
-- **The `this_week` preset in the migration page (#1393).** The fork's v3 had no range selector. Its `week` started on
-  Sunday: the page says so instead.
-- **The bar thickness of a timeline (#1393).** Set with ApexCharts' `plotOptions`, which the fork doesn't have.
+- **The bar thickness of a timeline (#1393).** Upstream's docs set it with ApexCharts' `plotOptions`. The fork draws the
+  bars itself, at a fixed height, and has no option for it.
 
 #### Adapted
 
 - **The options of ApexCharts (#1393):** the pages keep the fork's own text on `echarts_config`, `height`, `locale`, the
   tooltip, `force_nice_scale`, the order of the series and the rows a card needs in a section.
 - **Versions (#1392, #1393):** upstream's v2 to v3 is the fork's v3 to v4.
+- **The weeks in the migration page (#1393):** upstream's text names the `this_week` preset, but the fork's v3 had no
+  range selector. The page says that a `week` of `span` always started on Sunday in v3.
 - **The pictures of the basic examples (#1393):** drawn by the fork in the browser tests' page, from simulated data.
+
+#### Kept as the fork's own
+
+- **The axes of the `minimal` layout (#1393).** Upstream's show again with a `yaxis` option, so its docs say to set
+  `show: false`. The fork's `minimal` layout always hides them.
 
 #### Fixed along the way
 
@@ -219,12 +223,13 @@ Newest first.
 
 #### Left out
 
-- **The warning about `chart.events` in the docs of `sync` (#1343, #1370).** Upstream warns that a user's own `zoomed`
-  or `scrolled` handler in `apex_config` replaces the card's, which stops that card from sharing its zoom. ECharts takes
-  its event handlers in code (`chart.on`), not in its options, so an `echarts_config` can't replace the card's.
+- Nothing.
 
 #### Not needed with ECharts
 
+- **The warning about `chart.events` in the docs of `sync` (#1343, #1370).** Upstream warns that a user's own `zoomed`
+  or `scrolled` handler in `apex_config` replaces the card's, which stops that card from sharing its zoom. ECharts takes
+  its event handlers in code (`chart.on`), not in its options, so an `echarts_config` can't replace the card's.
 - **The line that stays visible while its thresholds are unavailable, and the marker colors next to a column (#1341).**
   ApexCharts colors a line and its markers from lists by series, which these fixes complete. ECharts' `visualMap` and
   series colors belong to one series each.
