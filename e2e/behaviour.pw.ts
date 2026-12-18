@@ -876,6 +876,131 @@ test.describe('the window shown', () => {
     expect(await shownWindow(page)).toEqual(zoomed);
   });
 
+  test.describe("a zoom of ECharts' own controls", () => {
+    const toolbox = { toolbox: { right: 60, feature: { dataZoom: { yAxisIndex: 'none' }, restore: {} } } };
+    const hours = async (page: Page) => {
+      const [from, to] = await shownWindow(page);
+      return to - from;
+    };
+    /** Clicks a button of the toolbox: zoom, back or restore */
+    const press = async (page: Page, button: 0 | 1 | 2) => {
+      const at = await page.evaluate((button) => {
+        const card = document.querySelector('echarts-card') as any;
+        const view = card._chart._componentsViews.find((view: any) => view.type === 'toolbox');
+        const icon = view.group.childAt(button);
+        const rect = icon.getBoundingRect().clone();
+        rect.applyTransform(icon.getComputedTransform());
+        const graph = card.shadowRoot.querySelector('#graph').getBoundingClientRect();
+        return { x: graph.x + rect.x + rect.width / 2, y: graph.y + rect.y + rect.height / 2 };
+      }, button);
+      await page.mouse.click(at.x, at.y);
+    };
+    /** Drags from 30% to 70% of the plot: 9.6 of the 24 hours */
+    const drag = async (page: Page) => {
+      const plot = await page.evaluate(() => {
+        const card = document.querySelector('echarts-card') as any;
+        const { x, y, width, height } = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
+        const graph = card.shadowRoot.querySelector('#graph').getBoundingClientRect();
+        return { x: graph.x + x, y: graph.y + y + height / 2, width };
+      });
+      await page.mouse.move(plot.x + plot.width * 0.3, plot.y);
+      await page.mouse.down();
+      await page.mouse.move(plot.x + plot.width * 0.7, plot.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    const update = async (page: Page) => {
+      const before = await loads(page);
+      await setState(page, '22');
+      await expect.poll(() => loads(page)).toBe(before + 1);
+      await quiet(page);
+    };
+    const openWith = async (page: Page, echarts_config: object, config: object = {}) => {
+      await open(page, { ...config, series: [SENSOR], echarts_config: { animation: false, ...echarts_config } });
+      await expect.poll(() => hours(page)).toBe(24);
+    };
+
+    for (const [name, config] of Object.entries({ "with the card's zoom": {}, 'without it': { zoom: false } })) {
+      test(`the toolbox zooms once, stays after an update and goes back, ${name}`, async ({ page }) => {
+        await openWith(page, toolbox, config);
+        await press(page, 0);
+        await drag(page);
+        await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+        await update(page);
+        expect(await hours(page)).toBeCloseTo(9.6, 0);
+        await press(page, 1);
+        await expect.poll(() => hours(page)).toBe(24);
+        await update(page);
+        expect(await hours(page)).toBe(24);
+      });
+
+      test(`the toolbox restores the whole window after an update, ${name}`, async ({ page }) => {
+        await openWith(page, toolbox, config);
+        await press(page, 0);
+        await drag(page);
+        await update(page);
+        await press(page, 2);
+        await expect.poll(() => hours(page)).toBe(24);
+        await update(page);
+        expect(await hours(page)).toBe(24);
+        // It turned the zoom button off: the next drag is the card's own, if it zooms
+        await drag(page);
+        await quiet(page);
+        expect(await hours(page)).toBeCloseTo('zoom' in config ? 24 : 9.6, 0);
+        await press(page, 0);
+        if (!('zoom' in config)) await page.locator('#zoom-reset').click();
+        await drag(page);
+        await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+      });
+    }
+
+    test("the card's own drag zooms again once the toolbox's button is off", async ({ page }) => {
+      await openWith(page, toolbox);
+      await press(page, 0);
+      await press(page, 0);
+      await drag(page);
+      await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+      await page.locator('#zoom-reset').click();
+      await expect.poll(() => hours(page)).toBe(24);
+    });
+
+    test('the zoom out button of the card resets a zoom of the toolbox', async ({ page }) => {
+      await openWith(page, toolbox);
+      await press(page, 0);
+      await drag(page);
+      await page.locator('#zoom-reset').click();
+      await expect.poll(() => hours(page)).toBe(24);
+    });
+
+    test('a slider keeps its window after an update', async ({ page }) => {
+      await openWith(page, { dataZoom: [{ type: 'slider' }] });
+      await page.evaluate(() => {
+        const chart = (document.querySelector('echarts-card') as any)._chart;
+        // As the slider does when it is dragged
+        chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: 1, start: 50, end: 100 });
+      });
+      expect(await hours(page)).toBe(12);
+      await update(page);
+      expect(await hours(page)).toBe(12);
+    });
+
+    test('is not shared with the sync group', async ({ page }) => {
+      await openWith(page, toolbox, { sync: { group: 'own' } });
+      const sent = await page.evaluate(() => {
+        const w = window as any;
+        const card = document.querySelector('echarts-card') as any;
+        const send = card._syncSend;
+        w.sent = [];
+        card._syncSend = (kind: string, ...args: unknown[]) => (w.sent.push(kind), send.call(card, kind, ...args));
+        return w.sent;
+      });
+      expect(sent).toEqual([]);
+      await press(page, 0);
+      await drag(page);
+      await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+      expect(await page.evaluate(() => (window as any).sent.filter((kind: string) => kind === 'zoom'))).toEqual([]);
+    });
+  });
+
   test("the brush's selection stays after an update", async ({ page }) => {
     await open(page, {
       experimental: { brush: true },

@@ -465,6 +465,8 @@ class ChartsCard extends LitElement {
   // `zoom`: the time window zoomed into (undefined when not zoomed), and the selection being drawn, in px of #graph
   @property({ attribute: false }) private _zoomWindow?: [number, number];
   @property({ attribute: false }) private _zoomSelection?: { from: number; to: number };
+  // Whether the zoom button of ECharts' `toolbox` (`echarts_config`) is on: a drag over the plot is its own then
+  private _toolboxZooms = false;
   private _zoomBound = new WeakSet<HTMLElement>();
   private _hoverBound = new WeakSet<HTMLElement>();
 
@@ -2681,7 +2683,17 @@ class ChartsCard extends LitElement {
       this._runEChartsConfig(this._config, false);
       this._applyHeight(graph);
       this._chart = echarts.init(graph, undefined, { renderer: 'svg' });
-      this._chart.on('datazoom', () => this._onBrushZoom());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this._chart.on('datazoom', (event: any) => {
+        this._onBrushZoom();
+        if (event?.dataZoomId !== 'zoom') this._onOwnZoom();
+      });
+      this._toolboxZooms = false;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this._chart.on('globalcursortaken', (event: any) => {
+        this._toolboxZooms = event?.key === 'dataZoomSelect' && !!event.dataZoomSelectActive;
+      });
+      this._chart.on('restore', () => this._onRestore());
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const onSelection = (params: any) => {
         if (!params?.selected) return;
@@ -2751,6 +2763,30 @@ class ChartsCard extends LitElement {
     );
   }
 
+  // The zoom of ECharts' own controls (a `dataZoom` or the `toolbox` of `echarts_config`), kept through the updates like
+  // the card's. Not shared with the `sync` group
+  private _onOwnZoom() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zoom = ((this._chart?.getOption() as any)?.dataZoom || []).find((zoom) => zoom?.id === 'zoom');
+    if (!zoom) return;
+    const whole = zoom.start <= 0 && zoom.end >= 100;
+    this._zoomWindow = whole ? undefined : [zoom.startValue, zoom.endValue];
+  }
+
+  // The restore button of ECharts' `toolbox`
+  private _onRestore() {
+    // It puts back the window of the last update
+    if (this._zoomWindow) this._zoomTo(undefined, false);
+    if (!this._toolboxZooms) return;
+    // shortcut: ECharts 6.1 shows the zoom button off but leaves its selection on, for good: a drag would zoom twice. A
+    // new chart doesn't have it. Once ECharts is done with the click
+    const chart = this._chart;
+    setTimeout(() => {
+      if (this._chart !== chart || this._swap) return;
+      this._rebuild(this._allLoaded() ? this._missed() : undefined);
+    });
+  }
+
   /*
     `zoom`: a drag over the plot selects the time window to zoom into. On a phone, a sweep shows the tooltip: the finger
     is held still first (a circle and a vibration tell it started), then dragged. A sweep that first goes sideways
@@ -2796,7 +2832,7 @@ class ChartsCard extends LitElement {
       end();
     };
     graph.addEventListener('mousedown', (ev) => {
-      if (ev.button === 0 && zoom() && inPlot(ev.clientX, ev.clientY)) {
+      if (ev.button === 0 && zoom() && inPlot(ev.clientX, ev.clientY) && !this._toolboxZooms) {
         start(ev.clientX);
         // No text selected on the page while dragging
         ev.preventDefault();
@@ -2808,7 +2844,7 @@ class ChartsCard extends LitElement {
     });
 
     const gesture = touchGesture((x, y) => {
-      if (!zoom() || !inPlot(x, y)) return;
+      if (!zoom() || !inPlot(x, y) || this._toolboxZooms) return;
       start(x);
       showHoldIndicator(x, y);
       // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
