@@ -33,8 +33,8 @@ A layout changes the look of the chart. You can still change anything with `echa
 
 * `classic`: the look of the card before 4.0.0: thicker lines, flat areas, dashed grid lines, an axis line with ticks under the chart and the legend at the bottom. Any other name than `modern` and `minimal` gives it too.
 
-* `minimal`: removes the grid and the axes, and shows the legend at the top.
+* `minimal`: the classic look without the grid and the axes, with the legend at the top.
 
     ![minimal](../images/minimal.png)
 
-For code junkies, you'll find the default options I use in [`src/layouts/chart-options.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts)
+For code junkies, you'll find the default options I use in [`src/layouts/chart-options.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts), and those of the `modern` layout in [`modern.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/modern.ts)

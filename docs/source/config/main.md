@@ -1,5 +1,7 @@
 # Main Options
 
+Coming from a 3.x version? See the [migration guide](../v4/migration.md) for the breaking changes.
+
 The card strictly validates all the options available (but not for the `echarts_config` objects). If there is an error in your configuration, it will tell you where and display a red error card.
 
 Any option, on this page and the others, can also be JavaScript code between `[[[` and `]]]`, which returns its value from the states of Home Assistant: `graph_span: "[[[ return states['input_select.span'].state; ]]]"`. See [JavaScript code](../advanced/javascript.md).
@@ -10,11 +12,11 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `type` | string | | `custom:echarts-card` |
 | :white_check_mark: `series` | array | | See [series](series.md) |
-| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since v4.0.0, unless `grid_options.rows` is `auto`. See [Sections Views](sections.md) |
-| `config_templates` | array | | Define a configuration once and reuse it multiple times. See [config_templates](../advanced/templates.md) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view, unless `grid_options.rows` is `auto`. See [Sections Views](sections.md) |
+| `config_templates` | string or array | | Define a configuration once and reuse it multiple times. One template name, or a list of them. See [config_templates](../advanced/templates.md) |
 | `variables` | object | | Values that the card's JavaScript code reads as `variables.name`. A value can be code itself. See [Variables](../advanced/javascript.md#variables) |
 | `color_list` | array | | Define the array of [colors](series.md#colors) applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
-| `all_series_config` | object | | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](series.md) and [all_series_config](../advanced/templates.md#all_series_config-options) for an example |
+| `all_series_config` | object | | If something is defined here it will apply this config to all the series. It accepts the same options as a series, except `id`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](series.md) and [all_series_config](../advanced/templates.md#all_series_config-options) for an example |
 | `chart_type` | string | `line` | See [chart_type](../charts/chart-type.md) |
 | `update_interval` | string | | By default the card updates on every state change, and when Home Assistant has new [statistics](statistics.md#when-the-chart-updates) for the series that use them. Setting this overrides the behaviour. Valid values are any time string, eg: `1h`, `12min`, `1d`, `1h25`, `10sec`, ... A chart that isn't on the screen waits: it updates when you scroll to it. |
 | `update_delay` | string | | No longer needed: it does nothing, you can remove it. The chart shows the new states and attributes right after they change, without waiting for Home Assistant to save them |
@@ -26,7 +28,7 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | `tooltip_date_format` | object | | Format of the date in the header of the tooltip. See [tooltip_date_format](tooltip.md#tooltip_date_format-option) |
 | `cache` | boolean | `true` | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](group-by.md#group_by-options) on every series. With `yaxis`, an automatic `min`/`max` makes room for the whole stack |
-| `layout` | string | `modern` | See [layouts](layouts.md). The default was the `classic` look before 4.0.0 |
+| `layout` | string | `modern` | `modern`, `classic` or `minimal`. See [layouts](layouts.md). The default was the `classic` look before 4.0.0 |
 | `modern_tooltip` | object | | See [modern_tooltip](tooltip.md) |
 | `header` | object | | See [header](header.md) |
 | `now` | object | | See [now](now.md) |

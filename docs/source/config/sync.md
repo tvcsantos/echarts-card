@@ -31,7 +31,7 @@ cards:
 
 The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing.
 
-A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the cards start with the preset of the first card to load.
+A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the group starts on the preset of the first card to load that has a `range_selector` and doesn't `follow` the group.
 
 ## One main card
 
@@ -87,11 +87,11 @@ cards:
 * A range bar needs a `sync` `group`, and can't `follow` it.
 * Every chart of its group shares its zoom, also the ones that `follow` it: zooming one or resetting its zoom does the same on the others.
 * Its presets only set the period: their `config` takes `graph_span` and `span`, nothing else. What a period looks like on each chart goes in that chart's own preset of the same `name`.
-* The sampling of its [calendar](range-selector.md#calendar) pop-up is always there: it applies to the series of the cards it drives.
+* The sampling of its [calendar](range-selector.md#calendar) pop-up shows even though the bar has no series (unless the calendar sets `sampling: false`). It applies to the series of the cards it drives.
 * It shows its `header` `title` if it has one, takes one row in a sections view (two with a title), and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
 
 Things to know:
 
-* Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps. The periods picked in the [compare control](range-selector.md#comparing) apply to these cards too, even without a `compare` control of their own.
+* Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card that has `navigation` by its own steps. A card without `navigation` stays on the period of its preset. The periods picked in the [compare control](range-selector.md#comparing) apply to these cards too, even without a `compare` control of their own.
 * Zooming needs [`zoom`](main.md), on by default with the `modern` layout. A card without it doesn't zoom itself, but follows the zoom of the others. Cards with a [brush](brush.md) don't share the zoom of their brush, nor follow the zoom of the others; neither do timelines, pies, donuts and radialBars, which don't zoom.
 * Showing another period, with a preset, the arrows or the [energy date picker](energy-date.md), resets the zoom of every chart of the group, also of those that stay on their own period. A comparison keeps it.
