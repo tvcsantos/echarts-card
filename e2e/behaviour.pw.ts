@@ -1684,6 +1684,141 @@ test.describe('the shapes drawn', () => {
   });
 });
 
+// #4: ECharts threw on a line or an area whose values are all the same, and nothing was drawn
+test.describe('a color_threshold on a series of one value', () => {
+  // Red at 10, the value of every series here, and only there
+  const color_threshold = [
+    { value: 0, color: '#00ff00' },
+    { value: 10, color: '#ff0000' },
+    { value: 20, color: '#0000ff' },
+  ];
+  const RED = '255,0,0';
+  const times = `Array.from({ length: 24 }, (_, i) => start.getTime() + (i + 1) * ${HOUR})`;
+  const all = (point: string) => `return ${times}.map((t) => [t, ${point}]);`;
+  const FLAT = { ...SENSOR, color_threshold, data_generator: all('10') };
+  const VARYING = { entity: 'sensor.humidity', color: '#3498db', data_generator: `return ${times}.map((t, i) => [t, i]);` };
+
+  /** Mounts the card; gives the errors it logged (it catches those of a draw), and the colors of what it drew */
+  async function draw(page: Page, config: Record<string, unknown>) {
+    const logged: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().startsWith('echarts-card: ')) logged.push(message.text());
+    });
+    await openHarness(page);
+    await page.evaluate(() => ((window as any).testHass.states['sensor.temperature'].state = '10'));
+    await mountCard(page, { ...FAST, ...config }, MASONRY);
+    // Each shape's colors, `r,g,b`: those of its gradient, where it has one
+    const shapes = await page.evaluate(() => {
+      const svg = document.querySelector('echarts-card')!.shadowRoot!.querySelector('#graph svg')!;
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const rgb = (color: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).join();
+      };
+      const colors = (paint: string | null) => {
+        if (!paint || paint === 'none' || paint === 'transparent') return '';
+        const id = paint.match(/^url\(["']?#(.+?)["']?\)$/)?.[1];
+        if (!id) return rgb(paint);
+        const stops = [...svg.querySelectorAll(`[id="${id}"] stop`)];
+        // A see-through end would leave a part of the shape out
+        const all = stops.map((stop) => (stop.getAttribute('stop-opacity') === '0' ? 'none' : rgb(stop.getAttribute('stop-color')!)));
+        return [...new Set(all)].join(' ');
+      };
+      return [...svg.querySelectorAll('path')]
+        .filter((path) => {
+          const { width, height } = path.getBoundingClientRect();
+          return width > 0 || height > 0;
+        })
+        .map((path) => ({ stroke: colors(path.getAttribute('stroke')), fill: colors(path.getAttribute('fill')) }));
+    });
+    const count = (part: 'stroke' | 'fill', color: string) => shapes.filter((shape) => shape[part] === color).length;
+    return { logged, lines: count('stroke', RED), fills: count('fill', RED), others: count('stroke', '52,152,219') };
+  }
+
+  const line = { logged: [], lines: 1, fills: 0, others: 0 };
+  const area = { ...line, fills: 1 };
+  const SINGLE = { ...FLAT, data_generator: `return [[start.getTime() + 12 * ${HOUR}, 10]];` };
+  const INVERTED = { ...FLAT, invert: true };
+  const log = { yaxis: [{ min: 1, max: 100, echarts_config: { type: 'log' } }] };
+
+  for (const [name, config, drawn] of [
+    ['line', { series: [FLAT] }, line],
+    ['line, with the experimental flag of old configs', { experimental: { color_threshold: true }, series: [FLAT] }, line],
+    ['stepline', { series: [{ ...FLAT, curve: 'stepline' }] }, line],
+    ['straight line', { series: [{ ...FLAT, curve: 'straight' }] }, line],
+    ['inverted line', { series: [INVERTED] }, line],
+    ['line on a logarithmic axis', { ...log, series: [FLAT] }, line],
+    ['line next to a changing one', { series: [FLAT, VARYING] }, { ...line, others: 1 }],
+    ['area', { series: [{ ...FLAT, type: 'area' }] }, area],
+    ['inverted area', { series: [{ ...INVERTED, type: 'area' }] }, area],
+    ['area on a logarithmic axis', { ...log, series: [{ ...FLAT, type: 'area' }] }, area],
+    // The second one is drawn at 20, away from its value
+    ['stacked areas', { stacked: true, series: [{ ...FLAT, type: 'area' }, { ...FLAT, type: 'area' }] }, { ...area, lines: 2, fills: 2 }],
+    ['stacked lines', { stacked: true, series: [FLAT, FLAT] }, { ...line, lines: 2 }],
+  ] as const)
+    test(`${name}`, async ({ page }) => {
+      expect(await draw(page, config)).toEqual(drawn);
+    });
+
+  // The card draws it up to now
+  for (const [type, drawn] of [
+    ['line', line],
+    ['area', area],
+  ] as const)
+    test(`${type} of a single point`, async ({ page }) => {
+      expect(await draw(page, { series: [{ ...SINGLE, type }] })).toEqual(drawn);
+    });
+
+  test('line that gets a second value, as after midnight', async ({ page }) => {
+    const data_generator = `return ${times}.map((t, i) => [t, i < 23 ? 10 : Number(entity.state)]);`;
+    const { logged, lines } = await draw(page, { series: [{ ...FLAT, data_generator }] });
+    expect({ logged, lines }).toEqual({ logged: [], lines: 1 });
+    const colors = () =>
+      page.locator('#graph svg stop').evaluateAll((stops) => new Set(stops.map((stop) => stop.getAttribute('stop-color')!.replace(/ /g, ''))).size);
+    expect(await colors()).toBe(1);
+    await setState(page, '20');
+    await expect.poll(colors).toBeGreaterThan(1);
+    expect(logged).toEqual([]);
+  });
+
+  test('line of the brush', async ({ page }) => {
+    const show = { in_brush: true, in_chart: false };
+    const { logged, lines, others } = await draw(page, { brush: { selection_span: '12h' }, series: [VARYING, { ...FLAT, show }] });
+    expect({ logged, lines, others }).toEqual({ logged: [], lines: 1, others: 1 });
+  });
+
+  test('band whose edges are the same', async ({ page }) => {
+    const { logged, others } = await draw(page, { series: [{ ...FLAT, type: 'rangeArea', data_generator: all('[10, 10]') }, VARYING] });
+    expect({ logged, others }).toEqual({ logged: [], others: 1 });
+  });
+
+  test('band of constant edges', async ({ page }) => {
+    const { logged, others } = await draw(page, { series: [{ ...FLAT, type: 'rangeArea', data_generator: all('[5, 10]') }, VARYING] });
+    expect({ logged, others }).toEqual({ logged: [], others: 1 });
+  });
+
+  // Their shapes have a color each, not a gradient: they were never affected, and must stay so
+  for (const [name, config] of Object.entries({
+    column: { series: [{ ...FLAT, type: 'column' }] },
+    scatter: { chart_type: 'scatter', series: [FLAT] },
+    pie: { chart_type: 'pie', series: [FLAT] },
+    donut: { chart_type: 'donut', series: [FLAT] },
+    radialBar: { chart_type: 'radialBar', series: [FLAT] },
+  }))
+    test(`${name}`, async ({ page }) => {
+      const { logged, lines, fills } = await draw(page, config);
+      expect(logged).toEqual([]);
+      expect(lines + fills).toBeGreaterThan(0);
+    });
+
+  test('candlestick, drawn in its own colors', async ({ page }) => {
+    const { logged, others } = await draw(page, { series: [{ ...FLAT, type: 'candlestick', data_generator: all('[10, 10, 10, 10]') }, VARYING] });
+    expect({ logged, others }).toEqual({ logged: [], others: 1 });
+  });
+});
+
 test.describe('arrows of the range selector', () => {
   const LAYOUTS = {
     start: { top: { start: ['navigation'], end: ['presets'] } },

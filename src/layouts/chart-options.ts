@@ -1466,11 +1466,15 @@ function buildColorThresholdVisualMap(
   const colorAt = (displayed: number) =>
     thresholdGradientColor(thresholds, serie.invert ? -displayed : displayed, defColor, opacity, resolveColor);
   if (hi <= lo) {
+    // One value, one color. ECharts makes the gradient of a line from the finite ends of the pieces: without any, it throws.
+    // `outOfRange` colors the rest: an area below its line, or a stacked line, drawn away from its own value.
+    const color = colorAt(lo);
     return {
       type: 'piecewise',
       show: false,
       dimension: 1,
-      pieces: [{ min: -Infinity, max: Infinity, color: colorAt(lo) }],
+      pieces: [{ min: lo, max: lo, color }],
+      outOfRange: { color },
     };
   }
   const colors: string[] = [];
