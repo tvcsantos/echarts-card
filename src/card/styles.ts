@@ -228,7 +228,10 @@ export const stylesCard: CSSResultGroup = css`
     align-items: center;
     gap: 5px;
     cursor: pointer;
+    -webkit-user-select: none;
     user-select: none;
+    /* a long press shows only that series: no callout on iOS */
+    -webkit-touch-callout: none;
     white-space: nowrap;
     max-width: 100%;
     /* lets a long name shrink (ellipsis) instead of overflowing the card */

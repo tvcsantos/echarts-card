@@ -1902,6 +1902,9 @@ class ChartsCard extends LitElement {
       top: this._config.layout === 'minimal',
       pending: !this._legendItems.length,
     };
+    // The gestures of Home Assistant's chart legend, with differences made on purpose: a hold acts on release and with a
+    // mouse too, as in the header (the same action handler), and the name hides or shows the series like its marker,
+    // where Home Assistant opens more-info. See "Differences from Home Assistant" in docs/source/config/layouts.md
     return html`
       <div id="legend" class=${classMap(classes)}>
         ${items.map((item) => {
@@ -1914,11 +1917,16 @@ class ChartsCard extends LitElement {
               class=${classMap(itemClasses)}
               role="button"
               tabindex="0"
-              @click=${() => this._toggleSeries(item.name)}
+              @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => {
+                if (ev.detail?.action === 'hold' || ev.detail?.modifier) this._isolateSeries(item.name);
+                else this._toggleSeries(item.name);
+              }}
+              .actionHandler=${actionHandler({ hasHold: true, ownKeys: true })}
               @keydown=${(ev: KeyboardEvent) => {
                 if (ev.key === 'Enter' || ev.key === ' ') {
                   ev.preventDefault();
-                  this._toggleSeries(item.name);
+                  if (ev.ctrlKey || ev.metaKey) this._isolateSeries(item.name);
+                  else this._toggleSeries(item.name);
                 }
               }}
               @mouseenter=${() => this._highlightSeries(item.name, true)}
@@ -3911,8 +3919,9 @@ class ChartsCard extends LitElement {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
     // The card's own actions: `toggle-series` hides the series in the chart, or shows it again; `isolate-series`
-    // shows only that series, or every series again
-    const own = gestureAction(actions, action)?.action;
+    // shows only that series, or every series again, and so does `toggle-series` with Ctrl or Cmd, as in the legend
+    const set = gestureAction(actions, action)?.action;
+    const own = set === TOGGLE_SERIES && ev.detail?.modifier ? ISOLATE_SERIES : set;
     if (own === TOGGLE_SERIES || own === ISOLATE_SERIES || own === SHOW_SERIES || own === HIDE_SERIES) {
       if (chartName !== undefined) {
         // The series' compared periods go with it

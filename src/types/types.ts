@@ -144,8 +144,12 @@ export interface ActionHandlerOptions {
   hasHold?: boolean;
   hasDoubleClick?: boolean;
   disabled?: boolean;
+  // The element handles the keyboard itself
+  ownKeys?: boolean;
 }
 
 export interface ActionHandlerDetail {
   action: 'hold' | 'tap' | 'double_tap';
+  // Ctrl, or Cmd on a Mac, was down
+  modifier?: boolean;
 }
