@@ -1825,10 +1825,20 @@ function getXTooltipFormatter(
 /* Timeline                                                                  */
 /* ------------------------------------------------------------------------- */
 
-// Share of the height of a row taken by its bars
+// Share of the height of a row taken by its bars, unless `echarts_config` has a `barWidth`
 const TIMELINE_BAR_HEIGHT = 0.7;
+// The size of the text of the bars: with a `barWidth`, thinner bars have none
+const TIMELINE_LABEL_SIZE = 12;
 // A bar narrower than this has no room for its label
 const TIMELINE_MIN_LABEL_WIDTH = 16;
+
+// The thickness of the bars of a row, from a `barWidth` as ECharts takes it for its own bars: a number of px, or a
+// percentage of the row. At most the row, so that the bars don't cover those of the next one
+function timelineBarHeight(row: number, barWidth: unknown): number {
+  const size = parseFloat(String(barWidth));
+  if (!(size > 0)) return row * TIMELINE_BAR_HEIGHT;
+  return Math.min(row, String(barWidth).trim().endsWith('%') ? (row * size) / 100 : size);
+}
 
 /*
   chart_type: timeline: one row per series, drawn against a category axis, and one bar per state, drawn by a custom
@@ -1905,14 +1915,19 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
         if (!bar) return null;
         const start = api.coord([bar.y[0], bar.row]);
         const end = api.coord([bar.y[1], bar.row]);
-        const height = api.size([0, 1])[1] * TIMELINE_BAR_HEIGHT;
+        // ECharts ignores it on a custom series: read from the option once `echarts_config` is merged into it
+        const { barWidth } = series[0];
+        const height = timelineBarHeight(api.size([0, 1])[1], barWidth);
         const area = params.coordSys;
         const x1 = Math.max(start[0], area.x);
         const x2 = Math.min(end[0], area.x + area.width);
         if (x2 <= x1) return null;
         const width = x2 - x1;
         // show.datalabels: the state written on its bars, when it fits. The rows are the series in the chart.
-        const label = !!config.series_in_graph[bar.row]?.show.datalabels && width >= TIMELINE_MIN_LABEL_WIDTH;
+        const label =
+          !!config.series_in_graph[bar.row]?.show.datalabels &&
+          width >= TIMELINE_MIN_LABEL_WIDTH &&
+          (barWidth === undefined || height >= TIMELINE_LABEL_SIZE);
         return {
           type: 'rect',
           shape: { x: x1, y: start[1] - height / 2, width, height },
@@ -1923,7 +1938,7 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
                   text: bar.label,
                   fill: bar.textColor,
                   fontFamily: theme.fontFamily,
-                  fontSize: 12,
+                  fontSize: TIMELINE_LABEL_SIZE,
                   width: width - 6,
                   overflow: 'truncate',
                   ellipsis: '…',
