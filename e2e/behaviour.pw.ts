@@ -895,14 +895,17 @@ test.describe('the window shown', () => {
       }, button);
       await page.mouse.click(at.x, at.y);
     };
-    /** Drags from 30% to 70% of the plot: 9.6 of the 24 hours */
-    const drag = async (page: Page) => {
-      const plot = await page.evaluate(() => {
+    /** Where the plot is: its left edge and width, halfway up */
+    const plotOf = (page: Page) =>
+      page.evaluate(() => {
         const card = document.querySelector('echarts-card') as any;
         const { x, y, width, height } = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
         const graph = card.shadowRoot.querySelector('#graph').getBoundingClientRect();
         return { x: graph.x + x, y: graph.y + y + height / 2, width };
       });
+    /** Drags from 30% to 70% of the plot: 9.6 of the 24 hours */
+    const drag = async (page: Page) => {
+      const plot = await plotOf(page);
       await page.mouse.move(plot.x + plot.width * 0.3, plot.y);
       await page.mouse.down();
       await page.mouse.move(plot.x + plot.width * 0.7, plot.y, { steps: 8 });
@@ -961,6 +964,48 @@ test.describe('the window shown', () => {
       await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
       await page.locator('#zoom-reset').click();
       await expect.poll(() => hours(page)).toBe(24);
+    });
+
+    test.describe('on a touch screen', () => {
+      test.use({ hasTouch: true });
+      // As on a phone: ECharts looks for it when it loads, and only then listens to the touches
+      test.beforeEach(({ page }) => page.evaluate(() => ((window as any).ontouchstart = null)));
+      /** Puts a finger on the plot at 30% of its width, holds it still for `hold` ms, then drags it to 70% */
+      const touchDrag = async (page: Page, hold: number) => {
+        const plot = await plotOf(page);
+        const touch = (type: string, share: number) =>
+          page.evaluate(
+            ({ type, x, y }) => {
+              const svg = document.querySelector('echarts-card')!.shadowRoot!.querySelector('#graph svg')!;
+              // Not every browser lets a page make a TouchEvent: the card and ECharts only read these
+              const finger = { identifier: 1, target: svg, clientX: x, clientY: y, pageX: x, pageY: y };
+              const down = type === 'touchend' ? [] : [finger];
+              const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+              svg.dispatchEvent(Object.assign(event, { touches: down, targetTouches: down, changedTouches: [finger] }));
+            },
+            { type, x: plot.x + plot.width * share, y: plot.y },
+          );
+        await touch('touchstart', 0.3);
+        await page.waitForTimeout(hold);
+        for (const share of [0.4, 0.5, 0.6, 0.7]) await touch('touchmove', share);
+        await touch('touchend', 0.7);
+      };
+
+      test("a held finger zooms with the card's zoom", async ({ page }) => {
+        await openWith(page, toolbox);
+        await touchDrag(page, 700);
+        await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+      });
+
+      for (const [name, hold] of Object.entries({ 'a held finger': 700, 'a finger that moves at once': 0 }))
+        test(`${name} zooms once with the toolbox's button on`, async ({ page }) => {
+          await openWith(page, toolbox);
+          await press(page, 0);
+          await touchDrag(page, hold);
+          await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
+          await quiet(page);
+          expect(await hours(page)).toBeCloseTo(9.6, 0);
+        });
     });
 
     test('the zoom out button of the card resets a zoom of the toolbox', async ({ page }) => {
@@ -1434,6 +1479,113 @@ test.describe('what is drawn', () => {
     const compared = await bars(true);
     expect(compared.map((bar) => bar.height)).toEqual([...alone, ...alone].map((bar) => bar.height));
     expect(compared[2].x).toBeGreaterThan(compared[0].x);
+  });
+});
+
+// Measured on the shapes of the SVG, not on the data given to ECharts
+test.describe('the shapes drawn', () => {
+  const STILL = { echarts_config: { animation: false } };
+
+  /** Home Assistant's history: the states of each entity, with how many hours ago each one started */
+  const fakeStates = (page: Page, states: Record<string, [number, string][]>) =>
+    page.evaluate(
+      ({ states, HOUR, NOW }) => {
+        const { testHass } = window as any;
+        Object.entries(states).forEach(([entity_id, changes]) => {
+          testHass.states[entity_id] = { ...testHass.states['sensor.temperature'], entity_id, state: changes[changes.length - 1][1] };
+        });
+        testHass.callApi = async (_method: string, url: string) => {
+          const entity_id = url.match(/filter_entity_id=([^&]+)/)![1];
+          return [
+            (states[entity_id] ?? []).map(([ago, state]) => {
+              const at = new Date(NOW - ago * HOUR).toISOString();
+              return { entity_id, state, attributes: {}, last_changed: at, last_updated: at };
+            }),
+          ];
+        };
+      },
+      { states, HOUR, NOW },
+    );
+
+  /** The bars of a timeline: how thick they are, as a share of their row, and whether their states are written */
+  const bars = (page: Page) =>
+    page.evaluate((COLORS) => {
+      const card = document.querySelector('echarts-card') as any;
+      const row = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect().height / 2;
+      const svg = card.shadowRoot.querySelector('#graph svg') as SVGElement;
+      const heights = [...svg.querySelectorAll('path')]
+        .filter((path) => COLORS.includes(path.getAttribute('fill') ?? ''))
+        .map((path) => path.getBoundingClientRect().height);
+      const texts = [...svg.querySelectorAll('text')].map((text) => text.textContent);
+      return { count: heights.length, min: Math.min(...heights), max: Math.max(...heights), row, written: texts.includes('on') };
+    }, COLORS);
+
+  for (const [name, barWidth, size, written] of [
+    ['70% of the row by default', undefined, (row: number) => row * 0.7, true],
+    ['a percentage of the row', '50%', (row: number) => row * 0.5, true],
+    ['pixels, too thin for the states', 8, () => 8, false],
+    ['at most the row', 100, (row: number) => row, true],
+  ] as const)
+    test(`barWidth of a timeline: ${name}`, async ({ page }) => {
+      await openHarness(page);
+      const door = { entity: 'binary_sensor.door', show: { datalabels: true } };
+      const echarts_config = { animation: false, ...(barWidth === undefined ? {} : { series: { barWidth } }) };
+      await mountCard(page, { ...FAST, chart_type: 'timeline', echarts_config, series: [door, door] }, MASONRY);
+      await expect.poll(async () => (await bars(page)).count).toBeGreaterThan(8);
+      const drawn = await bars(page);
+      expect(Math.abs(drawn.min - size(drawn.row))).toBeLessThan(0.6);
+      expect(Math.abs(drawn.max - size(drawn.row))).toBeLessThan(0.6);
+      expect(drawn.written).toBe(written);
+    });
+
+  // #1397: it kept its last value up to the end of the chart
+  for (const [name, serie] of Object.entries({
+    'without group_by': {},
+    'avg, fill: last': { group_by: { func: 'avg', duration: '1h' } },
+    "avg, fill: 'null'": { group_by: { func: 'avg', duration: '1h', fill: 'null' } },
+    time_avg: { group_by: { func: 'time_avg', duration: '1h' } },
+  }))
+    test(`the line of an entity that became unavailable stops there: ${name}`, async ({ page }) => {
+      await openHarness(page);
+      const hours = Array.from({ length: 19 }, (_, i): [number, string] => [25 - i, String(20 + (i % 3))]);
+      await fakeStates(page, { 'sensor.gone': [...hours, [6, 'unavailable']] });
+      const header = { show: true, show_states: true };
+      await mountCard(page, { ...FAST, ...STILL, header, series: [{ entity: 'sensor.gone', ...serie }] }, MASONRY);
+      await expect.poll(() => drawnLines(page)).toBe(1);
+      const end = await page.evaluate((COLORS) => {
+        const card = document.querySelector('echarts-card') as any;
+        const graph = card.shadowRoot.querySelector('#graph');
+        const line = [...graph.querySelectorAll('svg path[fill="none"]')].find((path: any) =>
+          COLORS.includes(path.getAttribute('stroke')),
+        ) as SVGPathElement;
+        const x = line.getBoundingClientRect().right - graph.getBoundingClientRect().left;
+        return card._chart.convertFromPixel({ xAxisIndex: 0 }, x) - card._chartTime(Date.now());
+      }, COLORS);
+      // Its last value is 7 hours ago, its last bucket starts there
+      expect(Math.abs(end / HOUR + 7)).toBeLessThan(0.25);
+      await expect(page.locator('#state__value')).toContainText('N/A');
+    });
+
+  // #1396: the edges were blended between their values where they change at different times
+  test('a stepline band between two entities is the one along their lines', async ({ page }) => {
+    await openHarness(page);
+    const every = (step: number, from: number) =>
+      Array.from({ length: Math.ceil(26 / step) }, (_, i): [number, string] => [25 - i * step, String(from + (i % 4))]);
+    await fakeStates(page, { 'sensor.low': every(2, 18), 'sensor.high': every(3, 24) });
+    const shapes = async (low: unknown, high: unknown) => {
+      const lines = [
+        { entity: 'sensor.low', id: 'low' },
+        { entity: 'sensor.high', id: 'high' },
+      ];
+      const band = { type: 'rangeArea', entity: 'sensor.low', name: 'Band', range: { low, high } };
+      const all_series_config = { curve: 'stepline' };
+      await mountCard(page, { ...FAST, ...STILL, all_series_config, series: [...lines, band] }, MASONRY);
+      await expect.poll(() => drawnLines(page)).toBe(2);
+      return page.locator('#graph svg path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+    };
+    const along = await shapes('low', 'high');
+    const between = await shapes({ entity: 'sensor.low' }, { entity: 'sensor.high' });
+    expect(between).toEqual(along);
   });
 });
 
