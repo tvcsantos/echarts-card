@@ -101,6 +101,40 @@ describe('timeline chart', () => {
     expect(render(makeConfig([{ show: { datalabels: true } as ChartCardSeriesConfig['show'] }]))).toMatch(/>off</);
   });
 
+  describe('barWidth in echarts_config', () => {
+    /** The first bar of the chart, in a row 40px high */
+    const bar = (echarts_config?: object) => {
+      const config = { ...makeConfig([{ show: { datalabels: true } as ChartCardSeriesConfig['show'] }]), echarts_config };
+      const option = buildChartOption(config, makeHass(config), undefined, renderData(config));
+      // An hour is 10px wide
+      const coord = ([ts, row]: number[]) => [((ts - START) / H) * 10, row * 40 + 20];
+      return option.series[0].renderItem({ dataIndex: 0, coordSys: { x: 0, width: 240 } }, { coord, size: () => [0, 40] });
+    };
+    const series = (barWidth: unknown) => ({ series: { barWidth } });
+
+    it('takes 70% of the row without it, or with one that is not a size', () => {
+      expect(bar().shape.height).toBe(28);
+      for (const barWidth of ['auto', 0, -5, '']) expect(bar(series(barWidth)).shape.height).toBe(28);
+    });
+
+    it('is a percentage of the row or a number of px, in the middle of the row', () => {
+      expect(bar(series('50%')).shape).toMatchObject({ y: 10, height: 20 });
+      expect(bar(series(16)).shape).toMatchObject({ y: 12, height: 16 });
+      expect(bar(series('16')).shape.height).toBe(16);
+      expect(bar({ series: [{ barWidth: '50%' }] }).shape.height).toBe(20);
+    });
+
+    it('is at most the row', () => {
+      expect(bar(series(100)).shape.height).toBe(40);
+      expect(bar(series('150%')).shape.height).toBe(40);
+    });
+
+    it('leaves out the text of bars too thin for it', () => {
+      expect(bar(series(12)).textContent).toBeDefined();
+      expect(bar(series(8)).textContent).toBeUndefined();
+    });
+  });
+
   it('draws the now marker', () => {
     expect(render(makeConfig([{}]))).toMatch(/#ff9800/);
   });
