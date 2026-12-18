@@ -21,26 +21,29 @@ You can also add `https://github.com/tvcsantos/echarts-card` through **Custom re
 
 2. Grab `echarts-card.js`:
 
-```
-$ wget https://github.com/tvcsantos/echarts-card/releases/download/v4.2.0/echarts-card.js
-```
+    ```
+    wget https://github.com/tvcsantos/echarts-card/releases/latest/download/echarts-card.js
+    ```
 
 3. Add the resource reference as described below.
 
 ## Add resource reference
 
-If you configure Lovelace via YAML, add a reference to `echarts-card.js` inside your `configuration.yaml`:
+If you configure your dashboards in YAML, add a reference to `echarts-card.js` inside your `configuration.yaml`:
 
 ```yaml
-resources:
-  - url: /local/echarts-card.js?v=4.2.0
-    type: module
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /local/echarts-card.js?v=1
+      type: module
 ```
+
+The `?v=` part makes the browser load the new file after an update: change its value each time you update the card, eg. to the card's version.
 
 Else, if you prefer the graphical editor, use the menu to add the resource:
 
-1. Make sure, advanced mode is enabled in your user profile (click on your user name to get there)
-2. Navigate to Dashboard --> Edit Dashboard --> Manage resources. Click the '+ Add Resource' icon in bottom-right.
-3. Enter URL `/local/echarts-card.js` and select type "JavaScript Module".
-4. Restart Home Assistant.
-
+1. Go to **Settings** > **Dashboards**, open the three-dot menu at the top right and pick **Resources**.
+2. Click **Add resource**.
+3. Enter the URL `/local/echarts-card.js?v=1` and pick **JavaScript module**.
+4. Reload the page with the browser's cache cleared. After each update, change the `?v=` value of the resource.

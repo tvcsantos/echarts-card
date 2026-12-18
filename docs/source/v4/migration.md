@@ -2,7 +2,7 @@
 
 4.0.0 changes the look of every card that doesn't set its own: the `modern` layout, the header with the states of the series, and a new tooltip are now the defaults. A few options changed too. Most cards keep working as they are, they just look different.
 
-This page lists what changes, what to do before and after updating, and how to get the v3 look back. Coming from `apexcharts-card`? See [Migrating from apexcharts-card](../advanced/migrating.md) first.
+This page lists what changes from v3 to the latest 4.x, what to do before and after updating, and how to get the v3 look back. Coming from `apexcharts-card`? See [Migrating from apexcharts-card](../advanced/migrating.md) first.
 
 ## Before you update
 
@@ -49,9 +49,17 @@ modern_tooltip:
 
 ### `experimental` is no longer needed
 
-[`color_threshold`](../config/color-threshold.md), [`brush`](../config/brush.md) and [`hidden_by_default`](../config/series.md#series-show-options) work without their `experimental` flag, which is ignored. You can remove the `experimental` block.
+[`color_threshold`](../config/color-threshold.md), [`brush`](../config/brush.md) and [`hidden_by_default`](../config/series.md#series-show-options) work without their `experimental` flag, which is ignored. You can remove `color_threshold`, `brush` and `hidden_by_default` from the `experimental` block (keep `disable_config_validation` if you use it).
 
 Check the cards that had these options **without** the flag: v3 ignored them, v4 applies them. A series with `color_threshold` gets its colors, a series with `show.in_brush: true` adds a brush to the card, and a series with `show.hidden_by_default: true` starts hidden. Remove the options you don't want.
+
+### Lines use `curve: monotoneCubic`
+
+Lines now default to [`curve: monotoneCubic`](../config/series.md): a curve through the points that never goes above or below them, and that draws gaps and irregular points correctly. Lines look a little different from v3's `smooth` curve. To keep `smooth`, set `curve: smooth` on the series, or in `all_series_config`.
+
+### Weeks start on your profile's first weekday
+
+A `week` in [`span`](../config/span.md) now starts on the first day of the week of your Home Assistant profile. In v3, it always started on Sunday. To always start on Monday, use `span: { start: isoWeek }`.
 
 ### Charts go further back than the history
 
@@ -86,7 +94,7 @@ series:
   - entity: sensor.temperature
 ```
 
-The card's own options win over the template's: a card with `header: { show: true }` keeps its header, with the uncolored states of v3. Templates are defined per dashboard: add it to each dashboard that has cards.
+The card's own options win over the template's: a card with `header: { show: true }` keeps its header, as in v3 (add `show_states: true` for the uncolored states). Templates are defined per dashboard: add it to each dashboard that has cards.
 
 To prepare before updating, leave `modern_tooltip` out of the template and add it after the update. `layout: classic` already works in v3 (any layout name other than `minimal` gives the v3 look).
 

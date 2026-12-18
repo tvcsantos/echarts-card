@@ -2,7 +2,7 @@
 
 A series with many points (a long `graph_span` of raw history, a sensor that changes every few seconds) is slow to draw and too dense to read. With `downsample`, the chart only draws enough points to keep the shape of each such series: about one per pixel of the chart's width, with ECharts' [`sampling`](https://echarts.apache.org/en/option.html#series-line.sampling). [Candlesticks](../charts/candlestick.md) and [range area](../charts/range-area.md) bands merge neighbouring points instead. When you [zoom](main.md) in, it samples or merges the points of the zoomed window again, so the detail comes back.
 
-It changes what's drawn, not the data: the header, the legend, [`chart_stats`](series.md) and the [extrema labels](series.md) still use every point.
+It changes what's drawn, not the data: the header, the legend, [`chart_stats`](series.md#series-show-options) and the [extrema labels](series.md#series-show-options) still use every point.
 
 `downsample: true` uses the defaults below. It's off by default.
 
@@ -43,7 +43,7 @@ Only use it on line and area charts without the cases below. If one of them matt
 * **`stacked: true`**: each series is downsampled on its own, so the series may no longer stack properly.
 * The **tooltip** of a line, area or column series shows the nearest point of the data, which may not be a drawn one. Over candles and bands, it shows the merged ones.
 * An **extrema label** can sit next to the line, when its point wasn't drawn.
-* [`show.datalabels`](series.md) only shows on drawn points.
+* [`show.datalabels`](series.md#series-show-options) only shows on drawn points.
 * When you **zoom** in, the y-axis fits the zoomed points, unless [`yaxis`](yaxis.md) sets its `min` and `max`. Without `downsample`, it keeps the scale of the whole chart.
 
 `downsample` sets the `sampling` of the line, area and column series, so the `echarts_config` of a series can still change it.

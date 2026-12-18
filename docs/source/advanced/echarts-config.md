@@ -32,9 +32,18 @@ echarts_config:
     splitNumber: 3
 ```
 
+A key with nothing under it (`null` in YAML) is left out: it doesn't replace the card's or ECharts' value.
+
+Other options take an `echarts_config` of their own, written the same way:
+
+* [a series](../config/series.md): for that series only
+* [`brush`](../config/brush.md): for the brush only
+* [`yaxis`](../config/yaxis.md): for each y-axis
+* the `config` of a [`range_selector` preset](../config/range-selector.md): an `echarts_config` there applies while the preset is picked
+
 ## JavaScript code: `[[[ ]]]`
 
-Some options in ECharts take a javascript function. Write JavaScript code between `[[[` and `]]]`: what it returns becomes the value of the option, so return a function. It can read `hass`, `states` and `user`, see [JavaScript code](javascript.md). The ECharts API is available as the global `echarts` object (eg. `new echarts.graphic.LinearGradient(...)`).
+Some options in ECharts take a javascript function. Write JavaScript code between `[[[` and `]]]`: what it returns becomes the value of the option, so return a function. It can read `hass`, `states`, `user`, `variables` and the card as `this`, see [JavaScript code](javascript.md). The ECharts API is available as the global `echarts` object (eg. `new echarts.graphic.LinearGradient(...)`).
 
 :warning: There is no safeguard around this code, so use it at your own risk.
 
@@ -53,6 +62,6 @@ yaxis:
           ]]]
 ```
 
-- The card follows the entities your functions read with `states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
-- The code runs when the chart is drawn, and again when an entity it read changes: the chart is then drawn anew with its new result.
+- An entity read when the code runs: when it changes, the code runs again and the chart is drawn anew with its new result.
+- An entity read inside the function you return (like `sensor.battery_capacity` here): when it changes, the chart is only drawn again, and the function reads its new state.
 - `EVAL:` followed by a JavaScript expression still works, but is deprecated: see [From `EVAL:` to `[[[ ]]]`](../v4/migration.md#from-eval-to).

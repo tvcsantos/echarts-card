@@ -4,9 +4,9 @@
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `value` | number or string | | Where the color starts. See below for the values it accepts |
+| :white_check_mark: `value` | number or string | | Where the color starts. See below for the values it accepts |
 | `color` | string | the color of the series | A Home Assistant color name like `light-blue`, or any CSS color. See [Colors](series.md#colors) |
-| `opacity` | number | `1` for `line`, `0.7` for `area` | From `0` to `1`. Only for `line` and `area` |
+| `opacity` | number | `1` for `line`, `0.7` for `area` and `rangeArea` | From `0` to `1`. Only for `line`, `area` and `rangeArea` |
 
 
 When a series of the card has a `color_threshold`, it might override the colors (`lineStyle.color`, `areaStyle.color`, `itemStyle.color`) you set through `echarts_config` for that series.
@@ -14,7 +14,7 @@ When a series of the card has a `color_threshold`, it might override the colors 
 It works with:
 
 * `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
-* `series`'s `type`: `column`, `area`, `line`
+* `series`'s `type`: `column`, `area`, `line`, `rangeArea`
 
 Some notes:
 
