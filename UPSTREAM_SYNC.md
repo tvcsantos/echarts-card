@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.1.0, and two docs commits | `3ce89e5` |
-| dev | 3.2.0-dev.2 | `a528b68` |
+| dev | 3.2.0-dev.2, and two docs commits | `e5b225b` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline a528b68..upstream/dev
+git log --oneline e5b225b..upstream/dev
 git log --oneline 3ce89e5..upstream/master
 ```
 
@@ -85,6 +85,38 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-18: the docs after 3.2.0-dev.2
+
+- Upstream range: `a528b68` (3.2.0-dev.2) to `e5b225b`, on upstream's dev: #1392 and #1393. No release yet.
+- Fork: `670392d` (#1392), `43d2dc1` (#1393), and the merge record.
+
+#### Ported
+
+- The "Min/max band" page is now "Range area", with the full `range` option (#1392).
+- Corrections across the docs and the help texts of the visual editor (#1393).
+
+#### Left out
+
+- **`show: false` on the axes of the `minimal` layout (#1393).** Upstream's axes show again with a `yaxis` option. The
+  fork's `minimal` layout always hides them.
+- **The `this_week` preset in the migration page (#1393).** The fork's v3 had no range selector. Its `week` started on
+  Sunday: the page says so instead.
+- **The bar thickness of a timeline (#1393).** Set with ApexCharts' `plotOptions`, which the fork doesn't have.
+
+#### Adapted
+
+- **The options of ApexCharts (#1393):** the pages keep the fork's own text on `echarts_config`, `height`, `locale`, the
+  tooltip, `force_nice_scale`, the order of the series and the rows a card needs in a section.
+- **Versions (#1392, #1393):** upstream's v2 to v3 is the fork's v3 to v4.
+- **The pictures of the basic examples (#1393):** drawn by the fork in the browser tests' page, from simulated data.
+
+#### Fixed along the way
+
+- `hidden_by_default` said that a hidden series still counts for the bounds the card computes itself. It doesn't
+  (`43d2dc1`).
 
 ---
 
