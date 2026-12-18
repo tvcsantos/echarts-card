@@ -283,7 +283,7 @@
         <a href="../../v4/" class="md-tabs__link">
           
   
-  Version 4.0
+  Version 4
 
         </a>
       </li>
@@ -590,7 +590,7 @@
   <span class="md-ellipsis">
     
   
-  Version 4.0
+  Version 4
 
     
   </span>
@@ -606,7 +606,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 4.0
+  Version 4
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1177,6 +1177,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Layouts
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1192,6 +1209,54 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#show-only-one-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show only one series
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Show only one series">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#differences-from-home-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Differences from Home Assistant
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1381,7 +1446,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -1889,6 +1954,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1900,6 +1970,42 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#show-only-one-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show only one series
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Show only one series">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#differences-from-home-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Differences from Home Assistant
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1945,11 +2051,24 @@
 <p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards zero, rounded columns, faint horizontal grid lines and axes without borders or ticks, and no legend: the header names the series. To get a legend, set <code>echarts_config: {legend: {show: true}}</code>: it is the ECharts legend, which you place yourself (see <a href="../../advanced/echarts-config/">ECharts options</a>). When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color (<code>show_dots: false</code> in the <a href="../header/"><code>header</code></a> hides the dots), and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it. An area is strongest at its value furthest from zero and as strong at the same distance on both sides, so one below zero fades upwards. To draw an area flat instead, without leaving the modern layout, set <code>fade: false</code> on the series.</p>
 <p><img alt="modern" src="../../images/modern.png" /></p>
 <p><img alt="An area that fades towards zero on both sides" src="../../images/area_fade_zero.png" /></p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">binary_sensor.dark_outside</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">fade</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">opacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">yaxis</span><span class="p">:</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dark</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">binary_sensor.dark_outside</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nt">fade</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">opacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stepline</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">    </span><span class="nt">stroke_width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dark</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="nt">show</span><span class="p">:</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">      </span><span class="nt">in_header</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
 <p><img alt="A flat area in the modern layout" src="../../images/area_fade.png" /></p>
 </li>
@@ -1957,11 +2076,55 @@
 <p><code>classic</code>: the look of the card before 4.0.0: thicker lines, flat areas, dashed grid lines, an axis line with ticks under the chart and the legend at the bottom. Any other name than <code>modern</code> and <code>minimal</code> gives it too.</p>
 </li>
 <li>
-<p><code>minimal</code>: removes the grid and the axes, and shows the legend at the top.</p>
+<p><code>minimal</code>: the classic look without the grid and the axes, with the legend at the top.</p>
 <p><img alt="minimal" src="../../images/minimal.png" /></p>
 </li>
 </ul>
-<p>For code junkies, you'll find the default options I use in <a href="https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts"><code>src/layouts/chart-options.ts</code></a></p>
+<p>For code junkies, you'll find the default options I use in <a href="https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts"><code>src/layouts/chart-options.ts</code></a>, and those of the <code>modern</code> layout in <a href="https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/modern.ts"><code>modern.ts</code></a></p>
+<h2 id="show-only-one-series">Show only one series<a class="headerlink" href="#show-only-one-series" title="Permanent link">&para;</a></h2>
+<p>In the legend of the <code>classic</code> and <code>minimal</code> layouts, a click on a series hides it or shows it again. To show only that series, click it with Ctrl (Cmd on a Mac) held, or press it for half a second, on a touch screen too. The same again shows every series again. A plain click still hides or shows the series clicked, also the only one shown. From the keyboard, it's Enter, and Ctrl+Enter or Cmd+Enter.</p>
+<p>In the header of the <code>modern</code> layout, a click with Ctrl or Cmd held does the same, and a long press opens the more-info dialog. To show only one series with a long press there too, set it on each series:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.indoor_temperature</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">header_actions</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">tap_action</span><span class="p">:</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">toggle-series</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">      </span><span class="nt">hold_action</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isolate-series</span>
+</span></code></pre></div>
+<p>The ECharts legend (<code>echarts_config: {legend: {show: true}}</code>) only hides and shows series.</p>
+<h3 id="differences-from-home-assistant">Differences from Home Assistant<a class="headerlink" href="#differences-from-home-assistant" title="Permanent link">&para;</a></h3>
+<p>The gestures are those of the legend of Home Assistant's own history and statistics charts. The card differs from it on purpose in three ways:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Home Assistant</th>
+<th>This card</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>When a long press acts</td>
+<td>After half a second, the finger still down</td>
+<td>When you let go, after half a second or more</td>
+<td>The legend responds to a press like the card's header: a circle shows that the press is long enough, and scrolling cancels it</td>
+</tr>
+<tr>
+<td>Long press with a mouse</td>
+<td>Does nothing more than a click</td>
+<td>Shows only that series, like a click with Ctrl or Cmd</td>
+<td>The same: one way to press in the whole card</td>
+</tr>
+<tr>
+<td>Click on the name</td>
+<td>Opens the more-info dialog by default, only the icon hides or shows the series</td>
+<td>Hides or shows the series, like the icon</td>
+<td>A click on the name has always done this in the card</td>
+</tr>
+</tbody>
+</table>
 
 
 

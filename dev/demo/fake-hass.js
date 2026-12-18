@@ -365,6 +365,11 @@ export class FakeHass {
     this.hourly = new Map();
     this.meters = {};
     this.sims = {};
+    // The live histories the cards follow, and what they do at each Home Assistant event
+    this.feeds = new Set();
+    this.listeners = new Set();
+    // The same one in every `hass`, as in Home Assistant: the cards keep the one they subscribed to
+    this.connection = this.makeConnection();
     this.now = this.simStart;
     this.advance(now);
   }
@@ -428,7 +433,68 @@ export class FakeHass {
         rows.push({ start: t, change: round(change, 3), sum: round(sum, 3) });
       }
     }
-    return from;
+    this.feeds.forEach((feed) => this.sendNewStates(feed, from, now));
+    const passed = (period) => Math.floor(from / period) !== Math.floor(now / period);
+    if (passed(STEP)) this.fire('recorder_5min_statistics_generated');
+    if (passed(HOUR)) this.fire('recorder_hourly_statistics_generated');
+  }
+
+  // ---- The connection: the live histories (`history/stream`) and the events
+
+  makeConnection() {
+    return {
+      subscribeMessage: async (callback, message) => {
+        if (message.type !== 'history/stream') return () => undefined;
+        const feed = { callback, ids: message.entity_ids, attributes: !message.no_attributes };
+        this.feeds.add(feed);
+        this.sendSavedStates(feed, Date.parse(message.start_time));
+        return () => this.feeds.delete(feed);
+      },
+      subscribeEvents: async (callback, event) => {
+        const listener = { callback, event };
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+      },
+      sendMessagePromise: async () => undefined,
+      // It is never lost
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+  }
+
+  /** The states from `start` to now, then a second message for those not saved yet, as Home Assistant: none here */
+  sendSavedStates(feed, start) {
+    const times = { start_time: start / 1000, end_time: this.now / 1000 };
+    this.send(feed, { states: this.feedStates(feed, start, this.now, true), ...times });
+    this.send(feed, { states: {}, ...times });
+  }
+
+  /** The states after `from`, up to `to`: live ones come without a start_time */
+  sendNewStates(feed, from, to) {
+    const states = this.feedStates(feed, from, to, false);
+    if (Object.keys(states).length) this.send(feed, { states });
+  }
+
+  // Later, as from a server: the cards have the subscription, and the new `hass`, by then
+  send(feed, message) {
+    setTimeout(() => this.feeds.has(feed) && feed.callback(message));
+  }
+
+  fire(event) {
+    this.listeners.forEach(
+      (listener) => listener.event === event && setTimeout(() => listener.callback({ event_type: event })),
+    );
+  }
+
+  /** The history of a feed's entities, in the short form of `history/stream`: times in seconds */
+  feedStates({ ids, attributes }, start, end, initial) {
+    const states = {};
+    for (const id of ids) {
+      const rows = this.entityHistory(id, start, end, initial, attributes);
+      if (rows.length)
+        states[id] = rows.map((r) => ({ s: r.state, a: r.attributes, lu: Date.parse(r.last_updated) / 1000 }));
+    }
+    return states;
   }
 
   // ---- States
@@ -751,11 +817,7 @@ export class FakeHass {
         }
       },
       callService: async () => undefined,
-      connection: {
-        subscribeMessage: async () => () => undefined,
-        subscribeEvents: async () => () => undefined,
-        sendMessagePromise: async () => undefined,
-      },
+      connection: this.connection,
     };
   }
 }

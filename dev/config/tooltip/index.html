@@ -283,7 +283,7 @@
         <a href="../../v4/" class="md-tabs__link">
           
   
-  Version 4.0
+  Version 4
 
         </a>
       </li>
@@ -590,7 +590,7 @@
   <span class="md-ellipsis">
     
   
-  Version 4.0
+  Version 4
 
     
   </span>
@@ -606,7 +606,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 4.0
+  Version 4
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1451,7 +1451,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -2055,7 +2055,7 @@
 
 
 <h1 id="modern_tooltip-options"><code>modern_tooltip</code> Options<a class="headerlink" href="#modern_tooltip-options" title="Permanent link">&para;</a></h1>
-<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: a dot on each line or area, the column or the candle brighter. A range band gets no highlight. A line stands at that time.</p>
+<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: a dot on each line or area, the column or the candle brighter. A range band gets no highlight. A line stands at that time. Charts over time are line and scatter charts: no <code>chart_type</code>, or <code>chart_type: line</code> or <code>scatter</code> (not <code>timeline</code>). It is on with every <code>layout</code>, <code>classic</code> and <code>minimal</code> too: set <code>enabled: false</code> for ECharts' own tooltip.</p>
 <table>
 <thead>
 <tr>
@@ -2070,7 +2070,7 @@
 <td><code>enabled</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td><code>false</code> shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A <code>tooltip.formatter</code> in <code>echarts_config</code> replaces both</td>
+<td><code>false</code> shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A <code>tooltip.formatter</code> in <code>echarts_config</code> always wins</td>
 </tr>
 <tr>
 <td><code>time_format</code></td>
@@ -2168,7 +2168,7 @@
 </tr>
 </tbody>
 </table>
-<p>The default tooltip is the title followed by <code>rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. A <code>&lt;div class="tooltip-sub"&gt;</code> shows under a row, smaller and dimmer. Style the rest with inline styles.</p>
+<p>The default tooltip is the title followed by <code>rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. With <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, the default tooltip draws each previous period under its series, with its offset and the change (see <a href="../series/#series-show-options"><code>show.tooltip_compare</code></a>). <code>r.html</code> is the plain row: a custom tooltip shows those periods like other series, named <code>Name (-1d)</code>. A <code>&lt;div class="tooltip-sub"&gt;</code> shows under a row, smaller and dimmer. Style the rest with inline styles.</p>
 <p>A line under a series' row, from a series left out of the tooltip:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>
@@ -2195,7 +2195,7 @@
 </span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="no">]]]</span>
 </span></code></pre></div>
 <p><img alt="A line under a series" src="../../images/tooltip_sub_line.png" /></p>
-<p>The change from yesterday:</p>
+<p>For the change against the previous period, <a href="../series/#comparing-with-previous-periods"><code>compare</code></a> does it out of the box. With your own text, the change from yesterday:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">span</span><span class="p">:</span>

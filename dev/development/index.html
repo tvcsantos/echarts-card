@@ -283,7 +283,7 @@
         <a href="../v4/" class="md-tabs__link">
           
   
-  Version 4.0
+  Version 4
 
         </a>
       </li>
@@ -590,7 +590,7 @@
   <span class="md-ellipsis">
     
   
-  Version 4.0
+  Version 4
 
     
   </span>
@@ -606,7 +606,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 4.0
+  Version 4
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1368,7 +1368,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -2105,6 +2105,8 @@ Each card has a button that shows its configuration, which can be changed in pla
 Besides <code>custom:echarts-card</code>, the demo knows the <code>heading</code>, <code>markdown</code>, <code>button</code>, <code>grid</code> and <code>vertical-stack</code> cards.
 A card's <code>cache</code> is off: the history is made in the page. The page loads the fonts, the icons and <code>js-yaml</code> from
 jsDelivr, and <code>./echarts-card.js</code> when it is published next to it, else <code>../dist/echarts-card.js</code>.</p>
+<p>When the card asks Home Assistant for something new, <code>demo/fake-hass.js</code> has to answer it too. The CI checks that every
+chart of the demo has data; to check it locally, after <code>npm run build</code>: <code>npx playwright test demo --project=chromium</code>.</p>
 <p>The documentation's "Demo" tab is this dashboard: <code>scripts/docs-demo.sh</code> copies <code>demo/</code> into <code>docs/source/demo/</code>
 (ignored by git), with the card built in <code>dist/</code>. The release does it before publishing the docs, so each version of the
 documentation has the demo of its own card; the docs check of a pull request copies the page only. To see it in the

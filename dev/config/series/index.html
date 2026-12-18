@@ -283,7 +283,7 @@
         <a href="../../v4/" class="md-tabs__link">
           
   
-  Version 4.0
+  Version 4
 
         </a>
       </li>
@@ -590,7 +590,7 @@
   <span class="md-ellipsis">
     
   
-  Version 4.0
+  Version 4
 
     
   </span>
@@ -606,7 +606,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 4.0
+  Version 4
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -826,6 +826,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Colors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-off-and-other-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On, off and other states
       </span>
     </span>
   </a>
@@ -1501,7 +1512,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -2044,6 +2055,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#on-off-and-other-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On, off and other states
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#comparing-with-previous-periods" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2169,7 +2191,7 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>entity</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity (since v4.0.0). Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#band-from-two-entities-or-attributes"><code>range</code></a> gives both edges an entity (since v4.0.0)</td>
+<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity. Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#the-range-option"><code>range</code></a> gives both edges an entity</td>
 </tr>
 <tr>
 <td><code>attribute</code></td>
@@ -2179,9 +2201,9 @@
 </tr>
 <tr>
 <td><code>name</code></td>
-<td style="text-align: center;">string or list</td>
+<td style="text-align: center;">string, object or list</td>
 <td style="text-align: center;"></td>
-<td>Override the name of the entity. Since v4.0.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see <a href="#series-names">Series names</a></td>
+<td>Override the name of the entity. It defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see <a href="#series-names">Series names</a></td>
 </tr>
 <tr>
 <td><code>stack_group</code></td>
@@ -2199,13 +2221,13 @@
 <td><code>color</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>Color of the serie: a Home Assistant color name like <code>light-green</code>, or any CSS color. See <a href="#colors">Colors</a></td>
+<td>Color of the series: a Home Assistant color name like <code>light-green</code>, or any CSS color. See <a href="#colors">Colors</a></td>
 </tr>
 <tr>
 <td><code>opacity</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>0.7</code> for <code>area</code> and <code>rangeArea</code>, else <code>1</code></td>
-<td>The opacity of the line or filled area, between <code>0</code> and <code>1</code></td>
+<td style="text-align: center;"><code>0.5</code> for an <code>area</code> that fades (<code>modern</code> layout), <code>0.7</code> for other <code>area</code>s and <code>rangeArea</code>, else <code>1</code></td>
+<td>The opacity of the line or filled area, between <code>0</code> and <code>1</code>.</td>
 </tr>
 <tr>
 <td><code>fade</code></td>
@@ -2216,8 +2238,8 @@
 <tr>
 <td><code>stroke_width</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>5</code> for <code>line</code> and <code>area</code>, else <code>0</code></td>
-<td>Change the width of the line. Only works for <code>area</code>, <code>line</code> and <code>rangeArea</code> (the edges of the band)</td>
+<td style="text-align: center;"><code>2</code> for <code>line</code> and <code>area</code> (<code>5</code> with the <code>classic</code> and <code>minimal</code> layouts), <code>1</code> for <code>candlestick</code>, else <code>0</code></td>
+<td>Change the width of the line. Only works for <code>area</code>, <code>line</code>, <code>rangeArea</code> (the edges of the band) and <code>candlestick</code> (the wick)</td>
 </tr>
 <tr>
 <td><code>stroke_dash</code></td>
@@ -2229,7 +2251,7 @@
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>line</code></td>
-<td><code>line</code>, <code>area</code> or <code>column</code> are supported for now. Since v4.0.0, <code>rangeArea</code> draws a band from the min to the max of <a href="../../charts/range-area/">statistics</a>, or between two entities or attributes, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
+<td><code>line</code>, <code>area</code> or <code>column</code>. <code>rangeArea</code> draws a band between a low and a high edge, see <a href="../../charts/range-area/">Range area</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
 </tr>
 <tr>
 <td><code>curve</code></td>
@@ -2247,7 +2269,7 @@
 <td><code>extend_to</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>end</code></td>
-<td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything. Only available for <code>line</code> and <code>area</code> types, and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
+<td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything. Only for <code>line</code>, <code>area</code> and <code>rangeArea</code> series (not <code>column</code> nor <code>candlestick</code>), and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
 </tr>
 <tr>
 <td><code>unit</code></td>
@@ -2258,14 +2280,14 @@
 <tr>
 <td><code>float_precision</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>1</code></td>
-<td>The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph</td>
+<td style="text-align: center;">up to 1 decimal</td>
+<td>The number of decimals shown in the header, the legend and the tooltip. Without it, values show up to 1 decimal, without trailing zeros. It doesn't change what is drawn</td>
 </tr>
 <tr>
 <td><code>fill_raw</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>'null'</code></td>
-<td>If there is any missing value in the history, <code>last</code> will replace them with the last non-empty state, <code>zero</code> will fill missing values with <code>0</code>, <code>'null'</code> will fill missing values with <code>null</code>. This is applied before <code>group_by</code> options. Since v4.0.0, it also applies to <code>statistics</code>: a period without statistics (the entity was unavailable all along) is a missing value</td>
+<td>If there is any missing value in the history, <code>last</code> will replace them with the last non-empty state, <code>zero</code> will fill missing values with <code>0</code>, <code>'null'</code> will fill missing values with <code>null</code>. This is applied before <code>group_by</code> options. It also applies to <code>statistics</code>: a period without statistics (the entity was unavailable all along) is a missing value</td>
 </tr>
 <tr>
 <td><code>group_by</code></td>
@@ -2301,7 +2323,7 @@
 <td><code>offset</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>This is different from the main <code>offset</code> parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set <code>time_delta</code> to the same value. Valid values are any time string starting with <code>-</code> or <code>+</code>, eg: <code>-1h</code>, <code>-12min</code>, <code>-1d</code>, <code>-1h25</code>, <code>-10sec</code>, <code>-1month</code>, <code>-1y</code>, <code>+15min</code>, ... Combined with <code>group_by</code>, it also shifts where this series' buckets start, see <a href="../group-by/">group_by</a>.<br/><code>-1span</code>, <code>+2span</code>... is a number of <code>graph_span</code>s: with <code>graph_span: 1w</code>, <code>-1span</code> is <code>-1w</code>. It follows the <code>graph_span</code> shown, so with a <a href="../range-selector/">range selector</a> the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with <code>-1y</code>, last year's 1 March is drawn on this year's 1 March, and with <code>-1month</code> the 15th of last month on the 15th of this one. A date the graph doesn't have is left out (since v2.5.0): 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly <code>group_by</code> buckets always start on the 1st, so they are never left out: 29 February counts in last year's February.</td>
+<td>This is different from the main <code>offset</code> parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set <code>time_delta</code> to the same value. Valid values are any time string starting with <code>-</code> or <code>+</code>, eg: <code>-1h</code>, <code>-12min</code>, <code>-1d</code>, <code>-1h25</code>, <code>-10sec</code>, <code>-1month</code>, <code>-1y</code>, <code>+15min</code>, ... Combined with <code>group_by</code>, it also shifts where this series' buckets start, see <a href="../group-by/">group_by</a>.<br/><code>-1span</code>, <code>+2span</code>... is a number of <code>graph_span</code>s: with <code>graph_span: 1w</code>, <code>-1span</code> is <code>-1w</code>. It follows the <code>graph_span</code> shown, so with a <a href="../range-selector/">range selector</a> the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with <code>-1y</code>, last year's 1 March is drawn on this year's 1 March, and with <code>-1month</code> the 15th of last month on the 15th of this one. A date the graph doesn't have is left out: 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly <code>group_by</code> buckets always start on the 1st, so they are never left out: 29 February counts in last year's February.</td>
 </tr>
 <tr>
 <td><code>compare</code></td>
@@ -2331,19 +2353,25 @@
 <td><code>color_threshold</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td>See <a href="../color-threshold/">color_threshold</a>. Since v4.0.0, a <code>value</code> can be a percentage of the series range, an entity or <code>[[[ ]]]</code> code, see <a href="../color-threshold/">color_threshold</a></td>
+<td>See <a href="../color-threshold/">color_threshold</a>. A <code>value</code> can be a percentage of the series range, an entity or <code>[[[ ]]]</code> code, see <a href="../color-threshold/">color_threshold</a></td>
 </tr>
 <tr>
 <td><code>state_map</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td>With <code>chart_type: timeline</code>, the color and text of each state. See <a href="../../charts/timeline/">timeline</a></td>
+<td>The number and the text of each state that isn't a number, see <a href="#on-off-and-other-states">On, off and other states</a>. With <code>chart_type: timeline</code>, the color and text of each state, see <a href="../../charts/timeline/">timeline</a></td>
+</tr>
+<tr>
+<td><code>range</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>The <code>low</code> and <code>high</code> edges of a <code>rangeArea</code> band: entities or attributes, other series, or the <code>top</code> or <code>bottom</code> of the chart. See <a href="../../charts/range-area/#the-range-option">The <code>range</code> option</a></td>
 </tr>
 <tr>
 <td><code>id</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>Names the series, for <a href="../range-selector/">range selector presets</a> and <a href="../actions/#hide-or-show-series-from-another-card">buttons of other cards</a>. Two series of the card can't have the same <code>id</code>. Not in <code>all_series_config</code></td>
+<td>Names the series, for <a href="../range-selector/">range selector presets</a>, <a href="../actions/#hide-or-show-series-from-another-card">buttons of other cards</a> and the <a href="../../charts/range-area/#band-along-other-series">bands that follow it</a>. Two series of the card can't have the same <code>id</code>. Not in <code>all_series_config</code></td>
 </tr>
 <tr>
 <td><code>yaxis_id</code></td>
@@ -2355,7 +2383,7 @@
 <td><code>show</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td>See <a href="#series-show-options">serie's show options</a></td>
+<td>See <a href="#series-show-options">the series' <code>show</code> options</a></td>
 </tr>
 <tr>
 <td><code>header_actions</code></td>
@@ -2383,42 +2411,116 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">light-blue</span>
 </span></code></pre></div>
 <p>In <a href="../../advanced/echarts-config/"><code>echarts_config</code></a>, colors go straight to ECharts, which doesn't know the Home Assistant names.</p>
+<h2 id="on-off-and-other-states">On, off and other states<a class="headerlink" href="#on-off-and-other-states" title="Permanent link">&para;</a></h2>
+<p>A series draws states that aren't numbers without a <a href="../../advanced/transform/"><code>transform</code></a>: <code>on</code> at <code>1</code> and <code>off</code> at <code>0</code>, like those of a <code>binary_sensor</code>, an <code>input_boolean</code> or a <code>switch</code>. Wherever the card shows a value of the series, it shows the state instead, in Home Assistant's words ("On", "Off", "Detected" for a motion sensor...): in the header, the legend, the tooltip, the data labels, and the <a href="#series-show-options"><code>header_stats</code> and <code>chart_stats</code></a> that are values of the series (<code>min</code>, <code>max</code>, <code>first</code>, <code>last</code>, <code>median</code> and percentiles). A y-axis whose series all draw states shows the states too, from the lowest to the highest.</p>
+<p><img alt="A boiler drawn from its on/off states" src="../../images/states.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Living room</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">show_states</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nt">yaxis</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boiler</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">opposite</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">binary_sensor.boiler</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boiler</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stepline</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="nt">stroke_width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="nt">opacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+</span></code></pre></div>
+<p><code>state_map</code> draws other states, and gives any state its own text:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">climate.living_room</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">attribute</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hvac_action</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stepline</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">state_map</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">heating</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Heating</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">idle</span><span class="p">:</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="s">'off'</span><span class="p p-Indicator">:</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>1</code> for <code>on</code>, <code>0</code> for <code>off</code></td>
+<td>The number the state is drawn at. A state without one isn't drawn</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;">Home Assistant's text of the state</td>
+<td>The text shown for the state</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Only with <code>chart_type: timeline</code>, see <a href="../../charts/timeline/">timeline</a></td>
+</tr>
+</tbody>
+</table>
+<p>Unquoted <code>on</code> and <code>off</code> keys work too: Home Assistant's YAML reads them as <code>true</code> and <code>false</code>, which the card matches to <code>on</code> and <code>off</code>.</p>
+<ul>
+<li>A value that isn't the number of a state shows as a number: a <a href="../group-by/"><code>group_by</code></a> bucket where the boiler was on for 20 minutes of the hour is <code>0.33</code>. So do the stats that aren't values of the series: <code>avg</code>, <code>sum</code>, <code>diff</code>... <code>time_avg</code> is the share of the time the state was <code>on</code>.</li>
+<li>A y-axis shared with a series of numbers keeps its numbers, and so does one whose <a href="../../advanced/echarts-config/"><code>echarts_config</code></a> sets its own <code>axisLabel.formatter</code>. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".</li>
+<li><code>in_header: raw</code> and <code>legend_value: raw</code> show the entity's state.</li>
+<li>A <a href="../../advanced/transform/"><code>transform</code></a> still decides what is drawn. The text comes from the numbers of the states: a transform that draws <code>on</code> at <code>100</code> needs <code>state_map: {'on': {value: 100}}</code> for the card to show "On".</li>
+<li>A <a href="../../advanced/data-generator/"><code>data_generator</code></a> can return states as text: <code>[[timestamp, 'on'], [timestamp, 'off']]</code>.</li>
+</ul>
 <h2 id="comparing-with-previous-periods">Comparing with previous periods<a class="headerlink" href="#comparing-with-previous-periods" title="Permanent link">&para;</a></h2>
 <p>With <code>compare</code>, a series is drawn again over its previous periods, each one <code>graph_span</code> further back: yesterday and the day before on a chart of today, the last weeks on a chart of this week. Set it in <code>all_series_config</code> to compare every series.</p>
 <p><img alt="compare" src="../../images/compare.png" /></p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">span</span><span class="p">:</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isoWeek</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isoWeek</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
 </span></code></pre></div>
 <ul>
-<li>Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (<code>#ff9800</code>, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: <code>Consumption (-1w)</code>. It isn't in the header.</li>
+<li>Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (<code>#ff9800</code>; the default colours are hex, except the first series' accent colour). A named, CSS or theme colour keeps its strength, and only the dash and width change. Its name says how far back it is: <code>Consumption (-1w)</code>. It isn't in the header.</li>
 <li>Beside the series' value, the header shows the change against the same moment of the first compared period: <code>▼ 2.3% vs -1d</code>. <a href="#series-show-options"><code>show.header_compare</code></a> shows the change in the series' unit instead (<code>diff</code>: <code>▼ 0.5 °C vs -1d</code>), the compared value (<code>last</code>: <code>-1d: 20.8 °C</code>), or nothing (<code>false</code>). In a <code>table</code> header (<code>header.mode: table</code>), it's a <code>vs -1d</code> column. <a href="#series-show-options"><code>show.header_stats_color</code></a> colours the change. The moment is the one of the value shown: now, or a later point when the header shows one, like the last point of a forecast (<code>data_generator</code>) or the next point with <code>in_header: after_now</code>.</li>
 <li>A series whose buckets add up (<code>statistics: { type: change }</code> by day, week or month, or a <code>group_by</code> with <code>sum</code>, <code>delta</code>, <code>diff</code> or <code>increase</code>) shows in the header a bucket still filling up: today so far. Its compared bucket is then counted up to the same moment too, today until 14:37 against yesterday until 14:37, not against the whole of yesterday. This is only while the chart shows now: in a past period, whole buckets are compared. Statistics are counted in whole hours, like the bucket of today, which Home Assistant fills hour by hour: until 14:00 at 14:37, and nothing yet in the first hour of the period. The chart and the tooltip still show whole buckets.</li>
 <li>In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: <code>-1w +12.4%  29.2 kWh</code>. <a href="#series-show-options"><code>show.tooltip_compare</code></a> shows the change in the series' unit instead (<code>diff</code>), or nothing (<code>false</code>). <a href="#series-show-options"><code>show.header_stats_color</code></a> colours the change too. When the series itself has no value at that time, they keep their full name.</li>
 <li>With a <a href="../range-selector/"><code>range_selector</code></a>, the periods follow the preset shown: the days before on <code>today</code>, the weeks before on <code>this_week</code>.</li>
 <li>With <code>stacked: true</code>, each previous period has its own stack: beside the current one for columns, over the same scale for lines and areas.</li>
-<li>A series with an <code>offset</code> of its own isn't compared, and charts without a time axis (<code>chart_type</code>) aren't either.</li>
+<li>A series with an <code>offset</code> of its own isn't compared, and series are only compared with the default <code>chart_type</code> (<code>line</code>): not in <code>scatter</code>, <code>timeline</code>, <code>pie</code>, <code>donut</code> or <code>radialBar</code> charts.</li>
 </ul>
 <p><img alt="compare_tooltip" src="../../images/compare_tooltip.png" /></p>
 <h3 id="same-period-last-year">Same period last year<a class="headerlink" href="#same-period-last-year" title="Permanent link">&para;</a></h3>
 <p>Give <code>compare</code> an offset instead of a number of periods, and the series is drawn again that far back: <code>-1y</code> is the same period last year, whatever the <code>graph_span</code> or <a href="../range-selector/">range selector</a> preset shown. A list draws several, in its order: the header's change is against the first one.</p>
 <p><img alt="compare_yoy" src="../../images/compare_yoy.png" /></p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="c1"># the previous period, and the same period last year</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-1span</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">-1y</span><span class="p p-Indicator">]</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="c1"># the previous period, and the same period last year</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-1span</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">-1y</span><span class="p p-Indicator">]</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
 </span></code></pre></div>
 <ul>
 <li>Offsets are written like a series <code>offset</code>: <code>-1y</code>, <code>-2y</code>, <code>-6month</code>... <code>-1span</code> is one <code>graph_span</code> back, so <code>compare: [-1span, -2span]</code> is the same as <code>compare: 2</code>.</li>
@@ -2428,17 +2530,17 @@
 <h3 id="with-echarts_config">With <code>echarts_config</code><a class="headerlink" href="#with-echarts_config" title="Permanent link">&para;</a></h3>
 <p>Each previous period is drawn from a copy of its series, the series' own <code>echarts_config</code> included.</p>
 <p>Write the card's <code>echarts_config</code> as if there was no <code>compare</code>. A list in its <code>series</code> has one item per series of your config: each previous period uses the item of its series.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.consumption</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.production</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="nt">echarts_config</span><span class="p">:</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="c1"># smooth for consumption and its previous day, steps for production and its previous day</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">smooth</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">end</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.consumption</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.production</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="nt">echarts_config</span><span class="p">:</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="c1"># smooth for consumption and its previous day, steps for production and its previous day</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">smooth</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">end</span>
 </span></code></pre></div>
 <h3 id="series-index">Series index<a class="headerlink" href="#series-index" title="Permanent link">&para;</a></h3>
 <p>If you use <code>seriesIndex</code> (in the rows and points of <a href="../tooltip/#custom-tooltip"><code>modern_tooltip.custom</code></a>), the previous periods are numbered after all your series. With a <code>consumption</code> and a <code>production</code> series, both with <code>compare: true</code> on a <code>graph_span: 1d</code>:</p>
@@ -2470,7 +2572,7 @@
 </table>
 <p>So <code>0</code> and <code>1</code> are always your own series, even when comparing is turned on or off from the <a href="../range-selector/#comparing"><code>range_selector</code></a>.</p>
 <h2 id="series-names">Series names<a class="headerlink" href="#series-names" title="Permanent link">&para;</a></h2>
-<p>Since v4.0.0, when you don't set a <code>name</code>, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.</p>
+<p>When you don't set a <code>name</code>, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>This requires Home Assistant 2025.11 or later. On older versions, the card uses the entity's <code>friendly_name</code>.</p>
@@ -2510,31 +2612,31 @@
 </tr>
 </tbody>
 </table>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">entity</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Temperature in</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">device</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">entity</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Temperature in</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">device</span>
 </span></code></pre></div>
 <p>This is the same format the Home Assistant card editor uses for names, so you can copy a <code>name</code> from the YAML of another card. In <code>all_series_config</code>, it gives every series a name built the same way, from its own entity:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">all_series_config</span><span class="p">:</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Outside</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:echarts-card</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">all_series_config</span><span class="p">:</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Outside</span>
 </span></code></pre></div>
 <p>A <code>name</code> in a series replaces the one from <code>all_series_config</code>.</p>
 <h2 id="series-show-options">series' <code>show</code> Options<a class="headerlink" href="#series-show-options" title="Permanent link">&para;</a></h2>
@@ -2552,7 +2654,7 @@
 <td><code>legend_value</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>Show/Hide the state in the legend. Will still display the name. With <code>true</code>, the legend shows the last value of the series. Like <code>in_header</code> (introduced in v4.0.0): <code>raw</code> shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using <code>data_generator</code>), <code>before_now</code> shows the value just before the current time and <code>after_now</code> the value just after it</td>
+<td>Show/Hide the state in the legend. Will still display the name. With <code>true</code>, the legend shows the last value of the series. Like <code>in_header</code>: <code>raw</code> shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using <code>data_generator</code>), <code>before_now</code> shows the value just before the current time and <code>after_now</code> the value just after it</td>
 </tr>
 <tr>
 <td><code>in_legend</code></td>
@@ -2570,7 +2672,7 @@
 <td><code>in_header</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code> (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time (Introduced in v1.8.0)</td>
+<td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code>, it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time</td>
 </tr>
 <tr>
 <td><code>name_in_header</code></td>
@@ -2648,19 +2750,19 @@
 <td><code>datalabels</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code> (introduced in v1.7.0), it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>).</td>
+<td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code>, it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>).</td>
 </tr>
 <tr>
 <td><code>hidden_by_default</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a>. A hidden series doesn't count to scale the y-axis, except for the bounds of a <a href="../yaxis/"><code>yaxis</code></a> computed by the card (soft or absolute <code>min</code>/<code>max</code> and <code>align_to</code>), which take all the series of the axis into account</td>
+<td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a>. A hidden series doesn't count to scale the y-axis</td>
 </tr>
 <tr>
 <td><code>extremas</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>If <code>true</code>, will show the min and the max of the series in the chart.  If the value is <code>time</code>, it will display also the time of the min/max value next to the value. From v2.0.0, <code>min</code> or <code>max</code> will display the min or the max only and <code>min+time</code> or <code>max+time</code> will display the time of the min or the max. Displaying the time doesn't work with <code>stacked: true</code>. Since v4.0.0, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown.</td>
+<td>If <code>true</code>, will show the min and the max of the series in the chart.  If the value is <code>time</code>, it will display also the time of the min/max value next to the value. <code>min</code> or <code>max</code> will display the min or the max only and <code>min+time</code> or <code>max+time</code> will display the time of the min or the max. Displaying the time doesn't work with <code>stacked: true</code>. The labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown.</td>
 </tr>
 <tr>
 <td><code>in_brush</code></td>
@@ -2678,7 +2780,7 @@
 <td><code>unit</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>If <code>false</code>, the unit won't be displayed. If set to <code>before_value</code>, the unit will be displayed in front of the value. Does nothing when <code>as_duration</code> is set to <code>true</code></td>
+<td>If <code>false</code>, the unit won't be displayed. If set to <code>before_value</code>, the unit will be displayed in front of the value. Does nothing when <code>as_duration</code> is set</td>
 </tr>
 </tbody>
 </table>

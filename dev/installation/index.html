@@ -285,7 +285,7 @@
         <a href="../v4/" class="md-tabs__link">
           
   
-  Version 4.0
+  Version 4
 
         </a>
       </li>
@@ -572,10 +572,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#home-assistant-marketplace-or-hacs" class="md-nav__link">
+  <a href="#home-assistant-marketplace-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Home Assistant Marketplace or HACS
+        Home Assistant Marketplace (recommended)
       </span>
     </span>
   </a>
@@ -681,7 +681,7 @@
   <span class="md-ellipsis">
     
   
-  Version 4.0
+  Version 4
 
     
   </span>
@@ -697,7 +697,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 4.0
+  Version 4
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1459,7 +1459,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -1991,10 +1991,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#home-assistant-marketplace-or-hacs" class="md-nav__link">
+  <a href="#home-assistant-marketplace-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Home Assistant Marketplace or HACS
+        Home Assistant Marketplace (recommended)
       </span>
     </span>
   </a>
@@ -2074,9 +2074,10 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
-<h2 id="home-assistant-marketplace-or-hacs">Home Assistant Marketplace or HACS<a class="headerlink" href="#home-assistant-marketplace-or-hacs" title="Permanent link">&para;</a></h2>
-<p>Open the card in your Home Assistant instance and install it. If prompted, add it as a custom repository in the <strong>Dashboard</strong> category.</p>
-<p><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=tvcsantos&amp;repository=echarts-card&amp;category=plugin"><img alt="Open ECharts Card in Home Assistant" src="https://my.home-assistant.io/badges/hacs_repository.svg" /></a></p>
+<h2 id="home-assistant-marketplace-recommended">Home Assistant Marketplace (recommended)<a class="headerlink" href="#home-assistant-marketplace-recommended" title="Permanent link">&para;</a></h2>
+<p>Open the card in your Home Assistant instance and install it from the <a href="https://www.home-assistant.io/integrations/marketplace/">Marketplace</a>, under <strong>Settings</strong> &gt; <strong>Marketplace</strong>. If prompted, add it as a custom repository in the <strong>Dashboard</strong> category.
+<small><em>The Marketplace is built into Home Assistant since 2026.11. On older versions, install the card from <a href="https://hacs.xyz/">HACS</a> instead.</em></small></p>
+<p><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvcsantos&amp;repository=echarts-card&amp;category=plugin"><img alt="Open ECharts Card in Home Assistant" src="https://my.home-assistant.io/badges/marketplace_repository.svg" /></a></p>
 <p>You can also add <code>https://github.com/tvcsantos/echarts-card</code> through <strong>Custom repositories</strong> in the Marketplace or HACS. After installation, reload your dashboard and use <code>type: custom:echarts-card</code> in your card configuration.</p>
 <h2 id="manual-install">Manual install<a class="headerlink" href="#manual-install" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2094,25 +2095,28 @@
 </li>
 <li>
 <p>Grab <code>echarts-card.js</code>:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>wget https://github.com/tvcsantos/echarts-card/releases/latest/download/echarts-card.js
+</span></code></pre></div>
+</li>
+<li>
+<p>Add the resource reference as described below.</p>
 </li>
 </ol>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>$ wget https://github.com/tvcsantos/echarts-card/releases/download/v4.1.0/echarts-card.js
-</span></code></pre></div>
-<ol>
-<li>Add the resource reference as described below.</li>
-</ol>
 <h2 id="add-resource-reference">Add resource reference<a class="headerlink" href="#add-resource-reference" title="Permanent link">&para;</a></h2>
-<p>If you configure Lovelace via YAML, add a reference to <code>echarts-card.js</code> inside your <code>configuration.yaml</code>:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/local/echarts-card.js?v=4.1.0</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">module</span>
+<p>If you configure your dashboards in YAML, add a reference to <code>echarts-card.js</code> inside your <code>configuration.yaml</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">lovelace</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">resource_mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yaml</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/local/echarts-card.js?v=4.3.0</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">module</span>
 </span></code></pre></div>
+<p>The <code>?v=</code> part makes the browser load the new file after an update: change its value each time you update the card, eg. to the card's version.</p>
 <p>Else, if you prefer the graphical editor, use the menu to add the resource:</p>
 <ol>
-<li>Make sure, advanced mode is enabled in your user profile (click on your user name to get there)</li>
-<li>Navigate to Dashboard --&gt; Edit Dashboard --&gt; Manage resources. Click the '+ Add Resource' icon in bottom-right.</li>
-<li>Enter URL <code>/local/echarts-card.js</code> and select type "JavaScript Module".</li>
-<li>Restart Home Assistant.</li>
+<li>Go to <strong>Settings</strong> &gt; <strong>Dashboards</strong>, open the three-dot menu at the top right and pick <strong>Resources</strong>.</li>
+<li>Click <strong>Add resource</strong>.</li>
+<li>Enter the URL <code>/local/echarts-card.js?v=1</code> and pick <strong>JavaScript module</strong>.</li>
+<li>Reload the page with the browser's cache cleared. After each update, change the <code>?v=</code> value of the resource.</li>
 </ol>
 
 
