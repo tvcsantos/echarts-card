@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as echarts from 'echarts';
 import { HomeAssistant } from 'custom-card-helpers';
 import { buildChartOption, ChartRenderData } from './chart-options';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
@@ -9,7 +10,7 @@ const RED = '#ff0000';
 const hass = { states: {}, locale: { language: 'en', number_format: 'language', time_format: '24' } } as unknown as HomeAssistant;
 
 // The option of a chart of one series, whose thresholds turn red at 50
-function build(serie: Partial<ChartCardSeriesConfig>, chart_type?: string, value = 0) {
+function build(serie: Partial<ChartCardSeriesConfig>, chart_type?: string, value = 0, minMax?: { min: number; max: number }) {
   const full = {
     entity: 'sensor.a',
     index: 0,
@@ -36,7 +37,7 @@ function build(serie: Partial<ChartCardSeriesConfig>, chart_type?: string, value
     series: [[[0, value]]],
     brushSeries: [],
     values: [value],
-    seriesMinMax: [],
+    seriesMinMax: minMax ? [minMax] : [],
     brushMinMax: [],
     markPoints: [],
     seriesYAxisIndex: [],
@@ -67,5 +68,49 @@ describe('color_threshold of a radialBar', () => {
     expect([color(40), color(60)]).toEqual([GREEN, RED]);
     expect([color(40, { max: 1000 }), color(80, { max: 1000 })]).toEqual([GREEN, RED]);
     expect([color(30, { min: -100 }), color(60, { min: -100 })]).toEqual([GREEN, RED]);
+  });
+});
+
+// #4: without a finite end in its visualMap, ECharts throws on a line
+describe('color_threshold of a series of one value', () => {
+  const visualMap = (serie: Partial<ChartCardSeriesConfig>, value = 50) =>
+    [build(serie, undefined, value, { min: value, max: value }).visualMap].flat()[0];
+
+  // The colors ECharts gives a line of `value`s, or the area under it, with the card's visualMap
+  const drawn = (type: 'line' | 'area', value: number, serie: Partial<ChartCardSeriesConfig> = {}) => {
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 300 });
+    const shown = serie.invert ? -value : value;
+    try {
+      chart.setOption({
+        animation: false,
+        xAxis: { type: 'value', show: false },
+        yAxis: { type: 'value', show: false },
+        visualMap: [visualMap({ type, opacity: 1, ...serie }, value)],
+        series: [{ type: 'line', data: [[0, shown], [1, shown]], showSymbol: false, ...(type === 'area' && { areaStyle: {} }) }],
+      });
+      const stops = [...chart.renderToSVGString().matchAll(/<stop [^>]*stop-color="([^"]+)"[^>]*>/g)];
+      return { colors: [...new Set(stops.map(([, color]) => color.replace(/ /g, '')))], seeThrough: stops.some(([stop]) => stop.includes('stop-opacity="0"')) };
+    } finally {
+      chart.dispose();
+    }
+  };
+
+  for (const type of ['line', 'area'] as const) {
+    it(`draws the whole ${type} in the color of its value`, () => {
+      const red = { colors: ['rgb(255,0,0)'], seeThrough: false };
+      const green = { colors: ['rgb(0,255,0)'], seeThrough: false };
+      expect(drawn(type, 50)).toEqual(red);
+      expect(drawn(type, 0)).toEqual(green);
+      expect(drawn(type, -20)).toEqual(green);
+      expect(drawn(type, 50, { invert: true })).toEqual(red);
+    });
+  }
+
+  it('keeps the opacity of the series', () => {
+    expect(visualMap({ type: 'area', opacity: 0.3 }).pieces[0].color).toBe('rgba(255, 0, 0, 0.3)');
+  });
+
+  it('is for lines and areas: columns and candles have none', () => {
+    expect([visualMap({ type: 'column' }), visualMap({ type: 'candlestick' })]).toEqual([undefined, undefined]);
   });
 });
