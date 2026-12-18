@@ -1,3 +1,44 @@
+## [4.3.0](https://github.com/tvcsantos/echarts-card/compare/v4.2.0...v4.3.0) (2026-12-18)
+
+### Features
+
+* **series:** a rangeArea band can follow other series, or reach the top or bottom of the chart ([764aaa2](https://github.com/tvcsantos/echarts-card/commit/764aaa2507c6accb4e895759bcd35af280f978a3)), closes [RomRider/apexcharts-card#1390](https://github.com/RomRider/apexcharts-card/issues/1390)
+
+  A rangeArea band can follow the line of another series, or go up to the top or down to the bottom of the chart: for
+  example the heating drawn up to the room temperature while it runs, or the gap between the room and its setpoint.
+
+* **series:** on, off and other states draw without a transform ([d7f2661](https://github.com/tvcsantos/echarts-card/commit/d7f2661fddbf517bb03309f82b527ccfd0aaa2ae)), closes [RomRider/apexcharts-card#1387](https://github.com/RomRider/apexcharts-card/issues/1387)
+
+  A binary_sensor, an input_boolean or any series of on/off states draws without a transform, and shows "On" and
+  "Off" in the header, the tooltip and on its y-axis. `state_map` draws other states and names them.
+
+* **timeline:** set the thickness of the bars with `barWidth` ([92d7ab1](https://github.com/tvcsantos/echarts-card/commit/92d7ab1102cc98056ed486a91e7fd8c1cee03f69)), closes [RomRider/apexcharts-card#1393](https://github.com/RomRider/apexcharts-card/issues/1393)
+
+### Bug Fixes
+
+* chart_type: line works like leaving it out ([990d6fd](https://github.com/tvcsantos/echarts-card/commit/990d6fd7081c7ee0effc1efb8ad0df658a4f816a)), closes [RomRider/apexcharts-card#1379](https://github.com/RomRider/apexcharts-card/issues/1379)
+* **group_by:** a series whose entity becomes unavailable stops there, also at the end of the chart ([0674ff5](https://github.com/tvcsantos/echarts-card/commit/0674ff590bb96d79fb2dba9a57cdc528d3f73bdf)), closes [RomRider/apexcharts-card#1397](https://github.com/RomRider/apexcharts-card/issues/1397) [RomRider/apexcharts-card#1395](https://github.com/RomRider/apexcharts-card/issues/1395)
+* **range-area:** steps of a stepline band between two entities ([aec76d3](https://github.com/tvcsantos/echarts-card/commit/aec76d3844071441529f077431486826562d5074)), closes [RomRider/apexcharts-card#1396](https://github.com/RomRider/apexcharts-card/issues/1396)
+* **sections:** the card keeps the rows set in grid_options ([351188e](https://github.com/tvcsantos/echarts-card/commit/351188e6fa3c726e92d1edcbb73227c080cf41ea)), closes [RomRider/apexcharts-card#1385](https://github.com/RomRider/apexcharts-card/issues/1385)
+* **zoom:** a drag with the toolbox's zoom button zooms once, and stays ([7737f69](https://github.com/tvcsantos/echarts-card/commit/7737f69257692967d2b7fefc0986806002570d38))
+
+### Documentation
+
+* **demo:** the charts have data again ([aab7e5b](https://github.com/tvcsantos/echarts-card/commit/aab7e5b2e321d1e08b677a8e088030db86698deb))
+* fix errors and fill gaps across the documentation ([8cfb91e](https://github.com/tvcsantos/echarts-card/commit/8cfb91e776437db07f8b407204294fe7334305f9)), closes [RomRider/apexcharts-card#1393](https://github.com/RomRider/apexcharts-card/issues/1393)
+* fix what was out of date ([1b70c01](https://github.com/tvcsantos/echarts-card/commit/1b70c01c730368967fc999c767db54fc4d1281db)), closes [#6](https://github.com/tvcsantos/echarts-card/issues/6)
+* install from the Home Assistant Marketplace ([aae4e3b](https://github.com/tvcsantos/echarts-card/commit/aae4e3b17c4d37b49a882456c2385f3871e8f670))
+* **range-area:** rename the page and document the full range option ([61fbc33](https://github.com/tvcsantos/echarts-card/commit/61fbc33831de7b15aa762dade5ea3ce1b2f53aa1)), closes [RomRider/apexcharts-card#1392](https://github.com/RomRider/apexcharts-card/issues/1392)
+* **sync-log:** file three entries under their right sections ([237e538](https://github.com/tvcsantos/echarts-card/commit/237e53866493d633e271986502b04e1ba2e3df5e)), closes [RomRider/apexcharts-card#1343](https://github.com/RomRider/apexcharts-card/issues/1343) [RomRider/apexcharts-card#1370](https://github.com/RomRider/apexcharts-card/issues/1370) [RomRider/apexcharts-card#1393](https://github.com/RomRider/apexcharts-card/issues/1393) [RomRider/apexcharts-card#1393](https://github.com/RomRider/apexcharts-card/issues/1393)
+* **sync-log:** the bar thickness of a timeline is adapted ([64e5206](https://github.com/tvcsantos/echarts-card/commit/64e5206fc59f0cda2ffa6cc298e752f345374d8c))
+* **sync:** zoom controls of echarts_config aren't shared ([fcd73e4](https://github.com/tvcsantos/echarts-card/commit/fcd73e489e3c7a7a77e73478c4d01b7fadbd0e75))
+
+### Chores
+
+* merge upstream apexcharts-card 3.1.1-dev.1 to 3.2.0-dev.2, ported to ECharts ([b14e1f5](https://github.com/tvcsantos/echarts-card/commit/b14e1f5bb414c9f12b7a58ba69ec1198dada2a09)), closes [RomRider/apexcharts-card#1380](https://github.com/RomRider/apexcharts-card/issues/1380) [RomRider/apexcharts-card#1382](https://github.com/RomRider/apexcharts-card/issues/1382) [RomRider/apexcharts-card#1384](https://github.com/RomRider/apexcharts-card/issues/1384)
+* merge upstream apexcharts-card 3.2.0-dev.3, ported to ECharts ([ad6ae61](https://github.com/tvcsantos/echarts-card/commit/ad6ae611bddf1dec380e4367f64d31470b4e7f74)), closes [RomRider/apexcharts-card#1396](https://github.com/RomRider/apexcharts-card/issues/1396) [RomRider/apexcharts-card#1397](https://github.com/RomRider/apexcharts-card/issues/1397)
+* merge upstream apexcharts-card docs after 3.2.0-dev.2, ported to ECharts ([166917b](https://github.com/tvcsantos/echarts-card/commit/166917bbcc857a91810edbaa519a96d95206f841)), closes [RomRider/apexcharts-card#1392](https://github.com/RomRider/apexcharts-card/issues/1392) [RomRider/apexcharts-card#1393](https://github.com/RomRider/apexcharts-card/issues/1393)
+
 ## [4.2.0](https://github.com/tvcsantos/echarts-card/compare/v4.1.0...v4.2.0) (2026-12-16)
 
 ### Features
