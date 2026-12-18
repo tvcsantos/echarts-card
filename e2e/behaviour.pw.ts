@@ -1321,6 +1321,101 @@ test.describe('actions of the header', () => {
   });
 });
 
+test.describe('showing only one series', () => {
+  const series = [SENSOR, { entity: 'sensor.humidity' }, { entity: 'sensor.temperature', name: 'Third' }];
+  const items = (page: Page) => page.locator('.legend__item');
+  /** Which series are shown, by their position */
+  const shown = (page: Page, entries = items(page)) =>
+    entries.evaluateAll((all) => all.flatMap((item, index) => (item.classList.contains('hidden') ? [] : [index])));
+  const expectShown = (page: Page, expected: number[], entries = items(page)) =>
+    expect.poll(() => shown(page, entries)).toEqual(expected);
+  const CTRL = { modifiers: ['Control' as const] };
+  const CMD = { modifiers: ['Meta' as const] };
+
+  for (const layout of ['classic', 'minimal'])
+    test(`a click with Cmd in the legend, then again, ${layout} layout`, async ({ page }) => {
+      await open(page, { layout, series });
+      await items(page).nth(1).click(CMD);
+      await expectShown(page, [1]);
+      // Under the pointer, the line has its highlight color
+      await page.mouse.move(0, 0);
+      await expect.poll(async () => (await lineColors(page)).filter((color) => COLORS.includes(color))).toEqual([COLORS[1]]);
+      // Another one instead
+      await items(page).nth(2).click(CMD);
+      await expectShown(page, [2]);
+      await items(page).nth(2).click(CMD);
+      await expectShown(page, [0, 1, 2]);
+    });
+
+  test('a plain click still hides or shows one series, also the only one shown', async ({ page }) => {
+    await open(page, { layout: 'classic', series });
+    await items(page).nth(0).click(CMD);
+    await expectShown(page, [0]);
+    await items(page).nth(1).click();
+    await expectShown(page, [0, 1]);
+    await items(page).nth(1).click();
+    await items(page).nth(0).click();
+    await expectShown(page, []);
+    // Hidden like the others, it is shown alone again, then with them
+    await items(page).nth(0).click(CMD);
+    await expectShown(page, [0]);
+    await items(page).nth(0).click(CMD);
+    await expectShown(page, [0, 1, 2]);
+  });
+
+  test('a hold, then the keyboard', async ({ page }) => {
+    await open(page, { layout: 'classic', series });
+    await items(page).nth(1).click({ delay: 700 });
+    await expectShown(page, [1]);
+    await items(page).nth(1).click({ delay: 700 });
+    await expectShown(page, [0, 1, 2]);
+    await items(page).nth(0).press('Enter');
+    await expectShown(page, [1, 2]);
+    await items(page).nth(0).press('Space');
+    await expectShown(page, [0, 1, 2]);
+    await items(page).nth(2).press('Control+Enter');
+    await expectShown(page, [2]);
+  });
+
+  test('a finger: a long press, a tap, and one that scrolls', async ({ page }) => {
+    await open(page, { layout: 'classic', series });
+    const press = async (index: number, hold: number, moves = false) => {
+      const touch = (type: string) =>
+        items(page)
+          .nth(index)
+          .evaluate((item, type) => {
+            // Not every browser lets a page make a TouchEvent
+            const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+            const touches = type === 'touchend' ? [] : [{ clientX: 10, clientY: 10 }];
+            item.dispatchEvent(Object.assign(event, { touches, ctrlKey: false, metaKey: false }));
+          }, type);
+      await touch('touchstart');
+      if (moves) await touch('touchmove');
+      await page.waitForTimeout(hold);
+      await touch('touchend');
+    };
+    await press(1, 700);
+    await expectShown(page, [1]);
+    await press(1, 700);
+    await expectShown(page, [0, 1, 2]);
+    await press(1, 0);
+    await expectShown(page, [0, 2]);
+    await press(0, 700, true);
+    await quiet(page);
+    await expectShown(page, [0, 2]);
+  });
+
+  test('a click with Ctrl or Cmd in the header of the modern layout', async ({ page }) => {
+    await open(page, { header: { show: true, show_states: true }, series });
+    const states = page.locator('#states__state');
+    // On a Mac, a click with Ctrl is a right click
+    await states.nth(1).click(process.platform === 'darwin' ? CMD : CTRL);
+    await expectShown(page, [1], states);
+    await states.nth(1).click(process.platform === 'darwin' ? CMD : CTRL);
+    await expectShown(page, [0, 1, 2], states);
+  });
+});
+
 // Outside a section the card is as high as its chart: without room kept for it, the cards below jump once it is drawn
 test.describe('before its chart is drawn, the card is already as high', () => {
   const LINE = { ...SENSOR, data_generator: 'return [[start.getTime(), 1], [end.getTime(), 2]]' };

@@ -38,3 +38,31 @@ A layout changes the look of the chart. You can still change anything with `echa
     ![minimal](../images/minimal.png)
 
 For code junkies, you'll find the default options I use in [`src/layouts/chart-options.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/chart-options.ts), and those of the `modern` layout in [`modern.ts`](https://github.com/tvcsantos/echarts-card/blob/main/src/layouts/modern.ts)
+
+## Show only one series
+
+In the legend of the `classic` and `minimal` layouts, a click on a series hides it or shows it again. To show only that series, click it with Ctrl (Cmd on a Mac) held, or press it for half a second, on a touch screen too. The same again shows every series again. A plain click still hides or shows the series clicked, also the only one shown. From the keyboard, it's Enter, and Ctrl+Enter or Cmd+Enter.
+
+In the header of the `modern` layout, a click with Ctrl or Cmd held does the same, and a long press opens the more-info dialog. To show only one series with a long press there too, set it on each series:
+
+```yaml
+series:
+  - entity: sensor.indoor_temperature
+    header_actions:
+      tap_action:
+        action: toggle-series
+      hold_action:
+        action: isolate-series
+```
+
+The ECharts legend (`echarts_config: {legend: {show: true}}`) only hides and shows series.
+
+### Differences from Home Assistant
+
+The gestures are those of the legend of Home Assistant's own history and statistics charts. The card differs from it on purpose in three ways:
+
+| | Home Assistant | This card | Why |
+| --- | --- | --- | --- |
+| When a long press acts | After half a second, the finger still down | When you let go, after half a second or more | The legend responds to a press like the card's header: a circle shows that the press is long enough, and scrolling cancels it |
+| Long press with a mouse | Does nothing more than a click | Shows only that series, like a click with Ctrl or Cmd | The same: one way to press in the whole card |
+| Click on the name | Opens the more-info dialog by default, only the icon hides or shows the series | Hides or shows the series, like the icon | A click on the name has always done this in the card |

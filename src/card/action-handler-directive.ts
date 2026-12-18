@@ -2,7 +2,7 @@ import { noChange } from 'lit';
 import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
 import { fireEvent } from './fire-event';
 import { deepEqual } from '../utils/deep-equal';
-import { ActionHandlerOptions } from '../types/types';
+import { ActionHandlerDetail, ActionHandlerOptions } from '../types/types';
 
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
@@ -119,6 +119,11 @@ class ActionHandler extends HTMLElement implements ActionHandler {
         return;
       }
       const target = ev.target as HTMLElement;
+      const { ctrlKey, metaKey } = ev as MouseEvent | TouchEvent | KeyboardEvent;
+      const fire = (action: ActionHandlerDetail['action']) => {
+        const detail: ActionHandlerDetail = { action, modifier: ctrlKey || metaKey };
+        fireEvent(target, 'action', detail);
+      };
       // Prevent mouse event if touch event
       if (ev.cancelable) {
         ev.preventDefault();
@@ -129,25 +134,25 @@ class ActionHandler extends HTMLElement implements ActionHandler {
         this.timer = undefined;
       }
       if (options.hasHold && this.held) {
-        fireEvent(target, 'action', { action: 'hold' });
+        fire('hold');
       } else if (options.hasDoubleClick) {
         if ((ev.type === 'click' && (ev as MouseEvent).detail < 2) || !this.dblClickTimeout) {
           this.dblClickTimeout = window.setTimeout(() => {
             this.dblClickTimeout = undefined;
-            fireEvent(target, 'action', { action: 'tap' });
+            fire('tap');
           }, 250);
         } else {
           clearTimeout(this.dblClickTimeout);
           this.dblClickTimeout = undefined;
-          fireEvent(target, 'action', { action: 'double_tap' });
+          fire('double_tap');
         }
       } else {
-        fireEvent(target, 'action', { action: 'tap' });
+        fire('tap');
       }
     };
 
     element.actionHandler.handleEnter = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Enter') {
+      if (ev.key !== 'Enter' || options.ownKeys) {
         return;
       }
       (ev.currentTarget as ActionHandlerElement).actionHandler?.end?.(ev);

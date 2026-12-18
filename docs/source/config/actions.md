@@ -6,7 +6,7 @@ When an action needs an entity and doesn't set one, like `more-info` or `toggle`
 
 Since v4.0.0, the card has actions of its own for `header_actions`, which act on the series in the chart:
 
-* `toggle-series` hides the series, or shows it again, like a click on its name in the legend.
+* `toggle-series` hides the series, or shows it again, like a click on its name in the legend. With Ctrl (Cmd on a Mac) held, it does `isolate-series` instead.
 * `isolate-series` shows only that series and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
 * `show-series` always shows the series, however often you tap.
 * `hide-series` always hides the series, however often you tap.
