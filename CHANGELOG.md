@@ -1,3 +1,12 @@
+## [4.4.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.3.0...v4.4.0-dev.1) (2026-12-18)
+
+### Features
+
+* **legend:** Ctrl/Cmd+click or a long press shows only one series ([2786a6a](https://github.com/tvcsantos/echarts-card/commit/2786a6ad937c9a177892317de4e5948fddb0fe55)), closes [#3](https://github.com/tvcsantos/echarts-card/issues/3)
+
+  Ctrl+click (Cmd+click on a Mac) or a long press on a series in the legend shows only that series, and the same again
+  shows them all, like in Home Assistant's own charts. In the header of the modern layout, Ctrl or Cmd+click does it too.
+
 ## [4.3.0](https://github.com/tvcsantos/echarts-card/compare/v4.2.0...v4.3.0) (2026-12-18)
 
 ### Features
