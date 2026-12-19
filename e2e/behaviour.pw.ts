@@ -1754,8 +1754,8 @@ test.describe('a color_threshold on a series of one value', () => {
     ['area', { series: [{ ...FLAT, type: 'area' }] }, area],
     ['inverted area', { series: [{ ...INVERTED, type: 'area' }] }, area],
     ['area on a logarithmic axis', { ...log, series: [{ ...FLAT, type: 'area' }] }, area],
-    // The second one is drawn at 20, away from its value
-    ['stacked areas', { stacked: true, series: [{ ...FLAT, type: 'area' }, { ...FLAT, type: 'area' }] }, { ...area, lines: 2, fills: 2 }],
+    // The second one is drawn at 20, away from its value. From 0: on an axis from 10, the first one has no height
+    ['stacked areas', { stacked: true, yaxis: [{ min: 0 }], series: [{ ...FLAT, type: 'area' }, { ...FLAT, type: 'area' }] }, { ...area, lines: 2, fills: 2 }],
     ['stacked lines', { stacked: true, series: [FLAT, FLAT] }, { ...line, lines: 2 }],
   ] as const)
     test(`${name}`, async ({ page }) => {
