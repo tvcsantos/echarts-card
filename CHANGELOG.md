@@ -1,3 +1,36 @@
+## [4.4.0](https://github.com/tvcsantos/echarts-card/compare/v4.3.0...v4.4.0) (2026-12-19)
+
+### Features
+
+* **brush:** set the height of the brush with `height` ([1d6fe51](https://github.com/tvcsantos/echarts-card/commit/1d6fe51784143183ff75b0fa154c86c277162225)), closes [RomRider/apexcharts-card#1400](https://github.com/RomRider/apexcharts-card/issues/1400)
+* **legend:** Ctrl/Cmd+click or a long press shows only one series ([2786a6a](https://github.com/tvcsantos/echarts-card/commit/2786a6ad937c9a177892317de4e5948fddb0fe55)), closes [#3](https://github.com/tvcsantos/echarts-card/issues/3)
+
+  Ctrl+click (Cmd+click on a Mac) or a long press on a series in the legend shows only that series, and the same again
+  shows them all, like in Home Assistant's own charts. In the header of the modern layout, Ctrl or Cmd+click does it too.
+
+
+### Bug Fixes
+
+* **color_threshold:** a line or an area whose values are all the same is drawn ([875802e](https://github.com/tvcsantos/echarts-card/commit/875802e86878ab95b486efa8656fac5649a1cffd)), closes [#4](https://github.com/tvcsantos/echarts-card/issues/4)
+
+  A line or an area with `color_threshold` whose values are all the same, or with a single point, shows again instead of
+  leaving the chart empty.
+
+* **sections:** a chart with a `height` is as high as its content ([d155f00](https://github.com/tvcsantos/echarts-card/commit/d155f00b3de709db1e7badee0609f6fe4432a681)), closes [RomRider/apexcharts-card#1400](https://github.com/RomRider/apexcharts-card/issues/1400)
+
+  In a sections view, a chart with a `height` now has that height, and the card is as high as its content. Until now,
+  `height` was ignored there. To keep the chart filling its rows, remove `height` or set `grid_options.rows`.
+
+* **yaxis:** labels with the same decimals in every number format, and no negative zero ([ad3aa26](https://github.com/tvcsantos/echarts-card/commit/ad3aa2649b57784d71b77f2c6916be45a17d2d3d)), closes [RomRider/apexcharts-card#1401](https://github.com/RomRider/apexcharts-card/issues/1401)
+
+### Documentation
+
+* **sync-log:** the height of the brush is ported ([e1b9a05](https://github.com/tvcsantos/echarts-card/commit/e1b9a05a0232fb1ff340c219753ca34898960334))
+
+### Chores
+
+* merge upstream apexcharts-card 3.2.0, ported to ECharts ([69561dd](https://github.com/tvcsantos/echarts-card/commit/69561dd6e8478f5130eaaf6b49c29e60c40a4e26)), closes [RomRider/apexcharts-card#1400](https://github.com/RomRider/apexcharts-card/issues/1400) [RomRider/apexcharts-card#1401](https://github.com/RomRider/apexcharts-card/issues/1401)
+
 ## [4.4.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v4.4.0-dev.1...v4.4.0-dev.2) (2026-12-18)
 
 ### Bug Fixes
