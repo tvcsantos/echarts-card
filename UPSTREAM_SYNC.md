@@ -80,7 +80,7 @@ The last two sections are optional: leave them out when they would be empty.
 
 Left out of earlier syncs, to pick up later:
 
-- The height of the brush (#1400): the fork has no option for it, see the sync of 2026-12-19.
+- Nothing.
 
 ## Syncs
 
@@ -91,18 +91,17 @@ Newest first.
 ### 2026-12-19: 3.2.0-dev.4 and 3.2.0
 
 - Upstream range: `21c9a8f` (3.2.0-dev.3) to `42d0de7` (3.2.0), on upstream's dev and master: #1400 and #1401.
-- Fork: `d04fbe4` (#1400), `cb419e3` (#1401), and the merge record.
+- Fork: `d04fbe4` (#1400), `cb419e3` (#1401), the merge record, then `49dcf8f` (the brush of #1400).
 
 #### Ported
 
 - In a sections view, a chart with a height of its own makes the card as high as its content (#1400).
+- The card counts the height of a higher brush in the rows it needs (#1400).
 - The labels of a y-axis have the same decimals with the number format `none`, and none is a negative zero (#1401).
 
 #### Left out
 
-- **The rows of a higher brush (#1400).** Upstream's brush takes a height from its `apex_config.chart.height`, and the
-  card now counts it in the rows it needs. The fork has no option for the height of the brush: it always has 120px,
-  which the card counts already. A higher `grid` in `brush.echarts_config` is drawn over the main chart.
+- Nothing.
 
 #### Not needed with ECharts
 
@@ -114,6 +113,8 @@ Newest first.
 
 - **The height (#1400):** the fork's `height`, in place of `apex_config.chart.height`. It takes any CSS length (`20vh`,
   `calc(...)`), so each of them works, not only pixels. Percentages still fill the cell, as upstream.
+- **The height of the brush (#1400):** upstream takes it from the brush's `apex_config.chart.height`. The fork's brush
+  always had 120px: it got an option of its own for it, `brush.height` (`49dcf8f`).
 - **The docs on header states that wrap (#1400):** upstream counts one line of states. The fork counts more on a narrow
   card, so its note is about states that take more lines than that.
 
