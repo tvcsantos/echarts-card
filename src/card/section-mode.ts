@@ -9,12 +9,32 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
   return configured ?? (layout === 'grid' && (gridOptions as { rows?: unknown } | undefined)?.rows !== 'auto');
 }
 
+// A `height` that doesn't depend on the cell: a number, or a CSS length (`250`, `250px`, `20vh`, `calc(...)`). Not a
+// percentage, nor anything else.
+function fixedLength(height: unknown): boolean {
+  if (typeof height === 'number') return Number.isFinite(height);
+  return typeof height === 'string' && !height.includes('%') && /^(\.?\d|[a-z-]+\()/i.test(height.trim());
+}
+
+// The `grid_options.rows` the card follows: the user's, else `auto` for a chart with a `height` of its own, which can't
+// fill a cell: the card is as high as its content (RomRider/apexcharts-card#1383). Not with section_mode set, nor for
+// a range bar, which has no chart.
+export function cardRows(
+  config: { section_mode?: boolean; grid_options?: unknown; height?: unknown },
+  rangeBar = false,
+): unknown {
+  const rows = (config.grid_options as { rows?: unknown } | undefined)?.rows;
+  if (rows !== undefined || config.section_mode !== undefined || rangeBar) return rows;
+  return fixedLength(config.height) ? 'auto' : undefined;
+}
+
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
 // grid asks: so it is the section's size unless `section_mode: false` keeps the card as high as its content.
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
 // With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
 // Otherwise as many as what it shows around the chart needs (contentMinRows).
 // Never more than the user's `grid_options.rows`: Home Assistant would raise them to it (RomRider/apexcharts-card#1383).
+// `auto` rows (cardRows) for a chart: the card is as high as its content.
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
@@ -28,13 +48,13 @@ export function sectionGridOptions(
   const minRows = (min: number) => (typeof rows === 'number' ? Math.min(min, rows) : min);
   return rangeBar
     ? { rows: barRows, columns: 12, min_rows: minRows(barRows), min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: minRows(Math.max(brush ? 6 : 2, contentRows)), min_columns: 6 };
+    : { rows: rows === 'auto' ? 'auto' : 6, columns: 12, min_rows: minRows(Math.max(brush ? 6 : 2, contentRows)), min_columns: 6 };
 }
 
 // The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
 // Assistant's font (14px Roboto, line-height 1.6), measured in the layout tests (e2e/). A row is 56px, 8px apart.
-// shortcut: states that wrap on a narrow card, or fonts changed by a theme, are not counted; measure the card's
-// content instead if this falls short.
+// shortcut: states that wrap on more lines than counted below, or fonts changed by a theme, are not counted
+// (documented in sections.md): Home Assistant asks for the size before the card knows its width, and doesn't ask again.
 const PLOT_MIN = 32;
 // Around the plot: the card's borders, the room above it for the label of the y axis' top line, and the x axis'
 // labels under it. The minimal layout has no labels.

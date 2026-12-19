@@ -1578,6 +1578,71 @@ test.describe('what is drawn', () => {
 });
 
 // Measured on the shapes of the SVG, not on the data given to ECharts
+// A chart with a height of its own can't fill a cell: the card is as high as its content (RomRider/apexcharts-card#1383)
+test.describe('a height in a section', () => {
+  /** Puts a card in a section's cell of the size it asks for, as Home Assistant does: the heights of its parts */
+  const heights = async (page: Page, config: Record<string, unknown>) => {
+    await openHarness(page);
+    const series = [{ ...SENSOR, data_generator: 'return [[start.getTime(), 1], [end.getTime(), 2]]' }];
+    const full = { type: 'custom:echarts-card', cache: false, header: { show: true, title: 'Height' }, series, ...config };
+    await page.evaluate((config) => {
+      const card = document.createElement('echarts-card') as any;
+      card.setConfig({ ...config, echarts_config: { animation: false } });
+      card.hass = (window as any).testHass;
+      card.layout = 'grid';
+      const rows = config.grid_options?.rows ?? card.getGridOptions().rows;
+      const cell = document.createElement('div');
+      cell.style.width = '480px';
+      if (typeof rows === 'number') cell.style.height = `${rows * 56 + (rows - 1) * 8}px`;
+      cell.append(card);
+      document.getElementById('root')!.replaceChildren(cell);
+    }, full as any);
+    await page.waitForFunction(() => !!(document.querySelector('echarts-card') as any)?.shadowRoot.querySelector('#graph svg path'));
+    const read = () =>
+      page.evaluate(() => {
+        const card = document.querySelector('echarts-card') as any;
+        const height = (e: Element) => Math.round(e.getBoundingClientRect().height);
+        const bottom = (e: Element) => e.getBoundingClientRect().bottom;
+        const graph = card.shadowRoot.querySelector('#graph');
+        return {
+          cell: height(card.parentElement),
+          graph: height(graph),
+          svg: height(graph.querySelector('svg')),
+          cut: bottom(graph) > bottom(card.parentElement) + 0.5,
+        };
+      });
+    await expect
+      .poll(async () => {
+        const { graph, svg } = await read();
+        return graph - svg;
+      })
+      .toBe(0);
+    return read();
+  };
+
+  for (const [height, pixels] of [[500, 500], ['420px', 420], ['50vh', undefined]] as const)
+    test(`${height}: the chart has it, and nothing is cut off`, async ({ page }) => {
+      const expected = pixels ?? (page.viewportSize()?.height ?? 0) / 2;
+      const { cell, graph, cut } = await heights(page, { height });
+      expect(graph).toBe(expected);
+      expect(cell).toBeGreaterThan(expected);
+      expect(cut).toBe(false);
+    });
+
+  test('the rows set in grid_options win: the chart fills them', async ({ page }) => {
+    const { cell, graph, cut } = await heights(page, { height: 500, grid_options: { rows: 4 } });
+    expect(cell).toBe(248);
+    expect(graph).toBeLessThan(248);
+    expect(cut).toBe(false);
+  });
+
+  test('without a height, the chart fills 6 rows', async ({ page }) => {
+    const { cell, cut } = await heights(page, {});
+    expect(cell).toBe(376);
+    expect(cut).toBe(false);
+  });
+});
+
 test.describe('the shapes drawn', () => {
   const STILL = { echarts_config: { animation: false } };
 

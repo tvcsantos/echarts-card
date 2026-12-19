@@ -144,12 +144,10 @@ card:
 
 Use the `height` option (a number of pixels or any CSS length). It is the height of the chart itself, the header and the legend come on top of it.
 
-In a sections view, the chart fills the card's rows: set `grid_options.rows` instead, or add `grid_options: {rows: auto}` for `height` to set the height (see [Sections Views](../config/sections.md)).
+In a sections view, a `height` makes the card as high as its content, as `grid_options: {rows: auto}` does. Without it, the chart fills the card's rows: set `grid_options.rows` instead (see [Sections Views](../config/sections.md)).
 
 ```yaml
 type: custom:echarts-card
-grid_options:
-  rows: auto
 height: 250
 series:
   - entity: sensor.temperature

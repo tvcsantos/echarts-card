@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RangeLayout, RangePlace } from '../interaction/range-layout';
-import { contentMinRows, sectionGridOptions, sectionMode } from './section-mode';
+import { cardRows, contentMinRows, sectionGridOptions, sectionMode } from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -23,6 +23,39 @@ describe('sectionMode', () => {
   it('follows section_mode when it is set', () => {
     expect(sectionMode(false, 'grid')).toBe(false);
     expect(sectionMode(true, undefined)).toBe(true);
+  });
+});
+
+// RomRider/apexcharts-card#1383: a chart with a height of its own doesn't fill a cell: the card is as high as its
+// content, as with rows: auto
+describe('cardRows, the grid_options.rows the card follows', () => {
+  it("is the user's grid_options.rows", () => {
+    expect(cardRows({ grid_options: { rows: 4 } })).toBe(4);
+    expect(cardRows({ grid_options: { rows: 'auto' } })).toBe('auto');
+    expect(cardRows({})).toBeUndefined();
+    expect(cardRows({ grid_options: { columns: 'full' } })).toBeUndefined();
+  });
+
+  it.each([360, '360', '250px', '20vh', '.5em', 'calc(100vh - 80px)'])('is auto with a height of %s', (height) => {
+    expect(cardRows({ height })).toBe('auto');
+    expect(cardRows({ height, grid_options: { columns: 'full' } })).toBe('auto');
+  });
+
+  it("keeps the user's rows over a height", () => {
+    expect(cardRows({ height: 360, grid_options: { rows: 8 } })).toBe(8);
+  });
+
+  it('follows section_mode when it is set', () => {
+    expect(cardRows({ height: 360, section_mode: true })).toBeUndefined();
+    expect(cardRows({ height: 360, section_mode: false })).toBeUndefined();
+  });
+
+  it.each([undefined, '', 'auto', '100%', 'calc(100% - 20px)', '[[[ return 300 ]]]'])('fills the cell with a height of %s', (height) => {
+    expect(cardRows({ height })).toBeUndefined();
+  });
+
+  it('ignores the height of a range bar, which has no chart', () => {
+    expect(cardRows({ height: 360 }, true)).toBeUndefined();
   });
 });
 
@@ -82,6 +115,12 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     // auto, or no rows: the card's minimum
     expect(sectionGridOptions(undefined, false, {}, false, 4, 'auto')).toMatchObject({ min_rows: 4 });
     expect(sectionGridOptions(undefined, false, {}, false, 4, undefined)).toMatchObject({ min_rows: 4 });
+  });
+
+  it('asks for auto rows when the card follows rows: auto', () => {
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 'auto')).toEqual({ rows: 'auto', columns: 12, min_rows: 4, min_columns: 6 });
+    // A range bar keeps its row: it has no chart
+    expect(sectionGridOptions(undefined, true, {}, false, 2, 'auto')).toMatchObject({ rows: 1 });
   });
 
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
