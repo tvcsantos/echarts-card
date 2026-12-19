@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { tickDecimals, wholeNumbers } from './yaxis-decimals';
+import { FrontendLocaleData } from 'custom-card-helpers';
+import { axisLabel, tickDecimals, wholeNumbers } from './yaxis-decimals';
 
 describe('tickDecimals', () => {
   it('keeps one decimal when it shows every tick exactly', () => {
@@ -51,5 +52,33 @@ describe('wholeNumbers', () => {
     expect(wholeNumbers([1, 5, null, 20])).toBe(true);
     expect(wholeNumbers([1, 5.5])).toBe(false);
     expect(wholeNumbers([])).toBe(true);
+  });
+});
+
+// RomRider/apexcharts-card#1398
+describe('axisLabel', () => {
+  const locale = (number_format: string) => ({ language: 'fr', number_format }) as unknown as FrontendLocaleData;
+
+  it.each([
+    ['decimal_comma', '0,50', '1.234,5'],
+    ['space_comma', '0,50', '1 234,5'],
+    ['comma_decimal', '0.50', '1,234.5'],
+    ['quote_decimal', '0.50', "1'234.5"],
+    ['none', '0.50', '1234.5'],
+  ])('follows the number format %s, with the same decimals on every label', (format, small, big) => {
+    expect(axisLabel(0.5, locale(format), 2)).toBe(small);
+    expect(axisLabel(1234.5, locale(format), 1).replace(/\s/g, ' ').replace('’', "'")).toBe(big);
+  });
+
+  it.each(['decimal_comma', 'comma_decimal', 'none'])('never shows a negative zero with %s', (format) => {
+    const zero = format === 'decimal_comma' ? '0,0' : '0.0';
+    expect(axisLabel(-0, locale(format), 1)).toBe(zero);
+    expect(axisLabel(-1e-17, locale(format), 1)).toBe(zero);
+    expect(axisLabel(-0.04, locale(format), 1)).toBe(zero);
+    expect(axisLabel(-0.06, locale(format), 1)).toMatch(/^-0[.,]1$/);
+  });
+
+  it('leaves the text of a category axis alone', () => {
+    expect(axisLabel('Mon' as unknown as number, locale('none'), 1)).toBe('Mon');
   });
 });

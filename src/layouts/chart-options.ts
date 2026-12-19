@@ -28,7 +28,7 @@ import {
 import GraphEntry from '../data/graphEntry';
 import { keepsAComponent, tooltipDateFormatOptions } from '../interaction/tooltip-date-format';
 import { evalString, liveHass } from '../data/eval-hass';
-import { tickDecimals, wholeNumbers } from '../series/yaxis-decimals';
+import { axisLabel, tickDecimals, wholeNumbers } from '../series/yaxis-decimals';
 import { changePct, StatLine } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
@@ -1309,7 +1309,7 @@ function buildYAxes(
   // The modern layout's grid lines are solid and faint
   const modern = config.layout === 'modern';
   const splitLineType = modern ? 'solid' : 'dashed';
-  const labelFormatter = (decimals: number) => (value: number) => myFormatNumber(value, hass?.locale, decimals) || '';
+  const labelFormatter = (decimals: number) => (value: number) => axisLabel(value, hass?.locale, decimals);
   // ticks closer than the displayed precision would show the same label several times
   const minInterval = (decimals: number) => Math.pow(10, -decimals);
   // Without `decimals`: those its labels need, none for whole-number data unless its step needs some (yaxis-decimals)
@@ -1322,7 +1322,7 @@ function buildYAxes(
     const base = wholeNumbers(values) ? 0 : DEFAULT_FLOAT_PRECISION;
     return (value: number) => {
       const ticks = data.yAxisTicks?.(axis);
-      return myFormatNumber(value, hass?.locale, ticks ? tickDecimals(ticks, base) : base) || '';
+      return axisLabel(value, hass?.locale, ticks ? tickDecimals(ticks, base) : base);
     };
   };
   /*

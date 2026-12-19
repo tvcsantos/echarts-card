@@ -1643,6 +1643,30 @@ test.describe('a height in a section', () => {
   });
 });
 
+// RomRider/apexcharts-card#1398
+test.describe('the labels of the y-axis follow the number format of the profile', () => {
+  for (const [format, labels] of [
+    ['decimal_comma', ['-0,50', '-0,25', '0,00', '0,25', '0,50']],
+    ['none', ['-0.50', '-0.25', '0.00', '0.25', '0.50']],
+  ] as const)
+    test(format, async ({ page }) => {
+      await openHarness(page);
+      await page.evaluate((number_format) => {
+        const { testHass } = window as any;
+        testHass.locale = { ...testHass.locale, number_format };
+      }, format);
+      const series = [{ ...SENSOR, data_generator: 'return [[start.getTime(), -0.5], [end.getTime(), 0.5]]' }];
+      const yaxis = [{ min: -0.5, max: 0.5, echarts_config: { interval: 0.25 } }];
+      await mountCard(page, { header: { show: false }, yaxis, series }, MASONRY);
+      const shown = await page.evaluate(() =>
+        [...(document.querySelector('echarts-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
+          .map((e: any) => e.textContent.trim())
+          .filter((text: string) => /^-?\d+[.,]\d+$/.test(text)),
+      );
+      expect(shown.sort((a, b) => parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')))).toEqual(labels);
+    });
+});
+
 test.describe('the shapes drawn', () => {
   const STILL = { echarts_config: { animation: false } };
 
