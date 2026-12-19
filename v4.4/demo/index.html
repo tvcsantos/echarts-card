@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>echarts-card demo</title>
+    <meta name="description" content="echarts-card for Home Assistant: every kind of chart, on a simulated dashboard" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.3.1/400.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.3.1/500.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="sidebar-title"><i class="mdi mdi-chart-timeline-variant-shimmer"></i><span>echarts-card</span></div>
+      <nav>
+        <a class="active" href="#" title="The demo dashboard"
+          ><i class="mdi mdi-view-dashboard"></i><span>Overview</span></a
+        >
+        <a id="docs-link" href="https://tvcsantos.github.io/echarts-card/" title="Documentation"
+          ><i class="mdi mdi-book-open-variant"></i><span>Documentation</span></a
+        >
+        <a href="https://github.com/tvcsantos/echarts-card" title="Source code"
+          ><i class="mdi mdi-github"></i><span>GitHub</span></a
+        >
+      </nav>
+    </aside>
+    <div class="app">
+      <header class="toolbar">
+        <div class="toolbar-title">echarts-card demo</div>
+        <nav class="tabs" id="tabs"></nav>
+        <div class="toolbar-actions">
+          <button id="theme" class="icon-button" title="Light / dark theme">
+            <i class="mdi mdi-theme-light-dark"></i>
+          </button>
+        </div>
+      </header>
+      <main id="view"></main>
+    </div>
+
+    <dialog id="editor">
+      <form method="dialog">
+        <header>
+          <h2>Card configuration</h2>
+          <button value="cancel" class="icon-button" title="Close"><i class="mdi mdi-close"></i></button>
+        </header>
+        <p class="hint">
+          Change the YAML and press <b>Save</b> to see the card with it. The changes stay until the page is reloaded.
+        </p>
+        <textarea id="yaml" spellcheck="false" autocomplete="off"></textarea>
+        <p id="yaml-error" class="error" hidden></p>
+        <footer>
+          <button type="button" id="copy" class="text-button"><i class="mdi mdi-content-copy"></i> Copy</button>
+          <button type="button" id="reset" class="text-button"><i class="mdi mdi-restore"></i> Reset</button>
+          <span class="spacer"></span>
+          <button value="cancel" class="text-button">Cancel</button>
+          <button type="button" id="save" class="filled-button">Save</button>
+        </footer>
+      </form>
+    </dialog>
+    <div id="toast" class="toast" hidden></div>
+  </body>
+</html>
