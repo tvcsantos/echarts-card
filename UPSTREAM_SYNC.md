@@ -12,15 +12,15 @@ the same change as the sync.**
 
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
-| master | 3.1.0, and two docs commits | `3ce89e5` |
-| dev | 3.2.0-dev.3 | `21c9a8f` |
+| master | 3.2.0 | `42d0de7` |
+| dev | 3.2.0 | `42d0de7` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 21c9a8f..upstream/dev
-git log --oneline 3ce89e5..upstream/master
+git log --oneline 42d0de7..upstream/dev
+git log --oneline 42d0de7..upstream/master
 ```
 
 Fetch without tags: upstream's release tags (`v3.0.0`) clash with the fork's own.
@@ -80,11 +80,46 @@ The last two sections are optional: leave them out when they would be empty.
 
 Left out of earlier syncs, to pick up later:
 
-- Nothing.
+- The height of the brush (#1400): the fork has no option for it, see the sync of 2026-12-19.
 
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-19: 3.2.0-dev.4 and 3.2.0
+
+- Upstream range: `21c9a8f` (3.2.0-dev.3) to `42d0de7` (3.2.0), on upstream's dev and master: #1400 and #1401.
+- Fork: `d04fbe4` (#1400), `cb419e3` (#1401), and the merge record.
+
+#### Ported
+
+- In a sections view, a chart with a height of its own makes the card as high as its content (#1400).
+- The labels of a y-axis have the same decimals with the number format `none`, and none is a negative zero (#1401).
+
+#### Left out
+
+- **The rows of a higher brush (#1400).** Upstream's brush takes a height from its `apex_config.chart.height`, and the
+  card now counts it in the rows it needs. The fork has no option for the height of the brush: it always has 120px,
+  which the card counts already. A higher `grid` in `brush.echarts_config` is drawn over the main chart.
+
+#### Not needed with ECharts
+
+- **The number format of the profile on the y-axis (#1401).** Upstream's labels came from ApexCharts, always with a
+  decimal point. The card writes ECharts' labels itself, with the profile's format since before this sync.
+- **The labels of the brush's y-axis (#1401).** The fork's brush shows none.
+
+#### Adapted
+
+- **The height (#1400):** the fork's `height`, in place of `apex_config.chart.height`. It takes any CSS length (`20vh`,
+  `calc(...)`), so each of them works, not only pixels. Percentages still fill the cell, as upstream.
+- **The docs on header states that wrap (#1400):** upstream counts one line of states. The fork counts more on a narrow
+  card, so its note is about states that take more lines than that.
+
+#### Kept as the fork's own
+
+- **The changelog and the versions of upstream's release commits (`af62c92`, `42d0de7`).**
 
 ---
 
