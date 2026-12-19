@@ -1,13 +1,13 @@
-import { BRUSH_HEIGHT, DEFAULT_ASPECT_RATIO, timelineHeight } from '../layouts/chart-options';
+import { brushPixels, DEFAULT_ASPECT_RATIO, timelineHeight } from '../layouts/chart-options';
 import { ChartCardConfig } from '../types/types';
 
 type Config = Pick<
   ChartCardConfig,
-  'chart_type' | 'height' | 'section_mode' | 'series_in_graph' | 'series_in_brush'
+  'brush' | 'chart_type' | 'height' | 'section_mode' | 'series_in_graph' | 'series_in_brush'
 >;
 
 const withBrush = (config: Config, height: string) =>
-  config.series_in_brush.length ? `calc(${height} + ${BRUSH_HEIGHT}px)` : height;
+  config.series_in_brush.length ? `calc(${height} + ${brushPixels(config.brush)}px)` : height;
 
 /** The height of the chart, brush included, when it doesn't follow its width: the `height` option, or a timeline's rows */
 export function fixedHeight(config: Config): string | undefined {

@@ -49,7 +49,7 @@ import { stylesCard } from './card/styles';
 import { brushSelection, Span } from './interaction/brush-selection';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import {
-  BRUSH_HEIGHT,
+  brushPixels,
   buildChartOption,
   ChartRenderData,
   DEFAULT_ASPECT_RATIO,
@@ -3143,7 +3143,7 @@ class ChartsCard extends LitElement {
     }
     let height = fixedHeight(this._config);
     if (height === undefined) {
-      const brushHeight = this._config.series_in_brush.length ? BRUSH_HEIGHT : 0;
+      const brushHeight = this._config.series_in_brush.length ? brushPixels(this._config.brush) : 0;
       const width = graph.clientWidth;
       if (!width) return;
       height = `${Math.round(width / DEFAULT_ASPECT_RATIO) + brushHeight}px`;
@@ -3971,7 +3971,7 @@ class ChartsCard extends LitElement {
             narrow: ((raw?.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             layout: config.layout,
             legend: inLegend.length,
-            brush: !!raw.series?.some((serie) => serie.show?.in_brush),
+            brush: raw.series?.some((serie) => serie.show?.in_brush) ? brushPixels(raw.brush) : 0,
           },
         ),
       raw && cardRows(raw, isRangeBar(raw)),

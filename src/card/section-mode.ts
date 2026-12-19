@@ -1,5 +1,4 @@
 import { RangeLayout } from '../interaction/range-layout';
-import { BRUSH_HEIGHT } from '../layouts/chart-options';
 import { ChartCardHeaderExternalConfig } from '../types/types-config';
 
 // Whether the card fills its cell of a sections view. Home Assistant gives the cards of a section the `grid`
@@ -75,14 +74,15 @@ export function contentMinRows(
   // The range_selector's places shown (placedLayout): title shares the title's line, header the states'
   range: RangeLayout = {},
   // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; layout: the card's;
-  // legend: the names in the legend of the classic and minimal layouts; brush: under the chart
+  // legend: the names in the legend of the classic and minimal layouts; brush: the height of the brush under the chart
+  // (brushPixels), 0 without
   {
     stats = false,
     narrow = false,
     layout = 'modern',
     legend = 0,
-    brush = false,
-  }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number; brush?: boolean } = {},
+    brush = 0,
+  }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number; brush?: number } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
@@ -128,7 +128,7 @@ export function contentMinRows(
   if (range.bottom) height += RANGE_BOTTOM_LINE + RANGE_LINE * (rangeLines(range.bottom) - 1);
   if (range.title && !rangeInHeader) height += RANGE_LINE * rangeLines(range.title);
   if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
-  if (brush) height += BRUSH_HEIGHT;
+  height += brush;
   const minimal = layout === 'minimal';
   // A name a line on a narrow card
   if (legend > 0 && layout !== 'modern') height += LEGEND_LINE + LEGEND_NEXT_LINE * (Math.ceil(legend / (narrow ? 1 : 2)) - 1);

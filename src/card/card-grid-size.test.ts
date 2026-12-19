@@ -41,4 +41,19 @@ describe('a card in a section', () => {
     expect(forced.getGridOptions()).toMatchObject({ rows: 6 });
     expect(forced._config.section_mode).toBe(true);
   });
+
+  it('counts the height of the brush in the rows it needs', () => {
+    const rows = (height?: number, in_brush = true) =>
+      inSection({
+        header: { show: true, title: 'Power', show_states: true },
+        series: [{ entity: 'sensor.a', show: { in_brush } }],
+        brush: { height },
+      }).getGridOptions().min_rows;
+    expect(rows(400)).toBeGreaterThan(rows());
+    // 4 rows of 56px, 8px apart
+    expect(rows(400 + 4 * 64)).toBe(rows(400) + 4);
+    expect(rows()).toBe(rows(120));
+    // Not without a series in the brush
+    expect(rows(400, false)).toBe(rows(undefined, false));
+  });
 });

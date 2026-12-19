@@ -6,6 +6,7 @@ The brush is a small chart below the main one. It shows the whole `graph_span`, 
 | ---- | :--: | :-----: | ----------- |
 | `selection_span` | string | a quarter of `graph_span` | How long the period selected first is, eg. `1d` or `30min` |
 | `selection_position` | string | `end` | Where the selection is first: `start` or `end` of the brush, `before_now` (it ends now), `around_now` (now in its middle) or `after_now` (it starts now). It stays inside the brush. See [below](#where-the-selection-goes) |
+| `height` | number or string | `120` | The height of the brush in pixels (eg. `200` or `200px`), its time labels included. At least `60`. Not part of the card's [`height`](main.md): the brush goes under the chart. In a [sections view](sections.md), the card asks for the rows it needs |
 | `echarts_config` | object | | [ECharts options](../advanced/echarts-config.md) for the brush chart only: the keys `grid`, `xAxis`, `yAxis`, `dataZoom` (the selection) and `series` (the series of the brush) |
 
 A series shows in the brush with `show.in_brush: true`, see [series' `show` options](series.md#series-show-options). Add `in_chart: false` for a series that shows only in the brush. All the options of a series work in the brush too.

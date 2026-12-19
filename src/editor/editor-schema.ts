@@ -327,6 +327,7 @@ export const configForm = {
         selector: select('start', 'end', 'before_now', 'around_now', 'after_now'),
         default: 'end',
       },
+      { name: 'height', selector: text, numeric: true },
       { name: 'echarts_config', selector: yaml },
     ]),
     { name: 'zoom', selector: boolean },

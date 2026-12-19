@@ -217,7 +217,8 @@ describe('contentMinRows', () => {
   it('counts the brush under the chart', () => {
     const titled = { ...header, title: 'Power' };
     // 120px: about 2 rows
-    expect(contentMinRows(titled, 1, at('top'), { brush: true })).toBe(contentMinRows(titled, 1, at('top')) + 2);
+    expect(contentMinRows(titled, 1, at('top'), { brush: 120 })).toBe(contentMinRows(titled, 1, at('top')) + 2);
+    expect(contentMinRows(titled, 1, at('top'), { brush: 248 })).toBe(contentMinRows(titled, 1, at('top')) + 4);
   });
 
   it('counts a line per series in a table', () => {
