@@ -1667,6 +1667,66 @@ test.describe('the labels of the y-axis follow the number format of the profile'
     });
 });
 
+test.describe('the height of the brush', () => {
+  const config = (height?: number) => ({
+    header: { show: true, title: 'Brush' },
+    height: 250,
+    ...(height ? { brush: { height } } : {}),
+    series: [
+      {
+        ...SENSOR,
+        data_generator: `return Array.from({ length: 24 }, (_, i) => [start.getTime() + i * ${HOUR}, i % 5])`,
+        show: { in_brush: true },
+      },
+    ],
+  });
+  /** The parts of the chart, from the top of its box: the plot of the main chart, the brush, and its handles */
+  const parts = (page: Page) =>
+    page.evaluate(() => {
+      const card = document.querySelector('echarts-card') as any;
+      const graph = card.shadowRoot.querySelector('#graph');
+      const plot = (index: number) => {
+        const { y, height } = card._chart.getModel().getComponent('grid', index).coordinateSystem.getRect();
+        return { top: Math.round(y), bottom: Math.round(y + height) };
+      };
+      const [zoom] = card._chart.getOption().dataZoom;
+      const cell = card.parentElement.getBoundingClientRect();
+      return {
+        graph: Math.round(graph.getBoundingClientRect().height),
+        main: plot(0),
+        brush: plot(1),
+        selection: zoom.height,
+        cut: graph.getBoundingClientRect().bottom > cell.bottom + 0.5,
+      };
+    });
+
+  for (const height of [60, 200, 300])
+    test(`${height}px: the brush grows under a main chart that stays the same`, async ({ page }) => {
+      await openHarness(page);
+      await mountCard(page, config(), MASONRY);
+      const before = await parts(page);
+      expect(before.graph).toBe(250 + 120);
+      await mountCard(page, config(height), MASONRY);
+      const after = await parts(page);
+      expect(after.graph).toBe(250 + height);
+      expect(after.main).toEqual(before.main);
+      const size = after.brush.bottom - after.brush.top;
+      expect(size).toBe(before.brush.bottom - before.brush.top + height - 120);
+      expect(after.selection).toBe(size);
+      expect(after.brush.top).toBeGreaterThan(after.main.bottom);
+    });
+
+  test('in a section, the card asks for the rows of a higher brush, and its chart keeps some room', async ({ page }) => {
+    await openHarness(page);
+    // mountCard gives the card at least the rows it asks for, as Home Assistant does
+    await mountCard(page, { ...config(400), height: undefined }, { kind: 'section', rows: 1, columns: 12, width: 492 });
+    const { main, brush, cut } = await parts(page);
+    expect(main.bottom - main.top).toBeGreaterThanOrEqual(30);
+    expect(brush.bottom - brush.top).toBe(400 - 36);
+    expect(cut).toBe(false);
+  });
+});
+
 test.describe('the shapes drawn', () => {
   const STILL = { echarts_config: { animation: false } };
 

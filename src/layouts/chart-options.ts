@@ -47,13 +47,26 @@ import {
 } from './modern';
 import { placeTooltip, spansDays, timeTooltipOn, tooltipTimeFormatter } from '../interaction/time-tooltip';
 
-/** Height (in px) reserved at the bottom of the chart for the brush */
+/** Height (in px) reserved at the bottom of the chart for the brush, without its `height` option */
 export const BRUSH_HEIGHT = 120;
+/** Under it, the time labels and the margins leave no brush to drag */
+const BRUSH_MIN_HEIGHT = 60;
 /** Default width / height ratio of the chart when no `height` is configured */
 export const DEFAULT_ASPECT_RATIO = 1.618;
 
 const BRUSH_GRID_BOTTOM = 22;
-const BRUSH_GRID_HEIGHT = BRUSH_HEIGHT - BRUSH_GRID_BOTTOM - 14;
+const BRUSH_GRID_TOP = 14;
+
+/**
+ * The height of the brush in px, its time labels included: its `height` option, at least `BRUSH_MIN_HEIGHT`. NaN for
+ * anything else than pixels: the card counts the rows it needs in a section before it is on the page.
+ */
+export function brushPixels(brush: { height?: number | string } | undefined): number {
+  const height = brush?.height;
+  if (height === undefined || height === '') return BRUSH_HEIGHT;
+  if (!/^\d+(\.\d+)?(px)?$/.test(String(height).trim())) return NaN;
+  return Math.max(parseFloat(String(height)), BRUSH_MIN_HEIGHT);
+}
 const GRID_LEFT = 8;
 const GRID_RIGHT = 12;
 const MULTI_YAXIS_OFFSET = 50;
@@ -636,7 +649,7 @@ function buildTimeseriesOption(
 ): any {
   const minimal = config.layout === 'minimal';
   const hasBrush = config.series_in_brush.length > 0;
-  const brushHeight = hasBrush ? BRUSH_HEIGHT : 0;
+  const brushHeight = hasBrush ? brushPixels(config.brush) : 0;
   const names = getSeriesNames(config, hass);
   const theme = data.theme;
   const lang = getLang(config, hass);
@@ -732,7 +745,7 @@ function buildTimeseriesOption(
         left: gridLeft,
         right: gridRight,
         bottom: BRUSH_GRID_BOTTOM,
-        height: BRUSH_GRID_HEIGHT,
+        height: brushHeight - BRUSH_GRID_BOTTOM - BRUSH_GRID_TOP,
         outerBoundsMode: 'none',
       },
       xAxis: {
@@ -764,7 +777,7 @@ function buildTimeseriesOption(
         left: gridLeft,
         right: gridRight,
         bottom: BRUSH_GRID_BOTTOM,
-        height: BRUSH_GRID_HEIGHT,
+        height: brushHeight - BRUSH_GRID_BOTTOM - BRUSH_GRID_TOP,
         startValue: data.brushWindow?.[0],
         endValue: data.brushWindow?.[1],
         showDetail: false,

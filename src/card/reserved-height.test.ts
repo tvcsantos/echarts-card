@@ -22,6 +22,9 @@ describe('reservedHeight, the room kept for the chart until it is drawn', () => 
     expect(reservedHeight(config({ height: 250 }))).toBe('250px');
     expect(reservedHeight(config({ height: '250' }))).toBe('250px');
     expect(reservedHeight(config({ height: '30vh', ...brush }))).toBe('calc(30vh + 120px)');
+    expect(reservedHeight(config({ height: 250, ...brush, brush: { height: 200 } }))).toBe('calc(250px + 200px)');
+    // Without a series in the brush, there is none
+    expect(reservedHeight(config({ height: 250, brush: { height: 200 } }))).toBe('250px');
     expect(reservedHeight(config({ height: 250, chart_type: 'timeline' }))).toBe('250px');
   });
 

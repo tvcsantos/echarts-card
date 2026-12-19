@@ -53,6 +53,13 @@ describe('configError', () => {
     expect(configError(card({ chart_type: 'timeline', series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/timeline/);
   });
 
+  it('only takes pixels for the height of the brush', () => {
+    const series = [{ entity: 'sensor.a', show: { in_brush: true } }];
+    expect(configError(card({ series, brush: { height: 200 } }))).toBeUndefined();
+    expect(configError(card({ series, brush: { height: '200px' } }))).toBeUndefined();
+    expect(configError(card({ series, brush: { height: '20vh' } }))).toBe("brush.height: '20vh' is not a number of pixels");
+  });
+
   it('refuses two series with the same id, not the compared periods that copy it', () => {
     const series = [{ entity: 'sensor.a', id: 'a' }, { entity: 'sensor.b', id: 'b' }, { entity: 'sensor.c', id: 'a' }];
     expect(configError(card({ series }))).toMatch(/series\[2\].id: 'a' is already the id of series\[0\]/);

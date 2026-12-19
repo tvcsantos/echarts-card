@@ -8,6 +8,7 @@
 | ApexCharts (`apex_config`) | Now |
 | -------------------------- | --- |
 | `chart.height: 250` | `height: 250` (main option) |
+| `chart.height: 200` in the `apex_config` of `brush` | `brush: { height: 200 }` |
 | `chart.toolbar` / `chart.zoom` | `echarts_config: { toolbox: { feature: { dataZoom: {}, restore: {} } } }` |
 | `legend.show: false` | `echarts_config: { legend: { show: false } }`, or `show.in_legend: false` on a series |
 | `legend.position: top` | `layout: minimal` (or use the ECharts legend, see above) |

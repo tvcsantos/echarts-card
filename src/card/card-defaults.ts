@@ -12,6 +12,7 @@ import { mergeDeep, seriesShowWithDefaults, validateInterval } from '../utils/ut
 import { mergeDeepConfig } from './config-templates';
 import { statsConfigError } from '../header/header-stats';
 import { zoomConfigError } from '../interaction/zoom';
+import { brushPixels } from '../layouts/chart-options';
 import { candlestickConfigError } from '../series/candlestick';
 import { withSeriesName } from '../series/entity-name';
 import { rangeAreaConfigError } from '../series/range-area';
@@ -49,8 +50,13 @@ export function configError(config: ChartCardExternalConfig): string | undefined
     candlestickConfigError(config) ||
     statsConfigError(config) ||
     zoomConfigError(config) ||
+    brushConfigError(config) ||
     seriesIdError(config)
   );
+}
+
+function brushConfigError({ brush }: ChartCardExternalConfig): string | undefined {
+  return Number.isNaN(brushPixels(brush)) ? `brush.height: '${brush?.height}' is not a number of pixels` : undefined;
 }
 
 // The compared periods of a series copy its id: they are left out
