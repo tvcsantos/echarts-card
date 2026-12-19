@@ -1,3 +1,6 @@
+import { FrontendLocaleData } from 'custom-card-helpers';
+import { myFormatNumber } from '../utils/utils';
+
 // The y-axis labels without `decimals`: the card kept the steps of the axis at 0.1 or more and wrote its labels with
 // one decimal. A small range got few labels, whole-number data got a needless ".0", and a min or max from the data
 // close to a tick showed the same label twice (18.26 and 18.3 both "18.3"). Each axis now gets the decimals its
@@ -29,4 +32,16 @@ export function tickDecimals(ticks: number[], base: number): number {
 // Whether the values drawn on an axis are all whole numbers: its labels then have no decimals, unless its step does
 export function wholeNumbers(values: unknown[]): boolean {
   return values.every((value) => typeof value !== 'number' || Number.isInteger(value));
+}
+
+// The label of `value`, with as many decimals on every tick, in the number format of the user's profile
+// (RomRider/apexcharts-card#1398)
+export function axisLabel(value: number, locale: FrontendLocaleData | undefined, decimals: number): string {
+  // A category axis (`echarts_config`) gives text
+  if (typeof value !== 'number' || !Number.isFinite(value)) return myFormatNumber(value, locale, decimals) || '';
+  // Rounded first: no "-0.0" from -0 or a tick a hair below zero
+  const rounded = Number(value.toFixed(decimals)) || 0;
+  // Home Assistant's `none` format drops the ending zeros, and the labels no longer line up: 0.5 under 0.25
+  if ((locale?.number_format as string | undefined) === 'none') return rounded.toFixed(decimals);
+  return myFormatNumber(rounded, locale, decimals) || '';
 }
