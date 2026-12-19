@@ -137,7 +137,7 @@ import {
 import { chartBuckets, statisticsEnds } from './data/column-buckets';
 import { groupedAxis } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
-import { contentMinRows, sectionGridOptions, sectionMode } from './card/section-mode';
+import { cardRows, contentMinRows, sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import {
   chartSide,
@@ -1413,8 +1413,10 @@ class ChartsCard extends LitElement {
     });
     // The defaults of 4.0.0: the modern layout, and the header with the colored states (see card-defaults.ts)
     const config = withCardDefaults(configDup);
-    // In a sections view, the card fills its cell unless `section_mode: false` or `grid_options.rows: auto`
-    config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
+    // In a sections view, the card fills its cell unless `section_mode: false`, `grid_options.rows: auto` or a `height`
+    config.section_mode = sectionMode(configDup.section_mode, this._layout, {
+      rows: cardRows(configDup, isRangeBar(configDup)),
+    });
     this._config = config;
 
     const defColors = this._config?.color_list || DEFAULT_COLORS;
@@ -3972,7 +3974,7 @@ class ChartsCard extends LitElement {
             brush: !!raw.series?.some((serie) => serie.show?.in_brush),
           },
         ),
-      (raw?.grid_options as { rows?: unknown } | undefined)?.rows,
+      raw && cardRows(raw, isRangeBar(raw)),
     );
   }
 
