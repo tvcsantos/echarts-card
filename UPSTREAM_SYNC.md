@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.2.0 | `42d0de7` |
+| dev | 3.3.0-dev.1 | `29687bc` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 42d0de7..upstream/dev
+git log --oneline 29687bc..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,46 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-20: 3.3.0-dev.1
+
+- Upstream range: `42d0de7` (3.2.0) to `29687bc` (3.3.0-dev.1), on upstream's dev: #1404, #1405 and #1407.
+- Fork: `c63e872` (#1404), `2d2cf11` (#1405), `996fee0` (#1407), and the merge record.
+
+#### Ported
+
+- A timeline row gets its states from a `data_generator`, also in the future, and `in_header: before_now`,
+  `after_now` and `raw` work on every timeline (#1404).
+- `data_action` performs a Home Assistant action that returns data, like `weather.get_forecasts`, and the
+  `data_generator` reads its answer as `response`. A failed action shows Home Assistant's message above the chart, and
+  a `data_generator` that calls Home Assistant logs its error's message (#1405).
+- The numbers of a `data_generator` or a `transform` show as numbers, also when the entity is on or off, and
+  `state_map` names numbers: `1: { label: Heating }` (#1407).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The "no data" text after a failed `data_action` (#1405).** Upstream's chart showed ApexCharts' "Loading..." text
+  while an action failed. The fork's chart has no such text: the message above the chart says why it is empty.
+
+#### Adapted
+
+- **The timeline docs (#1404):** the fork's `height` and `echarts_config.series.barWidth`, in place of upstream's
+  `apex_config`. The picture of a timeline from a `data_generator` is the fork's own, drawn by the card.
+- **The weather forecast recipe (#1405):** the fork's `echarts_config.splitNumber` on the rain axis, in place of
+  upstream's `tickAmount` and `columnWidth`.
+- **The names of numbers (#1407):** in the fork's ECharts tooltip, legend, data labels and y-axis labels. As upstream,
+  a radialBar's legend shows its percentage, never a name. The fork's pie and donut show no state names, before and
+  after this sync.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commit (`29687bc`).**
 
 ---
 
