@@ -1,3 +1,28 @@
+## [4.5.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.4.0...v4.5.0-dev.1) (2026-12-20)
+
+### Features
+
+* **data_generator:** `data_action` charts weather forecasts, calendars... without a template sensor ([891e554](https://github.com/tvcsantos/echarts-card/commit/891e554c068e5ea1c73f88a1a9d663f09c51c693)), closes [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405)
+
+  Chart a weather forecast or a calendar without a template sensor: `data_action` performs a Home Assistant action, like `weather.get_forecasts`, and your `data_generator` reads its answer as `response`. See [Data from a Home Assistant action](https://tiago.santos.com.pt/echarts-card/stable/advanced/data-generator/#data-from-a-home-assistant-action).
+
+* **series:** numbers show as numbers instead of On/Off, and `state_map` can name them ([1d870d0](https://github.com/tvcsantos/echarts-card/commit/1d870d0872f3fc60c70c717429a09b14236b8ee2)), closes [RomRider/apexcharts-card#1407](https://github.com/RomRider/apexcharts-card/issues/1407)
+
+  A `state_map` gives names to numbers: a sensor that reports `0`, `1` and `2` can show "Idle", "Heating" and "Boost" in the header, the tooltip and on the y-axis. A number without a name shows as a number, also from a `transform` or a `data_generator` on an entity that is on or off: remove a `transform` like `x === 'on' ? 1 : 0` to see "On" and "Off".
+
+* **timeline:** rows from a `data_generator`, with future states, and `in_header` picks the state shown ([3a2e279](https://github.com/tvcsantos/echarts-card/commit/3a2e2799f3f0da096152bdd18467c263e206bf32)), closes [RomRider/apexcharts-card#1404](https://github.com/RomRider/apexcharts-card/issues/1404)
+
+  A timeline row can now show a schedule: return `[timestamp, state]` points from a `data_generator`, with `null` where a run ends. `in_header: before_now` shows the state in effect now in the header.
+
+
+### Bug Fixes
+
+* **i18n:** day and month names of `time_format` and `range_label` in the card's language ([3266ca0](https://github.com/tvcsantos/echarts-card/commit/3266ca0d9d1bc52e0410850cc33e9e0a68e86704))
+
+### Chores
+
+* merge upstream apexcharts-card 3.3.0-dev.1, ported to ECharts ([c7bed37](https://github.com/tvcsantos/echarts-card/commit/c7bed373c66d7c8ce8a811187d34a6b6b423fe2a)), closes [RomRider/apexcharts-card#1404](https://github.com/RomRider/apexcharts-card/issues/1404) [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405) [RomRider/apexcharts-card#1407](https://github.com/RomRider/apexcharts-card/issues/1407) [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405)
+
 ## [4.4.0](https://github.com/tvcsantos/echarts-card/compare/v4.3.0...v4.4.0) (2026-12-19)
 
 ### Features
