@@ -1871,6 +1871,7 @@ class ChartsCard extends LitElement {
             <div></div>
           </div>
         </div>
+        ${this._actionErrors().map((error) => html`<ha-alert alert-type="warning">${error}</ha-alert>`)}
         <div class=${classMap(wrapperClasses)}>
           ${headerShown ? this._renderHeader(range, statesAt === 'top' && !rangeBar) : html``}
           ${this._renderRange(range, 'top')}
@@ -2023,6 +2024,12 @@ class ChartsCard extends LitElement {
     return (this._config?.series_in_graph ?? []).flatMap((s, i) =>
       s.compare_of === index ? [this._chartSeriesName(i) as string] : [],
     );
+  }
+
+  // Why the `data_action`s of the series failed, once for the series that share one
+  private _actionErrors(): string[] {
+    const errors = (this._graphs ?? []).map((graph) => graph?.actionError);
+    return [...new Set(errors.filter((error): error is string => !!error))];
   }
 
   private _renderWarnings(): TemplateResult {

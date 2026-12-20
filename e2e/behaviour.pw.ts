@@ -2107,3 +2107,58 @@ test.describe('the chart is drawn once, at the height its states leave', () => {
       expect(heights).toEqual([`${room} of ${room}`]);
     });
 });
+
+// RomRider/apexcharts-card#1405
+test.describe('a data_action', () => {
+  /** Home Assistant's answer to the actions: a forecast for sensor.temperature, an error for the others */
+  const answer = (page: Page) =>
+    page.evaluate((HOUR) => {
+      const { testHass } = window as any;
+      testHass.services = { weather: { get_forecasts: { target: {} } } };
+      testHass.calls = [];
+      testHass.callWS = async (msg: any) => {
+        if (msg.type !== 'call_service') return [];
+        testHass.calls.push(msg);
+        if (msg.service !== 'get_forecasts') throw { code: 'service_not_found', message: `Service ${msg.domain}.${msg.service} not found.` };
+        const now = Date.now();
+        return { response: { [msg.target.entity_id]: { forecast: [now - HOUR, now].map((t, i) => ({ t, v: 3 + 2 * i })) } } };
+      };
+    }, HOUR);
+  const forecast = { action: 'weather.get_forecasts' };
+  const fromResponse = 'return response[entity.entity_id].forecast.map((p) => [p.t, p.v]);';
+  const shown = (page: Page) =>
+    page.evaluate(() => {
+      const root = (document.querySelector('echarts-card') as any).shadowRoot;
+      return {
+        alerts: [...root.querySelectorAll('ha-alert')].map((e: any) => e.textContent.trim()),
+        states: [...root.querySelectorAll('#header__states #state__value')].map((e: any) => e.textContent.replace(/\s+/g, ' ').trim()),
+      };
+    });
+
+  test("gives the action's answer to the data_generator, once for the series that ask for the same", async ({ page }) => {
+    await openHarness(page);
+    await answer(page);
+    const series = [
+      { ...SENSOR, data_action: forecast, data_generator: fromResponse },
+      { ...SENSOR, name: 'Again', data_action: forecast, data_generator: fromResponse },
+    ];
+    await mountCard(page, { ...FAST, header: { show: true, show_states: true }, series }, MASONRY);
+    await expect.poll(async () => (await shown(page)).states).toEqual(['5 °C', '5 °C']);
+    const calls = await page.evaluate(() => (window as any).testHass.calls);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ domain: 'weather', service: 'get_forecasts', target: { entity_id: 'sensor.temperature' }, return_response: true });
+    expect((await shown(page)).alerts).toEqual([]);
+  });
+
+  test("shows Home Assistant's message above the chart when it fails, and draws the other series", async ({ page }) => {
+    await openHarness(page);
+    await answer(page);
+    const series = [
+      { ...SENSOR, data_action: forecast, data_generator: fromResponse },
+      { entity: 'sensor.humidity', data_action: { action: 'weather.nope' }, data_generator: 'return [];' },
+    ];
+    await mountCard(page, { ...FAST, header: { show: true, show_states: true }, series }, MASONRY);
+    await expect.poll(async () => (await shown(page)).alerts).toEqual(['data_action weather.nope: Service weather.nope not found.']);
+    expect((await shown(page)).states[0]).toBe('5 °C');
+  });
+});
