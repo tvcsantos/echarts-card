@@ -13,6 +13,7 @@ const OWN_CODE: Path[] = [
   ['echarts_config'],
   ['transform'],
   ['data_generator'],
+  ['data_action'],
   ['yaxis', '*', 'min'],
   ['yaxis', '*', 'max'],
   ['color_threshold', '*', 'value'],
