@@ -2162,3 +2162,38 @@ test.describe('a data_action', () => {
     expect((await shown(page)).states[0]).toBe('5 °C');
   });
 });
+
+// RomRider/apexcharts-card#1407
+test.describe('a state_map that names numbers', () => {
+  const modes = { 0: { label: 'Idle' }, 1: { label: 'Heating' }, 2: { label: 'Boost' } };
+  const axisLabels = (page: Page) =>
+    page.evaluate(() =>
+      [...(document.querySelector('echarts-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
+        .map((e: any) => e.textContent.trim())
+        .filter((text: string) => text && !/:|Jun/.test(text)),
+    );
+  const mount = (page: Page, values: number[]) =>
+    mountCard(
+      page,
+      {
+        ...FAST,
+        header: { show: true, show_states: true },
+        series: [{ ...SENSOR, curve: 'stepline', state_map: modes, data_generator: `return ${JSON.stringify(values)}.map((v, i) => [start.getTime() + i * ${2 * HOUR}, v]);` }],
+      },
+      MASONRY,
+    );
+
+  test('the y-axis only shows the names when every number drawn has one, and the header the name', async ({ page }) => {
+    await openHarness(page);
+    await mount(page, [0, 1, 2, 1]);
+    expect(await axisLabels(page)).toEqual(['Idle', 'Heating', 'Boost']);
+    await expect(page.locator('#state__value')).toHaveText('Heating');
+  });
+
+  test('a number without a name stays a number, on the y-axis and in the header', async ({ page }) => {
+    await openHarness(page);
+    await mount(page, [0, 1, 2, 3]);
+    expect(await axisLabels(page)).toEqual(['Idle', '0.5', 'Heating', '1.5', 'Boost', '2.5', '3.0']);
+    await expect(page.locator('#state__value')).toHaveText(/^\s*3\s*°C\s*$/);
+  });
+});

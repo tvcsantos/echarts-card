@@ -171,7 +171,7 @@ import { headerShowsDots } from './layouts/modern';
 import { gestureAction, HIDE_SERIES, ISOLATE_SERIES, SHOW_SERIES, TOGGLE_SERIES } from './series/series-toggle';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
-import { statShowsState, stateFormatter, valueLabel, withStateRange } from './series/state-values';
+import { Drawn, rawLabel, statShowsState, stateFormatter, valueLabel, withStateRange } from './series/state-values';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
 import { NearScreen } from './card/near-screen';
@@ -1310,10 +1310,12 @@ class ChartsCard extends LitElement {
     });
   }
 
-  // Whether a series draws its states (RomRider/apexcharts-card#1386) on its y-axis: not a band, drawn at the values
-  // of its edges
-  private _drawsStates(index: number): boolean {
-    return this._config?.series[index]?.type !== 'rangeArea' && !!this._graphs?.[index]?.hasStates;
+  // What a series draws on its y-axis (RomRider/apexcharts-card#1386): states, or numbers its state_map names. Nothing
+  // for a band, drawn at the values of its edges
+  private _drawnOf(index: number): Drawn | undefined {
+    const graph = this._graphs?.[index];
+    if (this._config?.series[index]?.type === 'rangeArea' || !graph) return undefined;
+    return { hasStates: graph.hasStates, onlyNamed: graph.onlyNamed };
   }
 
   private _allLoaded(): boolean {
@@ -2489,7 +2491,10 @@ class ChartsCard extends LitElement {
       </div>`;
     }
     // A state shows as its text, without the unit (RomRider/apexcharts-card#1386)
-    const label = valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
+    const label =
+      serie.show.in_header === 'raw'
+        ? rawLabel(this._entities[index], serie, this._hass)
+        : valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
     const unit = label === undefined && !serie.show.as_duration;
     return html`<div id="state__value">
       ${unit && serie.show.unit === 'before_value'
@@ -2637,8 +2642,8 @@ class ChartsCard extends LitElement {
 
   // A stat of the series' values shows as a state when it is one (RomRider/apexcharts-card#1386)
   private _statText(serie: ChartCardSeriesConfig, stat: HeaderStat, value: number): string | number | null {
-    const hasStates = statShowsState(stat) && this._graphs?.[serie.index]?.hasStates;
-    return valueLabel(value, serie, hasStates, this._hass) ?? this._formatStat(serie, value, serie.index);
+    const label = statShowsState(stat) ? valueLabel(value, serie, this._graphs?.[serie.index]?.hasStates, this._hass) : undefined;
+    return label ?? this._formatStat(serie, value, serie.index);
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
@@ -3229,7 +3234,7 @@ class ChartsCard extends LitElement {
       const renderData: ChartRenderData = {
         theme,
         hasStates: this._config.series.map((serie) => this._graphs?.[serie.index]?.hasStates),
-        drawsStates: this._config.series.map((serie) => this._drawsStates(serie.index)),
+        drawn: this._config.series.map((serie) => this._drawnOf(serie.index)),
         colors: computeColors(this._colors, this),
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
@@ -3580,7 +3585,7 @@ class ChartsCard extends LitElement {
       const o = { ...options, drawnAt: this._drawnAt(index) };
       const data =
         serie.type === 'rangeArea'
-          ? bandPoints(serie, graph, o, !serie.band_only && !!graph.hasStates, (id) => {
+          ? bandPoints(serie, graph, o, !serie.band_only && graph.ofStates, (id) => {
               const side = chartSide(id);
               if (side) return chartSideValue(this._bandYAxis(serie, yAxes), side);
               const followed = edgeSeriesIndex(series, id);
@@ -3730,7 +3735,7 @@ class ChartsCard extends LitElement {
         const lMinMax = withStateRange(
           graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end)),
           this._config?.series[id].state_map,
-          this._drawsStates(id),
+          this._drawnOf(id),
         );
         if (!lMinMax) return undefined;
         if (this._config?.series[id].invert) {
