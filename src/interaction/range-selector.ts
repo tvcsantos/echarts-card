@@ -15,6 +15,7 @@ import {
 } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
 import { withSeriesName } from '../series/entity-name';
+import { momentLocale } from '../utils/moment-names';
 import { mergeDeep } from '../utils/utils';
 import { mergeDeepConfig } from '../card/config-templates';
 import { parseRangeLayout, RangeLayout } from './range-layout';
@@ -507,8 +508,8 @@ function lastDurationLabel(graphSpan: Duration, lang: string | undefined): strin
 /**
  * The text between the arrows: what the window shows. A whole day is "Today", "Yesterday" or "Tomorrow", else
  * its date; a whole week its days (without the current year); a whole month or year its name; a window ending now its length; anything
- * else its dates and times. A preset's `range_label` replaces it: a moment format of the start, or
- * code giving a function of the start, the last moment of the window and `hass`.
+ * else its dates and times. A preset's `range_label` replaces it: a moment format of the start (its
+ * day and month names in `lang`), or code giving a function of the start, the last moment of the window and `hass`.
  */
 export function rangeLabel(o: RangeLabelOptions): string {
   const last = o.end - 1;
@@ -517,7 +518,8 @@ export function rangeLabel(o: RangeLabelOptions): string {
       const fn = evalString(o.rangeLabel, o.hass, 'start, end') as (start: Date, end: Date, hass: HomeAssistant) => unknown;
       return String(fn(new Date(o.start), new Date(last), o.hass));
     }
-    return (o.timezone ? moment.tz(o.start, o.timezone) : moment(o.start)).format(o.rangeLabel);
+    const start = o.timezone ? moment.tz(o.start, o.timezone) : moment(o.start);
+    return start.locale(momentLocale(o.lang)).format(o.rangeLabel);
   }
   const timeZone = o.timezone;
   const at = (ts: number) => (timeZone ? moment.tz(ts, timeZone) : moment(ts));

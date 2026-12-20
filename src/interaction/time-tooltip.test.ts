@@ -38,6 +38,14 @@ describe('tooltipTimeFormatter', () => {
     expect(format?.(time)).toBe('10/12 14:05');
   });
 
+  it("names the day and the month in the card's language: `locale`, else Home Assistant's", () => {
+    const config = { modern_tooltip: { time_format: 'dddd D MMMM, HH:mm' } } as ChartCardConfig;
+    const hass = { language: 'fr' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
+    expect(tooltipTimeFormatter(config, undefined)?.(time)).toBe('Thursday 10 December, 14:05');
+    expect(tooltipTimeFormatter(config, hass)?.(time)).toBe('jeudi 10 décembre, 14:05');
+    expect(tooltipTimeFormatter({ ...config, locale: 'de' }, hass)?.(time)).toBe('Donnerstag 10 Dezember, 14:05');
+  });
+
   it('calls the function an EVAL: gives with the time and hass', () => {
     const config = { modern_tooltip: { time_format: 'EVAL:(t, hass) => t.getHours() + hass.x' } } as ChartCardConfig;
     const hass = { x: 'h' } as unknown as Parameters<typeof tooltipTimeFormatter>[1];
