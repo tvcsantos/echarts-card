@@ -204,6 +204,37 @@ describe('values of a series with states', () => {
     expect(label(false).formatter({ value: [START + H, 1] })).toBe('1');
   });
 
+  // RomRider/apexcharts-card#1407
+  it("show the entity's state with legend_value: raw, the numbers of a data_generator otherwise", () => {
+    const legend = (legend_value: 'raw' | 'before_now', hasStates: boolean, state: string) => {
+      const withState = { ...hass, states: { 'sensor.s0': { ...hass.states['sensor.s0'], state } } } as HomeAssistant;
+      const config = makeConfig([{ show: { in_legend: true, legend_value } }]);
+      const data = { ...withStates(hasStates), legendStates: [1] };
+      return getLegendItems(config, withState, data)[0].value;
+    };
+    expect(legend('raw', false, 'on')).toBe('on');
+    expect(legend('before_now', false, 'on')).toBe('1 kWh');
+    // Words from the data_generator, on an entity of numbers
+    expect(legend('raw', true, '1')).toBe('1 kWh');
+    expect(legend('before_now', true, '1')).toBe('on');
+  });
+
+  it('show the name the state_map gives to a number, not to a percentage', () => {
+    const heating: Serie = { show, state_map: { 1: { label: 'Heating' } } };
+    const shown = (value: number) => {
+      const option = buildChartOption(makeConfig([heating]), hass, undefined, withStates(false, [[START, value]]));
+      return [
+        option.tooltip.formatter([{ seriesId: 'main-0', value: [START, null] }]).match(/>([^<>]*)<\/strong>/)?.[1],
+        getLegendItems(makeConfig([heating]), hass, withStates(false, [[START, value]]))[0].value,
+        option.series[0].label.formatter({ value: [START, value] }),
+      ];
+    };
+    expect(shown(1)).toEqual(['Heating', 'Heating', 'Heating']);
+    expect(shown(2)).toEqual(['2 kWh', '2 kWh', '2']);
+    const radial = getLegendItems(makeConfig([heating], { chart_type: 'radialBar' }), hass, renderData([], [1]));
+    expect(radial[0].value).toBe('1 %');
+  });
+
   // A heater drawn up to the temperature while it is on: its state, not the temperature (RomRider/apexcharts-card#1390)
   it("show the state of a band's series in the tooltip, also where the band isn't drawn", () => {
     const heater: Serie = { type: 'rangeArea', state_map: { on: { label: 'Heating' }, off: { label: 'Idle' } } };

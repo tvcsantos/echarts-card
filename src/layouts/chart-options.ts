@@ -36,7 +36,15 @@ import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
-import { axisStateLabel, axisStateRange, ownAxisLabels, valueLabel, withStateLabels } from '../series/state-values';
+import {
+  axisStateLabel,
+  axisStateRange,
+  Drawn,
+  ownAxisLabels,
+  rawLabel,
+  valueLabel,
+  withStateLabels,
+} from '../series/state-values';
 import {
   MODERN_AREA_OPACITY,
   MODERN_BAR_RADIUS,
@@ -148,11 +156,14 @@ export interface ChartRenderData {
   yAxisTicks?: (axis: number) => number[] | undefined;
   /**
    * whether a series met states that aren't numbers (on, off, a state_map's), indexed like `config.series`: its values
-   * show as these states (RomRider/apexcharts-card#1386)
+   * show as these states (RomRider/apexcharts-card#1386). Without, a number the state_map names shows its name
    */
   hasStates?: (boolean | undefined)[];
-  /** whether a series draws its states on its y-axis, indexed like `config.series`: not a band, drawn at its edges */
-  drawsStates?: boolean[];
+  /**
+   * what a series draws on its y-axis, indexed like `config.series`: states, or numbers its state_map names. Nothing
+   * for a band, drawn at its edges
+   */
+  drawn?: (Drawn | undefined)[];
 }
 
 /** A row of a timeline: its name in the chart, and its bars */
@@ -396,11 +407,16 @@ function legendValue(
   // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true` for a
   // rangeArea series, whose chart data is only its band. That value was never inverted.
   const state = data.legendStates?.[serie.index];
-  // A state, without the unit (RomRider/apexcharts-card#1386)
-  const label = (value: number) => valueLabel(value, serie, data.hasStates?.[serie.index], hass);
+  const hasStates = data.hasStates?.[serie.index];
+  // A state, without the unit (RomRider/apexcharts-card#1386). A radialBar draws a percentage, which isn't one of the
+  // numbers a state_map names
+  const named = config.chart_type === 'radialBar' && !hasStates ? { ...serie, state_map: undefined } : serie;
+  const label = (value: number) => valueLabel(value, named, hasStates, hass);
   if (state !== undefined) {
     if (state === null) return withUnit(serie, NO_VALUE, uom);
-    if (label(state) !== undefined) return label(state) as string;
+    // `raw`: the entity's own state, also when a transform draws it at another number
+    const text = serie.show.legend_value === 'raw' ? rawLabel(hass?.states[serie.entity], serie, hass) : label(state);
+    if (text !== undefined) return text;
     if (serie.show.as_duration) return prettyPrintTime(state, serie.show.as_duration);
     return withUnit(serie, myFormatNumber(state, hass?.locale, serie.float_precision) || '', uom);
   }
@@ -1343,12 +1359,15 @@ function buildYAxes(
     the states drawn at a tick name it, the other ticks are empty. Unless its echarts_config writes its own labels.
   */
   const axisSeries = (axis: number) => config.series_in_graph.filter((_, index) => (data.seriesYAxisIndex[index] ?? 0) === axis);
-  const hasStates = (serie: { index: number }) => data.drawsStates?.[serie.index];
+  const drawnOf = (serie: { index: number }) => data.drawn?.[serie.index];
   const stateAxis = (axis: number, own: unknown, formatter: (value: number) => string) => {
-    const range = ownAxisLabels(own) ? undefined : axisStateRange(axisSeries(axis), hasStates);
-    if (!range) return { formatter };
+    if (ownAxisLabels(own)) return { formatter };
+    const range = axisStateRange(axisSeries(axis), drawnOf);
+    // A number the state_map names shows its name, on an axis of numbers too
+    const labels = withStateLabels(formatter, (value) => axisStateLabel(axisSeries(axis), value, drawnOf, hass));
+    if (!range) return { formatter: labels };
     return {
-      formatter: withStateLabels(formatter, (value) => axisStateLabel(axisSeries(axis), value, hasStates, hass)),
+      formatter: labels,
       // Every state, also those the chart doesn't show: ECharts gives a function the range of the data
       min: (extent: { min: number }) => Math.min(extent.min, range[0]),
       max: (extent: { max: number }) => Math.max(extent.max, range[1]),
