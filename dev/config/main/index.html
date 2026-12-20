@@ -2063,7 +2063,7 @@
 <td><code>section_mode</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code> in a sections view, else <code>false</code></td>
-<td>The chart fills the height of its cell (sets CSS height to <code>100%</code>). Automatic in a sections view, unless <code>grid_options.rows</code> is <code>auto</code>. See <a href="../sections/">Sections Views</a></td>
+<td>The chart fills the height of its cell (sets CSS height to <code>100%</code>). Automatic in a sections view, unless <code>grid_options.rows</code> is <code>auto</code>, or <code>height</code> is set without <code>grid_options.rows</code>. See <a href="../sections/">Sections Views</a></td>
 </tr>
 <tr>
 <td><code>config_templates</code></td>
@@ -2207,7 +2207,7 @@
 <td><code>height</code></td>
 <td style="text-align: center;">number or string</td>
 <td style="text-align: center;"></td>
-<td>Height of the chart (header and legend excluded). A number is in pixels, a string can be any CSS length (eg. <code>250px</code>, <code>20vh</code>). By default the height follows the width of the card (ratio of 1.618). Ignored when <code>section_mode</code> is <code>true</code>.</td>
+<td>Height of the chart (header and legend excluded). A number is in pixels, a string can be any CSS length (eg. <code>250px</code>, <code>20vh</code>). By default the height follows the width of the card (ratio of 1.618). In a <a href="../sections/">sections view</a>, the card is then as high as its content. Ignored when the chart fills its cell: with <code>section_mode: true</code>, or a number of <code>grid_options.rows</code> there</td>
 </tr>
 <tr>
 <td><code>experimental</code></td>

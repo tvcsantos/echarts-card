@@ -2076,7 +2076,7 @@
 <td><code>time_format</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the text, with <code>time</code> (a <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return time.toLocaleTimeString(); ]]]</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code>, <code>hours_12</code> and <a href="../main/#main-options"><code>tooltip_date_format</code></a>, with the date when the chart covers more than one day. <code>time_format</code> replaces <code>tooltip_date_format</code></td>
+<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, with the names of days and months in the card's language (the <code>locale</code> option, else Home Assistant's), or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the text, with <code>time</code> (a <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return time.toLocaleTimeString(); ]]]</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code>, <code>hours_12</code> and <a href="../main/#main-options"><code>tooltip_date_format</code></a>, with the date when the chart covers more than one day. <code>time_format</code> replaces <code>tooltip_date_format</code></td>
 </tr>
 <tr>
 <td><code>custom</code></td>
