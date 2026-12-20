@@ -2,6 +2,8 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from '../card/const';
 import { evalString, isCode, liveHass } from '../data/eval-hass';
 import { ChartCardConfig } from '../types/types';
+import { momentLocale } from '../utils/moment-names';
+import { getLang } from '../utils/utils';
 
 // Where `time` is on the page over the plot, the reverse of hoverTime. undefined when the plot doesn't show it
 export function timeClientX(time: number, plotLeft: number, width: number, minX: number, maxX: number) {
@@ -21,9 +23,9 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
   return config.modern_tooltip?.enabled !== false;
 }
 
-// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or code (`[[[ ]]]` or `EVAL:`)
-// giving a function of the time (a Date) and hass. undefined without one: the card's own format then
-// `card` is `this` in the code
+// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format (its day and month names in the card's
+// language), or code (`[[[ ]]]` or `EVAL:`) giving a function of the time (a Date) and hass. undefined without one: the
+// card's own format then. `card` is `this` in the code
 export function tooltipTimeFormatter(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
@@ -31,7 +33,10 @@ export function tooltipTimeFormatter(
 ): ((time: number) => string) | undefined {
   const format = config.modern_tooltip?.time_format;
   if (!format) return undefined;
-  if (!isCode(format)) return (time) => moment(time).format(format);
+  if (!isCode(format)) {
+    const locale = momentLocale(getLang(config, hass));
+    return (time) => moment(time).locale(locale).format(format);
+  }
   const codeHass = liveHass(() => hass, { card, variables: config.variables }).hass;
   const fn = evalString(format, codeHass, 'time') as (time: Date, hass: HomeAssistant | undefined) => unknown;
   return (time) => String(fn(new Date(time), codeHass));

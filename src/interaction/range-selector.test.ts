@@ -528,7 +528,7 @@ describe('rangeLabel', () => {
     end: string,
     graphSpan: string,
     span: object | undefined,
-    extra: { shift?: number; rangeLabel?: string; pinned?: boolean } = {},
+    extra: { shift?: number; rangeLabel?: string; pinned?: boolean; lang?: string } = {},
   ) =>
     // The browser's Intl decides the spaces (thin or not) and commas: compare the words
     rangeLabel({
@@ -538,7 +538,7 @@ describe('rangeLabel', () => {
       shift: extra.shift ?? 0,
       graphSpan: dur(graphSpan),
       span,
-      lang: 'en-GB',
+      lang: extra.lang ?? 'en-GB',
       timezone: TZ,
       rangeLabel: extra.rangeLabel,
       pinned: extra.pinned,
@@ -615,6 +615,13 @@ describe('rangeLabel', () => {
         rangeLabel: '[[[ return start.toISOString() + " to " + end.toISOString() ]]]',
       }),
     ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
+  });
+
+  it("names the months of a range_label in the card's language", () => {
+    const month = (lang: string) =>
+      label('2026-12-01', '2027-01-01', '1month', { start: 'month' }, { rangeLabel: 'MMMM YYYY', lang });
+    expect(month('en-GB')).toBe('December 2026');
+    expect(month('fr')).toBe('décembre 2026');
   });
 });
 
