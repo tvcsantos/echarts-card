@@ -595,7 +595,7 @@ function tooltipRow(color: string, name: string, value: string): string {
 }
 
 // A series drawn over a previous period of another (see compareSeries): that series' index in the chart, the
-// offset, and how it's drawn: a line with its `dash` and `width`, else a column of that `opacity`
+// offset, and how it's drawn: a line with its `dash` and `width`, else a column, of that `opacity`
 export interface ComparedSeries {
   of: number;
   label: string;
@@ -636,14 +636,14 @@ export function comparedSeries(
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
-    const line = serie.stroke_dash !== undefined;
     return {
       of,
       label: formatOffset(serie.offset, lang),
       color: colors[index] ?? haColor(serie.color ?? ''),
       dash: serie.stroke_dash,
       width: serie.stroke_width,
-      opacity: line ? undefined : serie.opacity,
+      // The line around an area or a band isn't faded: the opacity is their fill's
+      opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
     };
   });
 }
@@ -653,7 +653,8 @@ function compareSwatch({ color, dash, width, opacity }: ComparedSeries): string 
   const fill = escapeHtml(color);
   const shape =
     dash !== undefined
-      ? `<line x1="0" y1="5" x2="10" y2="5" stroke="${fill}" stroke-width="${Math.max(1.5, width ?? 2)}" ` +
+      ? `<line x1="0" y1="5" x2="10" y2="5" stroke="${fill}" stroke-opacity="${opacity ?? 1}" ` +
+        `stroke-width="${Math.max(1.5, width ?? 2)}" ` +
         `stroke-dasharray="${[dash].flat().join(' ')}"/>`
       : `<rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="${fill}" fill-opacity="${opacity ?? 1}"/>`;
   return `<svg width="10" height="10" viewBox="0 0 10 10" style="display:block;">${shape}</svg>`;

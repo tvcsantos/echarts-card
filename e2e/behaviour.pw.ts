@@ -2390,3 +2390,19 @@ test.describe('a state_map that names numbers', () => {
     await expect(page.locator('#state__value')).toHaveText(/^\s*3\s*°C\s*$/);
   });
 });
+
+// RomRider/apexcharts-card#1411
+test.describe('the previous periods of a series', () => {
+  test('fade with a theme colour, from the opacity of the series', async ({ page }) => {
+    await openHarness(page);
+    const series = [{ ...SENSOR, color: 'var(--accent-color)', opacity: 0.5, compare: 2 }];
+    await mountCard(page, { ...FAST, header: { show: false }, series }, MASONRY);
+    const lines = await page.evaluate(() =>
+      (document.querySelector('echarts-card') as any)._chart
+        .getOption()
+        .series.filter((s: any) => s.id?.startsWith('main-'))
+        .map((s: any) => Math.round(s.lineStyle.opacity * 100) / 100),
+    );
+    expect(lines).toEqual([0.5, 0.4, 0.3]);
+  });
+});

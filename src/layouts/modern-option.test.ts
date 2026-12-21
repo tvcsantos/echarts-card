@@ -214,6 +214,19 @@ describe('compared periods in the tooltip', () => {
     expect(html.indexOf('<span>Power</span>')).toBeLessThan(html.indexOf('<span>-1d'));
   });
 
+  // RomRider/apexcharts-card#1411
+  it('fades the sample of a line like the line, and not the line of an area', () => {
+    const swatch = (type: 'line' | 'area') =>
+      option([
+        { name: 'Power', type },
+        { name: 'Power', type, offset: '-1d', compare_of: 0, stroke_dash: [6, 4], stroke_width: 2, opacity: 0.6 },
+      ] as Partial<ChartCardSeriesConfig>[])
+        .tooltip.formatter(hover)
+        .match(/<line [^>]*>/)?.[0];
+    expect(swatch('line')).toContain('stroke-opacity="0.6"');
+    expect(swatch('area')).toContain('stroke-opacity="1"');
+  });
+
   it("shows beside its offset the change of the series' value against it, coloured like the header's", () => {
     const data = renderData(2);
     // 12 now, 16 a day back
