@@ -1,3 +1,17 @@
+## [5.0.0](https://github.com/tvcsantos/echarts-card/compare/v4.6.0...v5.0.0) (2026-12-21)
+
+### ⚠ BREAKING CHANGES
+
+* **card:** `type: custom:echarts-card` no longer works: a card that still uses it shows an error, or another card that has the same name. Use `type: custom:echarts-ha-card`, the card's type since 4.6.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+### Features
+
+* **card:** remove `custom:echarts-card`, the card is `custom:echarts-ha-card` ([551116d](https://github.com/tvcsantos/echarts-card/commit/551116df8fe4ea9749590ccd5ef0259a328c9ce2))
+
+  Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards: nothing else changes. See [Renamed from custom:echarts-card](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
+
 ## [4.6.0](https://github.com/tvcsantos/echarts-card/compare/v4.5.0...v4.6.0) (2026-12-21)
 
 ### Features
