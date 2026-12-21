@@ -1968,7 +1968,7 @@
 <h1 id="migrating-from-apexcharts-card">Migrating from apexcharts-card<a class="headerlink" href="#migrating-from-apexcharts-card" title="Permanent link">&para;</a></h1>
 <ol>
 <li>Install ECharts Card. It can be installed alongside <code>apexcharts-card</code> while you migrate your dashboards.</li>
-<li>Replace <code>type: custom:apexcharts-card</code> by <code>type: custom:echarts-card</code>.</li>
+<li>Replace <code>type: custom:apexcharts-card</code> by <code>type: custom:echarts-ha-card</code>.</li>
 <li>If you use <a href="../templates/#configuration-templates">configuration templates</a>, rename <code>apexcharts_card_templates</code> to <code>echarts_card_templates</code>.</li>
 <li>Remove <code>apex_config</code> (top level, in <code>brush</code> and in <code>yaxis</code>): the ApexCharts options don't exist in ECharts, and the card shows an error until it is removed. Use <code>echarts_config</code> instead, here are the equivalents of the most common options:</li>
 </ol>

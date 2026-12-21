@@ -19,7 +19,7 @@ sections:
       - type: heading
         heading: Climate
         icon: mdi:thermometer
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Living room
@@ -30,7 +30,7 @@ sections:
             show:
               header_stats: [min, avg, max]
               chart_stats: [avg]
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         header:
           title: Temperatures
@@ -50,7 +50,7 @@ sections:
         grid_options:
           columns: 12
         cards:
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             graph_span: 24h
             header:
               title: Heating
@@ -67,7 +67,7 @@ sections:
                 unit: °C
                 curve: stepline
                 stroke_dash: 4
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             chart_type: timeline
             graph_span: 24h
             header:
@@ -88,7 +88,7 @@ sections:
       - type: heading
         heading: Energy
         icon: mdi:lightning-bolt
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Power
@@ -107,7 +107,7 @@ sections:
           - entity: sensor.solar_power
             name: Solar
             color: '#ffa000'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header:
           title: Energy
         series:
@@ -128,7 +128,7 @@ sections:
             - this_week
             - this_month
             - this_year
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1d
         span:
           start: day
@@ -170,7 +170,7 @@ sections:
       - type: heading
         heading: Weather
         icon: mdi:weather-partly-cloudy
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         span:
           start: day
@@ -220,7 +220,7 @@ sections:
                 new Date(day.datetime).getTime(),
                 day.precipitation,
               ]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         header:
           title: Outside, last 7 days
@@ -241,7 +241,7 @@ sections:
               period: hour
             show:
               header_stats: [min, max]
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Humidity
@@ -261,7 +261,7 @@ sections:
       - type: heading
         heading: House
         icon: mdi:home-outline
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: timeline
         graph_span: 24h
         header:
@@ -311,7 +311,7 @@ sections:
       - type: heading
         heading: Devices
         icon: mdi:devices
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: radialBar
         header:
           title: Batteries
@@ -320,7 +320,7 @@ sections:
             name: Phone
           - entity: sensor.car_battery
             name: Car
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 6h
         header:
           title: Server

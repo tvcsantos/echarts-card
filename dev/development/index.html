@@ -2129,7 +2129,7 @@ Each card has a button that shows its configuration, which can be changed in pla
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span><span class="m">8765</span><span class="w">   </span><span class="c1"># from the root of the repository, then open http://localhost:8765/demo/</span>
 </span></code></pre></div>
 <p>The views are the YAML files of <code>demo/views</code>, in Home Assistant's sections format, listed in <code>VIEWS</code> in <code>demo/app.js</code>.
-Besides <code>custom:echarts-card</code>, the demo knows the <code>heading</code>, <code>markdown</code>, <code>button</code>, <code>grid</code> and <code>vertical-stack</code> cards.
+Besides <code>custom:echarts-ha-card</code>, the demo knows the <code>heading</code>, <code>markdown</code>, <code>button</code>, <code>grid</code> and <code>vertical-stack</code> cards.
 A card's <code>cache</code> is off: the history is made in the page. The page loads the fonts, the icons and <code>js-yaml</code> from
 jsDelivr, and <code>./echarts-card.js</code> when it is published next to it, else <code>../dist/echarts-card.js</code>.</p>
 <p>When the card asks Home Assistant for something new, <code>demo/fake-hass.js</code> has to answer it too. The CI checks that every
