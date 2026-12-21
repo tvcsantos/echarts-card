@@ -1,3 +1,9 @@
+## [4.6.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.5.0...v4.6.0-dev.1) (2026-12-21)
+
+### Features
+
+* **card:** `custom:echarts-ha-card`, a name no other card uses ([4576f73](https://github.com/tvcsantos/echarts-card/commit/4576f73be00143b18bcf3624a8b17e544e975c94))
+
 ## [4.5.0](https://github.com/tvcsantos/echarts-card/compare/v4.4.0...v4.5.0) (2026-12-21)
 
 ### Features
