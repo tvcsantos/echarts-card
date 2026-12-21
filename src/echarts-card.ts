@@ -4164,7 +4164,10 @@ defineElement(
     public setConfig(config: ChartCardExternalConfig) {
       if (!legacyWarned) {
         legacyWarned = true;
-        log(`'type: custom:${LEGACY_CARD_ELEMENT}' is deprecated, use 'type: custom:${CARD_ELEMENT}' instead`);
+        log(
+          `'type: custom:${LEGACY_CARD_ELEMENT}' is deprecated and will be removed in a future major version, ` +
+            `use 'type: custom:${CARD_ELEMENT}' instead`,
+        );
       }
       super.setConfig(config);
     }

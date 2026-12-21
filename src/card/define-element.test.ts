@@ -56,7 +56,7 @@ describe('the card elements', () => {
     new Legacy().setConfig(config);
     new Legacy().setConfig(config);
     const asked = warn.mock.calls.filter((call) => String(call[1]).includes('is deprecated'));
-    expect(asked).toEqual([['echarts-card: ', "'type: custom:echarts-card' is deprecated, use 'type: custom:echarts-ha-card' instead"]]);
+    expect(asked).toEqual([['echarts-card: ', "'type: custom:echarts-card' is deprecated and will be removed in a future major version, use 'type: custom:echarts-ha-card' instead"]]);
     warn.mockRestore();
   });
 

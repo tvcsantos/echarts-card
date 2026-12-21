@@ -1,3 +1,10 @@
+> [!WARNING]
+> ## Move your cards to `custom:echarts-ha-card`
+>
+> Since 4.6.0, the card's type is **`custom:echarts-ha-card`**. `type: custom:echarts-card` still works for now, but it is deprecated and **will be removed in a future major version**: the cards that still use it will then stop working. Another card ([`maciejparol/ha-echarts-card`](https://github.com/maciejparol/ha-echarts-card)) uses the same name, so with both installed, `custom:echarts-card` may already show the other card.
+>
+> **Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards now.** Nothing else changes. See [Renamed from `custom:echarts-card`](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
+
 > [!NOTE]
 > ## `echarts-ha-card`: `apexcharts-card` drawn with Apache ECharts
 >
@@ -51,9 +58,6 @@ type: custom:echarts-ha-card
 series:
   - entity: sensor.temperature
 ```
-
-> [!IMPORTANT]
-> The card's type is now `custom:echarts-ha-card`. `custom:echarts-card` still works but is deprecated: another card uses the same name, so with both installed it may load the other card. Replace it in your dashboards. See [Renamed from `custom:echarts-card`](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
 
 Every option is described in the [documentation](https://tvcsantos.github.io/echarts-card/).
 

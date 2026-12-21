@@ -1,5 +1,11 @@
 # Installation
 
+!!! warning "Move your cards to `custom:echarts-ha-card`"
+
+    Since 4.6.0, the card's type is **`custom:echarts-ha-card`**. `type: custom:echarts-card` still works for now, but it is deprecated and **will be removed in a future major version**: the cards that still use it will then stop working.
+
+    **Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards now.** Nothing else changes. See [how to move](#renamed-from-customecharts-card).
+
 ## Home Assistant Marketplace (recommended)
 
 Open the card in your Home Assistant instance and install it from the [Marketplace](https://www.home-assistant.io/integrations/marketplace/), under **Settings** > **Marketplace**. If prompted, add it as a custom repository in the **Dashboard** category.
@@ -13,7 +19,7 @@ You can also add `https://github.com/tvcsantos/echarts-card` through **Custom re
 
 The card's type used to be `custom:echarts-card`. Another card in the Marketplace, [`maciejparol/ha-echarts-card`](https://github.com/maciejparol/ha-echarts-card), uses the same name, and only one card can own a name. So the card is now `custom:echarts-ha-card`, and its other elements use the same prefix.
 
-- **Your cards keep working.** `custom:echarts-card` is still the same card, and the browser's console asks once to move to the new name. It will be removed in a later major version.
+- **Your cards keep working, for now.** `custom:echarts-card` is still the same card, and the browser's console asks once to move to the new name. **It will be removed in a future major version**: move your cards before you update to it.
 - **With both cards installed**, `custom:echarts-card` goes to whichever card loads first, so your card may become the other one. `custom:echarts-ha-card` is always this card.
 - **To move**, replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in each card. In the YAML of a dashboard (its three-dot menu > **Edit dashboard** > three-dot menu > **Raw configuration editor**), a find and replace does every card at once. Nothing else changes: the options, the file `echarts-card.js` and its resource stay the same.
 
