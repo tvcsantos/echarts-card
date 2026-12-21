@@ -997,6 +997,22 @@ test.describe('the window shown', () => {
         await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
       });
 
+      test('a held finger pans with the pan button on', async ({ page }) => {
+        await openWith(page, {});
+        await page.evaluate(
+          ([NOW, HOUR]) => {
+            const card = document.querySelector('echarts-card') as any;
+            card._zoomTo([NOW - 12 * HOUR, NOW - 6 * HOUR].map((ts) => card._chartTime(ts)));
+          },
+          [NOW, HOUR],
+        );
+        await page.locator('#zoom-pan').click();
+        // Dragged right by 40% of the plot: 40% of the 6 hours earlier
+        await touchDrag(page, 700);
+        await expect.poll(async () => (await shownWindow(page))[0]).toBeCloseTo(-14.4, 0);
+        expect(await hours(page)).toBeCloseTo(6, 1);
+      });
+
       for (const [name, hold] of Object.entries({ 'a held finger': 700, 'a finger that moves at once': 0 }))
         test(`${name} zooms once with the toolbox's button on`, async ({ page }) => {
           await openWith(page, toolbox);
@@ -1028,21 +1044,30 @@ test.describe('the window shown', () => {
       expect(await hours(page)).toBe(12);
     });
 
-    test('is not shared with the sync group', async ({ page }) => {
+    test('is shared with the sync group, and so is its restore', async ({ page }) => {
       await openWith(page, toolbox, { sync: { group: 'own' } });
-      const sent = await page.evaluate(() => {
+      await page.evaluate(() => {
         const w = window as any;
         const card = document.querySelector('echarts-card') as any;
         const send = card._syncSend;
         w.sent = [];
-        card._syncSend = (kind: string, ...args: unknown[]) => (w.sent.push(kind), send.call(card, kind, ...args));
-        return w.sent;
+        card._syncSend = (kind: string, value: any) => {
+          if (kind === 'zoom') w.sent.push(value ?? null);
+          return send.call(card, kind, value);
+        };
       });
-      expect(sent).toEqual([]);
       await press(page, 0);
       await drag(page);
       await expect.poll(() => hours(page)).toBeCloseTo(9.6, 0);
-      expect(await page.evaluate(() => (window as any).sent.filter((kind: string) => kind === 'zoom'))).toEqual([]);
+      // Once, at the frame after the drag
+      await quiet(page);
+      const sent = await page.evaluate(() => (window as any).sent);
+      expect(sent).toHaveLength(1);
+      expect((sent[0].max - sent[0].min) / HOUR).toBeCloseTo(9.6, 0);
+      await press(page, 2);
+      await expect.poll(() => hours(page)).toBe(24);
+      await quiet(page);
+      expect((await page.evaluate(() => (window as any).sent)).slice(1)).toEqual([null]);
     });
   });
 
@@ -1058,6 +1083,158 @@ test.describe('the window shown', () => {
     await expect.poll(() => loads(page)).toBe(before + 1);
     await quiet(page);
     expect(await shownWindow(page)).toEqual([-6, 0]);
+  });
+});
+
+// #9 of the fork: moving the zoomed window
+test.describe('panning', () => {
+  /** The cards of the page, side by side, in sync group `pan` when `synced` */
+  const openCards = async (page: Page, count: number, config: Record<string, unknown> = {}, synced = true) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await page.evaluate(
+      ({ config, count, synced }) => {
+        const w = window as any;
+        w.cards = ['sensor.temperature', 'sensor.humidity'].slice(0, count).map((entity) => {
+          const card = document.createElement('echarts-card') as any;
+          card.setConfig({
+            type: 'custom:echarts-card',
+            ...(synced ? { sync: { group: 'pan' } } : {}),
+            ...config,
+            echarts_config: { animation: false, ...((config.echarts_config as object) ?? {}) },
+            series: [{ entity }],
+          });
+          card.hass = w.testHass;
+          const cell = document.createElement('div');
+          cell.style.width = '500px';
+          cell.append(card);
+          document.getElementById('root')!.append(cell);
+          return card;
+        });
+      },
+      { config: { ...FAST, ...config }, count, synced },
+    );
+    await expect.poll(() => drawnLines(page)).toBe(count);
+    await quiet(page);
+  };
+  /** The window each card draws, in hours from now */
+  const windows = (page: Page): Promise<number[][]> =>
+    page.evaluate(
+      ([NOW, HOUR]) =>
+        (window as any).cards.map((card: any) => {
+          const extent: number[] = card._chart?.getModel()?.getComponent('xAxis', 0)?.axis.scale.getExtent() ?? [];
+          return extent.map((ts) => Math.round(((ts - card._chartTime(NOW)) / HOUR) * 10) / 10);
+        }),
+      [NOW, HOUR],
+    );
+  /** Zooms the first card from `from` to `to` hours from now */
+  const zoomTo = (page: Page, from: number, to: number) =>
+    page.evaluate(
+      ([NOW, HOUR, from, to]) => {
+        const card = (window as any).cards[0];
+        card._zoomTo([NOW + from * HOUR, NOW + to * HOUR].map((ts) => card._chartTime(ts)));
+      },
+      [NOW, HOUR, from, to],
+    );
+  /** Drags over the plot of the first card, between two shares of its width */
+  const drag = async (page: Page, from: number, to: number) => {
+    const plot = await firstPlot(page);
+    const y = plot.y + plot.height / 2;
+    await page.mouse.move(plot.x + plot.width * from, y);
+    await page.mouse.down();
+    await page.mouse.move(plot.x + plot.width * to, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  /** The windows are as expected, to a few minutes: a drag moves by whole pixels */
+  const shows = (page: Page, expected: number[][]) =>
+    expect
+      .poll(async () => {
+        const shown = await windows(page);
+        return shown.every((window, i) => window.every((hours, j) => Math.abs(hours - expected[i][j]) <= 0.15)) || shown;
+      })
+      .toBe(true);
+  const panButton = (page: Page, card = 0) =>
+    page.evaluate((card) => {
+      const button = (window as any).cards[card].shadowRoot.querySelector('#zoom-pan');
+      return button ? button.getAttribute('aria-pressed') : null;
+    }, card);
+  const clickIn = (page: Page, selector: string, card = 0) =>
+    page.evaluate(({ selector, card }) => (window as any).cards[card].shadowRoot.querySelector(selector).click(), { selector, card });
+
+  test('the pan button moves the zoomed window by a drag, within the chart', async ({ page }) => {
+    await openCards(page, 1, {}, false);
+    expect(await panButton(page)).toBeNull();
+    await zoomTo(page, -12, -6);
+    await expect.poll(() => windows(page)).toEqual([[-12, -6]]);
+    expect(await panButton(page)).toBe('false');
+    await clickIn(page, '#zoom-pan');
+    await expect.poll(() => panButton(page)).toBe('true');
+    // Dragged left by a quarter of the plot: a quarter of the window later, and still zoomed as much
+    await drag(page, 0.5, 0.25);
+    await shows(page, [[-10.5, -4.5]]);
+    // Right: earlier
+    await drag(page, 0.25, 0.75);
+    await shows(page, [[-13.5, -7.5]]);
+    // Not past the end of the chart
+    await drag(page, 0.9, 0);
+    await drag(page, 0.9, 0);
+    await expect.poll(() => windows(page)).toEqual([[-6, 0]]);
+    await quiet(page);
+    expect(await windows(page)).toEqual([[-6, 0]]);
+    // Zoomed out, the button goes; it is off at the next zoom, where a drag zooms again
+    await clickIn(page, '#zoom-reset');
+    await expect.poll(() => windows(page)).toEqual([[-24, 0]]);
+    expect(await panButton(page)).toBeNull();
+    await zoomTo(page, -12, -6);
+    await expect.poll(() => panButton(page)).toBe('false');
+    await drag(page, 0.25, 0.75);
+    const hours = async () => {
+      const [[from, to]] = await windows(page);
+      return to - from;
+    };
+    await expect.poll(hours).toBeCloseTo(3, 0);
+  });
+
+  test('Shift and the wheel, or a sideways swipe, move the zoomed window; the wheel alone does not', async ({ page }) => {
+    await openCards(page, 1, {}, false);
+    await zoomTo(page, -12, -6);
+    await expect.poll(() => windows(page)).toEqual([[-12, -6]]);
+    const plot = await firstPlot(page);
+    await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
+    await page.mouse.wheel(0, plot.width / 4);
+    await quiet(page);
+    expect(await windows(page)).toEqual([[-12, -6]]);
+    await page.keyboard.down('Shift');
+    await page.mouse.wheel(0, plot.width / 4);
+    await page.keyboard.up('Shift');
+    await shows(page, [[-10.5, -4.5]]);
+    await page.mouse.wheel(-plot.width / 2, 0);
+    await shows(page, [[-13.5, -7.5]]);
+  });
+
+  test('a pan is shared with the sync group', async ({ page }) => {
+    await openCards(page, 2);
+    await zoomTo(page, -12, -6);
+    await expect.poll(() => windows(page)).toEqual([[-12, -6], [-12, -6]]);
+    await clickIn(page, '#zoom-pan');
+    await drag(page, 0.5, 0.25);
+    await shows(page, [[-10.5, -4.5], [-10.5, -4.5]]);
+    // The other card has its own pan button, off
+    expect(await panButton(page, 1)).toBe('false');
+    await clickIn(page, '#zoom-reset', 1);
+    await expect.poll(() => windows(page)).toEqual([[-24, 0], [-24, 0]]);
+  });
+
+  test('a slider of echarts_config is shared with the sync group', async ({ page }) => {
+    await openCards(page, 2, { echarts_config: { dataZoom: [{ type: 'slider' }] } });
+    await page.evaluate(() => {
+      const chart = (window as any).cards[0]._chart;
+      // As the slider does when it is dragged
+      for (const start of [10, 20, 30, 40, 50]) {
+        chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: 1, start, end: start + 25 });
+      }
+    });
+    await expect.poll(() => windows(page)).toEqual([[-12, -6], [-12, -6]]);
   });
 });
 

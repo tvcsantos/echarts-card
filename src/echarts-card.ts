@@ -466,6 +466,13 @@ class ChartsCard extends LitElement {
   // `zoom`: the time window zoomed into (undefined when not zoomed), and the selection being drawn, in px of #graph
   @property({ attribute: false }) private _zoomWindow?: [number, number];
   @property({ attribute: false }) private _zoomSelection?: { from: number; to: number };
+  // The pan button is on: a drag over the plot moves the zoomed window instead of selecting one. Off once zoomed out
+  @property({ attribute: false }) private _panning = false;
+  // Where a pan goes next, and the frame that zooms there: the pointer moves more often than a chart can be drawn
+  private _panPending?: [number, number];
+  private _panFrame?: number;
+  // The frame that shares the zoom of ECharts' own controls with the `sync` group: a slider moves at every mouse move
+  private _ownZoomFrame?: number;
   // Whether the zoom button of ECharts' `toolbox` (`echarts_config`) is on: a drag over the plot is its own then
   private _toolboxZooms = false;
   private _zoomBound = new WeakSet<HTMLElement>();
@@ -683,8 +690,15 @@ class ChartsCard extends LitElement {
     return !this._swap || this._swap.picked;
   }
 
+  protected willUpdate(changedProperties: PropertyValues) {
+    super.willUpdate(changedProperties);
+    // The pan button goes with the zoom, whatever zoomed out
+    if (!this._zoomWindow) this._panning = false;
+  }
+
   protected updated(changedProperties: PropertyValues) {
     super.updated(changedProperties);
+    this.shadowRoot?.querySelector('#graph')?.classList.toggle('panning', this._panning);
     if (this._config && this._hass && this.isConnected && !this._loaded) {
       this._initialLoad();
     }
@@ -2759,12 +2773,43 @@ class ChartsCard extends LitElement {
               width: ${Math.abs(selection.to - selection.from)}px; height: ${graph.offsetHeight}px"
           ></div>`
         : ''}
+      ${this._zoomWindow && this._config && zoomOn(this._config)
+        ? html`<button
+            id="zoom-pan"
+            class=${this._panning ? 'on' : ''}
+            aria-label="Pan"
+            aria-pressed=${this._panning ? 'true' : 'false'}
+            title="Pan: drag to move the zoomed window"
+            @click=${() => (this._panning = !this._panning)}
+          >
+            <ha-icon icon="mdi:pan-horizontal"></ha-icon>
+          </button>`
+        : ''}
       ${this._zoomWindow
         ? html`<button id="zoom-reset" aria-label="Zoom out" title="Zoom out" @click=${() => this._zoomTo(undefined)}>
             <ha-icon icon="mdi:magnify-minus-outline"></ha-icon>
           </button>`
         : ''}
     `;
+  }
+
+  // `zoom`: the zoomed window `from`, moved by `px` pixels of the plot (later for more than 0), within the chart's window
+  private _panBy(from: [number, number], px: number) {
+    const data = this._lastRenderData;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const plot = (this._chart as any)?.getModel?.()?.getComponent('grid', 0)?.coordinateSystem?.getRect?.();
+    if (data?.xMin === undefined || data.xMax === undefined || !plot?.width) return;
+    const length = from[1] - from[0];
+    const start = Math.max(data.xMin, Math.min(data.xMax - length, from[0] + (px / plot.width) * length));
+    this._panPending = [start, start + length];
+    // Shared with the group like a zoom, once per frame
+    this._panFrame ??= requestAnimationFrame(() => {
+      this._panFrame = undefined;
+      const window = this._panPending;
+      this._panPending = undefined;
+      // Zoomed out meanwhile (Esc, another period)
+      if (window && this._zoomWindow) this._zoomTo(window);
+    });
   }
 
   // Zooms the chart into `window`, or back out with undefined. `share`: on the other cards of the `sync` group too
@@ -2790,19 +2835,25 @@ class ChartsCard extends LitElement {
   }
 
   // The zoom of ECharts' own controls (a `dataZoom` or the `toolbox` of `echarts_config`), kept through the updates like
-  // the card's. Not shared with the `sync` group
+  // the card's, and shared with the `sync` group. The card's `zoom` dataZoom follows them: they zoom the same axis
   private _onOwnZoom() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zoom = ((this._chart?.getOption() as any)?.dataZoom || []).find((zoom) => zoom?.id === 'zoom');
     if (!zoom) return;
     const whole = zoom.start <= 0 && zoom.end >= 100;
     this._zoomWindow = whole ? undefined : [zoom.startValue, zoom.endValue];
+    // Once per frame: a slider being dragged changes it at every mouse move, and each card of the group draws it
+    this._ownZoomFrame ??= requestAnimationFrame(() => {
+      this._ownZoomFrame = undefined;
+      const window = this._zoomWindow;
+      this._syncSend('zoom', window ? { min: window[0], max: window[1] } : undefined);
+    });
   }
 
   // The restore button of ECharts' `toolbox`
   private _onRestore() {
-    // It puts back the window of the last update
-    if (this._zoomWindow) this._zoomTo(undefined, false);
+    // It puts back the window of the last update. The group zooms out too
+    if (this._zoomWindow) this._zoomTo(undefined);
     if (!this._toolboxZooms) return;
     // shortcut: ECharts 6.1 shows the zoom button off but leaves its selection on, for good: a drag would zoom twice. A
     // new chart doesn't have it. Once ECharts is done with the click
@@ -2817,6 +2868,8 @@ class ChartsCard extends LitElement {
     `zoom`: a drag over the plot selects the time window to zoom into. On a phone, a sweep shows the tooltip: the finger
     is held still first (a circle and a vibration tell it started), then dragged. A sweep that first goes sideways
     doesn't scroll the page under the tooltip; one that goes up or down scrolls it and hides the tooltip.
+    Zoomed in, with the pan button on, the same drag moves the window instead. Shift + the wheel, or a sideways swipe
+    on a touchpad, moves it too: the wheel alone scrolls the page.
   */
   private _zoomGestures(graph: HTMLElement) {
     // The chart is built again in the same element (new config, range preset): its listeners are already there
@@ -2829,15 +2882,30 @@ class ChartsCard extends LitElement {
       return !!this._chart?.containPixel({ gridIndex: 0 }, [clientX - rect.left, clientY - rect.top]);
     };
     let from: number | undefined;
+    // A pan: where the drag started, and the window then
+    let panFrom: { x: number; window: [number, number] } | undefined;
+    const grabbing = (on: boolean) => graph.classList.toggle('grabbing', on);
     const start = (clientX: number) => {
+      if (this._panning && this._zoomWindow) {
+        panFrom = { x: clientX, window: this._zoomWindow };
+        grabbing(true);
+        return;
+      }
       from = local(clientX);
     };
     const move = (clientX: number) => {
+      // Dragged right, the window goes back in time
+      if (panFrom) return this._panBy(panFrom.window, panFrom.x - clientX);
       if (from === undefined) return;
       const to = local(clientX);
       if (this._zoomSelection || Math.abs(to - from) > 5) this._zoomSelection = { from, to };
     };
     const end = () => {
+      if (panFrom) {
+        panFrom = undefined;
+        grabbing(false);
+        return;
+      }
       const selection = this._zoomSelection;
       from = undefined;
       this._zoomSelection = undefined;
@@ -2916,11 +2984,33 @@ class ChartsCard extends LitElement {
       if (zoom() && (ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
     });
 
+    // Captured: ECharts stops the wheel events of its chart
+    graph.addEventListener(
+      'wheel',
+      (ev) => {
+        const shown = this._panPending ?? this._zoomWindow;
+        if (!shown || !zoom() || this._toolboxZooms || !inPlot(ev.clientX, ev.clientY)) return;
+        // Shift turns the wheel sideways on some systems (deltaX), not on others (deltaY)
+        const sideways = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+        if (!sideways && !ev.shiftKey) return;
+        // A wheel may count in lines or pages instead of pixels
+        const unit = { [WheelEvent.DOM_DELTA_LINE]: 16, [WheelEvent.DOM_DELTA_PAGE]: graph.clientWidth }[ev.deltaMode] ?? 1;
+        ev.preventDefault();
+        this._panBy(shown, (sideways ? ev.deltaX : ev.deltaY) * unit);
+      },
+      { capture: true, passive: false },
+    );
+
     // Esc drops the selection being drawn, or zooms back out, when the focus is on the chart (where a drag leaves it),
     // its legend or the zoom out button. Focused by the card only, not by Tab
     graph.tabIndex = -1;
     graph.parentElement?.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape' || !zoom()) return;
+      // A pan stops where it is, and zooms out with the rest
+      if (panFrom) {
+        panFrom = undefined;
+        grabbing(false);
+      }
       if (from !== undefined || this._zoomSelection) {
         from = undefined;
         this._zoomSelection = undefined;

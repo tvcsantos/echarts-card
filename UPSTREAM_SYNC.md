@@ -370,8 +370,9 @@ Newest first.
 - **The axis of statistics columns (#1373):** `_chartAxis` starts from the fork's `timeAxisMin`, exactly `graph_span`
   before the end. The brush is a slider on the chart's own axis, so it has no axis of its own to compute. With a single
   column whose period started before the chart, ECharts draws a day on each side of it, as ApexCharts draws some days.
-- **The zoom of the charts that follow a range bar (#1374):** the docs of `sync` without the panning, which the fork's
-  charts don't have.
+- **The zoom of the charts that follow a range bar (#1374):** the docs of `sync` as upstream's. Panning came later
+  (tvcsantos/echarts-card#9): the card's pan button, <kbd>Shift</kbd> + the wheel, and ECharts' own zoom controls of
+  `echarts_config`, all shared with the group as upstream shares ApexCharts' `scrolled`.
 - **The home page picture (#1368):** drawn by the fork, in the size of its other pictures. In the test view, the columns
   have `z_index: 1`: ECharts draws an area in front of the columns. The heights are the fork's `height`.
 

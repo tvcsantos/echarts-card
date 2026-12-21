@@ -4,7 +4,7 @@ Cards in the same `sync` group work together:
 
 * hovering one card shows the same time on the others: their crosshair, highlighted points and tooltip
 * picking a [`range_selector`](range-selector.md) preset or moving with its arrows does the same on the others
-* zooming or zooming back out on one chart does the same on the others
+* zooming, panning or zooming back out on one chart does the same on the others
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
@@ -85,7 +85,7 @@ cards:
 ```
 
 * A range bar needs a `sync` `group`, and can't `follow` it.
-* Every chart of its group shares its zoom, also the ones that `follow` it: zooming one or resetting its zoom does the same on the others.
+* Every chart of its group shares its zoom, also the ones that `follow` it: zooming, panning or resetting the zoom of one does the same on the others.
 * Its presets only set the period: their `config` takes `graph_span` and `span`, nothing else. What a period looks like on each chart goes in that chart's own preset of the same `name`.
 * The sampling of its [calendar](range-selector.md#calendar) pop-up shows even though the bar has no series (unless the calendar sets `sampling: false`). It applies to the series of the cards it drives.
 * It shows its `header` `title` if it has one, takes one row in a sections view (two with a title), and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
@@ -94,5 +94,14 @@ Things to know:
 
 * Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card that has `navigation` by its own steps. A card without `navigation` stays on the period of its preset. The periods picked in the [compare control](range-selector.md#comparing) apply to these cards too, even without a `compare` control of their own.
 * Zooming needs [`zoom`](main.md), on by default with the `modern` layout. A card without it doesn't zoom itself, but follows the zoom of the others. Cards with a [brush](brush.md) don't share the zoom of their brush, nor follow the zoom of the others; neither do timelines, pies, donuts and radialBars, which don't zoom.
-* Only the card's own `zoom` is shared. ECharts' zoom controls added with [`echarts_config`](../advanced/echarts-config.md) (a `dataZoom` slider, the `toolbox` buttons) only zoom their own card.
+* ECharts' zoom controls added with [`echarts_config`](../advanced/echarts-config.md) (a `dataZoom` slider, the `toolbox` buttons) are shared like the card's own `zoom`. For example, a slider under the chart that moves the window of the whole group:
+
+  ```yaml
+  sync:
+    group: energy
+  echarts_config:
+    dataZoom:
+      - type: slider
+  ```
+
 * Showing another period, with a preset, the arrows or the [energy date picker](energy-date.md), resets the zoom of every chart of the group, also of those that stay on their own period. A comparison keeps it.

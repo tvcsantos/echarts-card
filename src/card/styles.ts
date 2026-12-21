@@ -182,7 +182,8 @@ export const stylesCard: CSSResultGroup = css`
     pointer-events: none;
     box-sizing: border-box;
   }
-  #zoom-reset {
+  #zoom-reset,
+  #zoom-pan {
     position: absolute;
     z-index: 1;
     top: 4px;
@@ -200,8 +201,24 @@ export const stylesCard: CSSResultGroup = css`
     cursor: pointer;
     --mdc-icon-size: 20px;
   }
-  #zoom-reset:hover {
+  #zoom-reset:hover,
+  #zoom-pan:hover {
     color: var(--primary-text-color);
+  }
+  #zoom-pan {
+    right: 40px;
+  }
+  #zoom-pan.on {
+    color: var(--primary-color);
+  }
+  /* The pan button is on. ECharts sets its own cursor on the chart's elements */
+  #graph.panning,
+  #graph.panning * {
+    cursor: grab !important;
+  }
+  #graph.panning.grabbing,
+  #graph.panning.grabbing * {
+    cursor: grabbing !important;
   }
   ha-card.section #graph {
     flex: 1 1 auto;
