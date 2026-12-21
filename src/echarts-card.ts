@@ -3337,6 +3337,7 @@ class ChartsCard extends LitElement {
         theme,
         hasStates: this._config.series.map((serie) => this._graphs?.[serie.index]?.hasStates),
         drawn: this._config.series.map((serie) => this._drawnOf(serie.index)),
+        outsideChart: (index, time) => this._outsideChart(index, time),
         colors: computeColors(this._colors, this),
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
@@ -3647,6 +3648,18 @@ class ChartsCard extends LitElement {
       const moved = offset ? offsetPointTime(ts + delta, offset, timezone) : ts + delta;
       return moved === undefined || !chartTime ? moved : this._chartTime(moved);
     };
+  }
+
+  // Whether the point that series `index`, or a series its band follows, draws at `time` is outside the chart
+  private _outsideChart(index: number, time: number): boolean {
+    const graphs = this._graphs ?? [];
+    const graph = graphs[index];
+    if (!graph) return false;
+    const drawnAt = this._drawnAt(index);
+    return (
+      graph.outsideTimes.some((ts) => drawnAt(ts) === time) ||
+      !!graph.followed?.some((followed) => !!followed && this._outsideChart(graphs.indexOf(followed), time))
+    );
   }
 
   // New data: the update takes what else changes in the next moment, and leaves some time after the one before

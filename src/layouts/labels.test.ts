@@ -106,6 +106,23 @@ describe('data labels', () => {
     expect(label.formatter({ value: [START, 100.4] })).toBe('200.46');
   });
 
+  // RomRider/apexcharts-card#1412: the points of statistics that only draw the line in and out of the chart
+  it('are not written on the points outside the chart, also with the formatter of echarts_config', () => {
+    const times = [START, START + H, START + 2 * H];
+    const shown = (echarts_config?: object) => {
+      const config = makeConfig([{ show: { datalabels: true }, echarts_config }]);
+      // The series' place in the config, not in the chart
+      config.series_in_graph[0].index = 3;
+      const outsideChart = (index: number, time: number) => index === 3 && time === times[2];
+      const data = { ...renderData([times.map((t, i) => [t, i + 1])]), outsideChart };
+      const [main] = buildChartOption(config, hass, undefined, data).series;
+      return times.map((time, i) => main.label.formatter({ value: [time, i + 1] }));
+    };
+    expect(shown()).toEqual(['1', '2', '']);
+    const label = { formatter: (params: any) => `${params.value[1]} €` };
+    expect(shown({ label })).toEqual(['1 €', '2 €', '']);
+  });
+
   it("show the series' value in a pie, its share with percent, nothing with false", () => {
     const series = [{}, { show: { datalabels: 'percent' } }, { show: { datalabels: false } }];
     const graphs = [7, 8, 9].map((lastState) => ({ lastState })) as any;

@@ -1737,6 +1737,56 @@ test.describe('the axis of statistics columns', () => {
   });
 });
 
+// RomRider/apexcharts-card#1412: a line of statistics also gets the periods just before and after the chart, to reach its
+// edges: their values are not written on it
+test.describe('the data labels of statistics', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('leave out the value of the period before the chart, drawn on its edge', async ({ page }) => {
+    await openHarness(page);
+    // A day's value is its date
+    await page.evaluate(
+      ([NOW, HOUR]) => {
+        (window as any).testHass.callWS = async (msg: any) => {
+          if (msg.type !== 'recorder/statistics_during_period') return [];
+          const DAY = 24 * HOUR;
+          const rows = [];
+          for (let start = Math.floor(Date.parse(msg.start_time) / DAY) * DAY; start <= Date.parse(msg.end_time) && start < NOW; start += DAY) {
+            const value = new Date(start).getUTCDate();
+            rows.push({ start, end: start + DAY, mean: value, min: value, max: value, sum: value, state: value, change: value });
+          }
+          return { [msg.statistic_ids[0]]: rows };
+        };
+      },
+      [NOW, HOUR],
+    );
+    // From Monday June 8th to Monday June 15th at midnight: June 7th ends at its start
+    const statistics = { type: 'mean', period: 'day', align: 'end' };
+    const series = [{ ...SENSOR, type: 'line', statistics, show: { datalabels: true } }];
+    await mountCard(page, { graph_span: '7d', cache: false, span: { end: 'day', offset: '-1d' }, series }, MASONRY);
+    await expect(page.locator('#graph svg')).toHaveCount(1);
+    const { labels, first } = await page.evaluate(() => {
+      const card = document.querySelector('echarts-card') as any;
+      const model = card._chart.getModel();
+      const svg = card.shadowRoot.querySelector('#graph svg');
+      // The labels of the y-axis end before the plot
+      const left = svg.getBoundingClientRect().x + model.getComponent('grid', 0).coordinateSystem.getRect().x - 1;
+      const labels = [...svg.querySelectorAll('text')]
+        .filter((text: SVGTextElement) => /^\d+$/.test(text.textContent ?? ''))
+        .filter((text: SVGTextElement) => {
+          const { x, width } = text.getBoundingClientRect();
+          return x + width / 2 >= left;
+        })
+        .map((text: SVGTextElement) => text.textContent);
+      const data = model.getSeriesByIndex(0).getData();
+      return { labels, first: [new Date(data.getValues(0)[0]).getUTCDate(), data.getValues(0)[1]] };
+    });
+    // The line starts at June 7th's value, on the left edge
+    expect(first).toEqual([8, 7]);
+    expect(labels).toEqual(['8', '9', '10', '11', '12', '13', '14']);
+  });
+});
+
 test.describe('what is drawn', () => {
   const points = (values: number[]) => `return ${JSON.stringify(values)}.map((v, i) => [start.getTime() + (i + 1) * 4 * ${HOUR}, v]);`;
 

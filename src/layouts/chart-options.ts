@@ -175,6 +175,11 @@ export interface ChartRenderData {
    * for a band, drawn at its edges
    */
   drawn?: (Drawn | undefined)[];
+  /**
+   * whether the point a series (by its place in `config.series`) draws at this time only draws its line in or out of
+   * the chart (the periods of `statistics` just before and after it): it gets no data label (RomRider/apexcharts-card#1412)
+   */
+  outsideChart?: (index: number, time: number) => boolean;
 }
 
 /** A row of a timeline: its name in the chart, and its bars */
@@ -751,6 +756,7 @@ function buildTimeseriesOption(
 
   // Main series
   const totals = computeStackTotals(config, data);
+  const { outsideChart } = data;
   drawOrder(config.series_in_graph).forEach((index) => {
     const serie = config.series_in_graph[index];
     const yAxisIndex = data.seriesYAxisIndex[index] || 0;
@@ -771,6 +777,7 @@ function buildTimeseriesOption(
       theme,
       resolveColor: data.resolveColor,
       haContrast: config.ha_label_contrast,
+      outsideChart: outsideChart && ((time) => outsideChart(serie.index, time)),
     });
     const visualMap = buildColorThresholdVisualMap(
       config,
@@ -1150,6 +1157,24 @@ interface SerieBuildOptions {
   resolveColor?: (color: string) => string;
   /** `ha_label_contrast`: black or white on a color as Home Assistant's history graph picks it (see computeTextColor) */
   haContrast?: boolean;
+  /** whether its point drawn at this time is outside the chart: it gets no data label (see ChartRenderData.outsideChart) */
+  outsideChart?: (time: number) => boolean;
+}
+
+/*
+  No data label on the points that only draw the line in and out of the chart (RomRider/apexcharts-card#1412): around
+  the formatter of the series' `echarts_config` too, which replaces the card's
+*/
+function withoutOutsideLabels(s: any, outsideChart: ((time: number) => boolean) | undefined): void {
+  const format = s.label?.formatter;
+  if (!outsideChart || typeof format !== 'function') return;
+  s.label = {
+    ...s.label,
+    formatter: function (this: unknown, params: any) {
+      const time = Array.isArray(params?.value) ? params.value[0] : undefined;
+      return typeof time === 'number' && outsideChart(time) ? '' : format.call(this, params);
+    },
+  };
 }
 
 /*
@@ -1337,6 +1362,7 @@ function buildTimeseriesSerie(
   }
 
   const result = serie.echarts_config ? mergeEChartsConfig(s, serie.echarts_config) : s;
+  withoutOutsideLabels(result, opts.outsideChart);
   if (!band) return [result];
   // The lower edge of the band, under it: drawn like the band's top edge, never in the tooltip
   const lower: any = {
