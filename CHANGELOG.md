@@ -1,3 +1,11 @@
+## [4.5.0-dev.5](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.4...v4.5.0-dev.5) (2026-12-21)
+
+### Features
+
+* **heatmap:** `chart_type: heatmap`, a row per series or the hours of each day ([3a1698a](https://github.com/tvcsantos/echarts-card/commit/3a1698ad688494ee1d1ae6ab77fcd8e813476fd0))
+
+  A new chart type: `chart_type: heatmap` colors each `group_by` bucket by its value. Compare rooms or devices with a row per series, or see the hours of each day with `heatmap: { rows: hours }`, for example the energy used each hour of the last weeks. See [Heatmap](https://tiago.santos.com.pt/echarts-card/stable/charts/heatmap/).
+
 ## [4.5.0-dev.4](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.3...v4.5.0-dev.4) (2026-12-21)
 
 ### Features
