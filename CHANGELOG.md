@@ -1,3 +1,13 @@
+## [4.5.0-dev.6](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.5...v4.5.0-dev.6) (2026-12-21)
+
+### Bug Fixes
+
+* **statistics:** data labels no longer show values from outside the chart ([1949700](https://github.com/tvcsantos/echarts-card/commit/19497002ae18551993265c1e248c95b42e41a5c0)), closes [RomRider/apexcharts-card#1413](https://github.com/RomRider/apexcharts-card/issues/1413) [RomRider/apexcharts-card#1412](https://github.com/RomRider/apexcharts-card/issues/1412)
+
+### Chores
+
+* merge upstream apexcharts-card dev after 3.3.0-dev.2, ported to ECharts ([8a6e6ce](https://github.com/tvcsantos/echarts-card/commit/8a6e6ce28f07361caa9322ba96d3bc5f3c2796d3)), closes [RomRider/apexcharts-card#1413](https://github.com/RomRider/apexcharts-card/issues/1413)
+
 ## [4.5.0-dev.5](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.4...v4.5.0-dev.5) (2026-12-21)
 
 ### Features
