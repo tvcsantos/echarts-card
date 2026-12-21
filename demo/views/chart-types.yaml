@@ -240,6 +240,51 @@ sections:
 
   - cards:
       - type: heading
+        heading: Heatmap
+        icon: mdi:grid
+        subtitle: 'chart_type: heatmap'
+      - type: custom:echarts-card
+        chart_type: heatmap
+        graph_span: 7d
+        span:
+          end: day
+        header:
+          title: Rooms, every 2 hours
+        all_series_config:
+          float_precision: 1
+          group_by:
+            func: avg
+            duration: 2h
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+      - type: custom:echarts-card
+        chart_type: heatmap
+        heatmap:
+          rows: hours
+        graph_span: 14d
+        span:
+          end: day
+        header:
+          title: Energy, hour by hour
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            float_precision: 2
+            statistics:
+              type: change
+              period: hour
+            group_by:
+              func: sum
+            show:
+              header_stats: [sum]
+
+  - cards:
+      - type: heading
         heading: Candlestick
         icon: mdi:finance
         subtitle: 'type: candlestick'

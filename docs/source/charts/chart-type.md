@@ -8,5 +8,6 @@
 | `donut` | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | This will display a radial bar chart with the last value computed for each sensor. Each value is shown as a percentage of its series' `min` (default `0`) to `max` (default `100`): set them for sensors that aren't already in percent |
 | `timeline` | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](timeline.md) |
+| `heatmap` | A grid of cells colored by their values: a row per series with the time across, or one series with a column per day and a row per hour of the day (`heatmap: { rows: hours }`). Each cell is a [`group_by`](../config/group-by.md) bucket. See [heatmap](heatmap.md) |
 
 ![Charts Type](../images/charts_type.png)

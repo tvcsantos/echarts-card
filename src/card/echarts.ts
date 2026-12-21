@@ -23,7 +23,7 @@ echarts.use([
   BarChart,
   // series type: candlestick
   CandlestickChart,
-  // chart_type: timeline
+  // chart_type: timeline and heatmap
   CustomChart,
   GaugeChart,
   LineChart,

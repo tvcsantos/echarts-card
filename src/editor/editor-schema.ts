@@ -206,7 +206,8 @@ const seriesFields: FormField[] = [
 
 export const configForm = {
   schema: [
-    { name: 'chart_type', selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline') },
+    { name: 'chart_type', selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'heatmap') },
+    section('heatmap', [{ name: 'rows', selector: select('series', 'hours'), default: 'series' }]),
     { name: 'graph_span', selector: text, default: '24h' },
     section('span', [
       { name: 'start', selector: startEnd },
@@ -400,7 +401,7 @@ export const configForm = {
 
 // The headings of the editor, and the fields under each, in the order shown
 export const GROUPS: { id: string; fields: string[] }[] = [
-  { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
+  { id: 'chart', fields: ['chart_type', 'heatmap', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   {
