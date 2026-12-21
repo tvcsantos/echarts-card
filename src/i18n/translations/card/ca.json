@@ -76,6 +76,9 @@
   "candle.close": "Tancament",
   "candle.change": "Canvi",
 
+  "zoom.out": "Allunya",
+  "zoom.pan": "Desplaça",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Activitat",
   "suggestion.current": "Actual",

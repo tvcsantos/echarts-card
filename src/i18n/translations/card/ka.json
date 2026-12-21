@@ -76,6 +76,9 @@
   "candle.close": "დახურვა",
   "candle.change": "ცვლილება",
 
+  "zoom.out": "დაპატარავება",
+  "zoom.pan": "გადაადგილება",
+
   "suggestion.temperature": "ტემპერატურა",
   "suggestion.activity": "აქტივობა",
   "suggestion.current": "მიმდინარე",

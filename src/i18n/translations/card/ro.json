@@ -84,6 +84,9 @@
   "candle.close": "Închidere",
   "candle.change": "Variație",
 
+  "zoom.out": "Micșorează",
+  "zoom.pan": "Deplasează",
+
   "suggestion.temperature": "Temperatură",
   "suggestion.activity": "Activitate",
   "suggestion.current": "Curentă",

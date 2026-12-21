@@ -76,6 +76,9 @@
   "candle.close": "Slutt",
   "candle.change": "Endring",
 
+  "zoom.out": "Zoom ut",
+  "zoom.pan": "Panorer",
+
   "suggestion.temperature": "Temperatur",
   "suggestion.activity": "Aktivitet",
   "suggestion.current": "Nåværende",

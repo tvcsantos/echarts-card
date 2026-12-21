@@ -76,6 +76,9 @@
   "candle.close": "Peche",
   "candle.change": "Cambio",
 
+  "zoom.out": "Afastar",
+  "zoom.pan": "Desprazar",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Actividade",
   "suggestion.current": "Actual",

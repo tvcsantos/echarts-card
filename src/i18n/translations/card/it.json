@@ -76,6 +76,9 @@
   "candle.close": "Chiusura",
   "candle.change": "Variazione",
 
+  "zoom.out": "Riduci zoom",
+  "zoom.pan": "Sposta",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Attività",
   "suggestion.current": "Attuale",

@@ -76,6 +76,9 @@
   "candle.close": "Sluiting",
   "candle.change": "Verandering",
 
+  "zoom.out": "Zoem uit",
+  "zoom.pan": "Skuif",
+
   "suggestion.temperature": "Temperatuur",
   "suggestion.activity": "Aktiwiteit",
   "suggestion.current": "Huidig",

@@ -84,6 +84,9 @@
   "candle.close": "Uždarymas",
   "candle.change": "Pokytis",
 
+  "zoom.out": "Tolinti",
+  "zoom.pan": "Slinkti",
+
   "suggestion.temperature": "Temperatūra",
   "suggestion.activity": "Veikla",
   "suggestion.current": "Dabartinė",

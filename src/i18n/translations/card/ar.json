@@ -108,6 +108,9 @@
   "candle.close": "الإغلاق",
   "candle.change": "التغيّر",
 
+  "zoom.out": "تصغير",
+  "zoom.pan": "تحريك",
+
   "suggestion.temperature": "درجة الحرارة",
   "suggestion.activity": "النشاط",
   "suggestion.current": "الحالية",

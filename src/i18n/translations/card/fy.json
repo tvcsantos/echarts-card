@@ -76,6 +76,9 @@
   "candle.close": "Slute",
   "candle.change": "Feroaring",
 
+  "zoom.out": "Utzoome",
+  "zoom.pan": "Ferskowe",
+
   "suggestion.temperature": "Temperatuer",
   "suggestion.activity": "Aktiviteit",
   "suggestion.current": "Hjoeddeistich",

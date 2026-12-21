@@ -92,6 +92,9 @@
   "candle.close": "Zamknięcie",
   "candle.change": "Zmiana",
 
+  "zoom.out": "Pomniejsz",
+  "zoom.pan": "Przesuń",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Aktywność",
   "suggestion.current": "Bieżąca",

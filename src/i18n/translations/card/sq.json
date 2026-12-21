@@ -76,6 +76,9 @@
   "candle.close": "Mbyllja",
   "candle.change": "Ndryshimi",
 
+  "zoom.out": "Zvogëlo",
+  "zoom.pan": "Zhvendos",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Aktiviteti",
   "suggestion.current": "Aktuale",

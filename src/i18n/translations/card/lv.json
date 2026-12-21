@@ -84,6 +84,9 @@
   "candle.close": "Slēgšana",
   "candle.change": "Izmaiņa",
 
+  "zoom.out": "Tālināt",
+  "zoom.pan": "Pārvietot",
+
   "suggestion.temperature": "Temperatūra",
   "suggestion.activity": "Darbība",
   "suggestion.current": "Pašreizējā",

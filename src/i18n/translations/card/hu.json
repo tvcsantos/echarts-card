@@ -76,6 +76,9 @@
   "candle.close": "Záró",
   "candle.change": "Változás",
 
+  "zoom.out": "Kicsinyítés",
+  "zoom.pan": "Mozgatás",
+
   "suggestion.temperature": "Hőmérséklet",
   "suggestion.activity": "Tevékenység",
   "suggestion.current": "Aktuális",

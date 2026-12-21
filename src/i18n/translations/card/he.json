@@ -84,6 +84,9 @@
   "candle.close": "סגירה",
   "candle.change": "שינוי",
 
+  "zoom.out": "התרחקות",
+  "zoom.pan": "הזזה",
+
   "suggestion.temperature": "טמפרטורה",
   "suggestion.activity": "פעילות",
   "suggestion.current": "נוכחית",

@@ -1195,6 +1195,22 @@ test.describe('panning', () => {
     await expect.poll(hours).toBeCloseTo(3, 0);
   });
 
+  test("the zoom buttons are in the card's language", async ({ page }) => {
+    await openCards(page, 1, { locale: 'de' }, false);
+    await zoomTo(page, -12, -6);
+    await expect.poll(() => panButton(page)).toBe('false');
+    const labels = await page.evaluate(() =>
+      ['#zoom-pan', '#zoom-reset'].map((selector) => {
+        const button = (window as any).cards[0].shadowRoot.querySelector(selector);
+        return [button.getAttribute('aria-label'), button.title];
+      }),
+    );
+    expect(labels).toEqual([
+      ['Verschieben', 'Verschieben'],
+      ['Herauszoomen', 'Herauszoomen'],
+    ]);
+  });
+
   test('Shift and the wheel, or a sideways swipe, move the zoomed window; the wheel alone does not', async ({ page }) => {
     await openCards(page, 1, {}, false);
     await zoomTo(page, -12, -6);

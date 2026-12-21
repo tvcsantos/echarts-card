@@ -76,6 +76,9 @@
   "candle.close": "முடிவு",
   "candle.change": "மாற்றம்",
 
+  "zoom.out": "சிறிதாக்கு",
+  "zoom.pan": "நகர்த்து",
+
   "suggestion.temperature": "வெப்பநிலை",
   "suggestion.activity": "செயல்பாடு",
   "suggestion.current": "தற்போதைய",

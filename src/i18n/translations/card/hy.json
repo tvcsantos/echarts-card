@@ -76,6 +76,9 @@
   "candle.close": "Փակում",
   "candle.change": "Փոփոխություն",
 
+  "zoom.out": "Փոքրացնել",
+  "zoom.pan": "Տեղաշարժել",
+
   "suggestion.temperature": "Ջերմաստիճան",
   "suggestion.activity": "Գործունեություն",
   "suggestion.current": "Ընթացիկ",

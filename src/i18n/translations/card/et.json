@@ -76,6 +76,9 @@
   "candle.close": "Sulgemine",
   "candle.change": "Muutus",
 
+  "zoom.out": "Suumi välja",
+  "zoom.pan": "Nihuta",
+
   "suggestion.temperature": "Temperatuur",
   "suggestion.activity": "Tegevus",
   "suggestion.current": "Praegune",

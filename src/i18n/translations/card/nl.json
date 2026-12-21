@@ -76,6 +76,9 @@
   "candle.close": "Slot",
   "candle.change": "Verandering",
 
+  "zoom.out": "Uitzoomen",
+  "zoom.pan": "Verschuiven",
+
   "suggestion.temperature": "Temperatuur",
   "suggestion.activity": "Activiteit",
   "suggestion.current": "Huidig",

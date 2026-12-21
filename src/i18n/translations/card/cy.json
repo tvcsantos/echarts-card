@@ -108,6 +108,9 @@
   "candle.close": "Cau",
   "candle.change": "Newid",
 
+  "zoom.out": "Chwyddo allan",
+  "zoom.pan": "Symud",
+
   "suggestion.temperature": "Tymheredd",
   "suggestion.activity": "Gweithgaredd",
   "suggestion.current": "Cyfredol",

@@ -76,6 +76,9 @@
   "candle.close": "کلوز",
   "candle.change": "تبدیلی",
 
+  "zoom.out": "زوم آؤٹ",
+  "zoom.pan": "سرکائیں",
+
   "suggestion.temperature": "درجہ حرارت",
   "suggestion.activity": "سرگرمی",
   "suggestion.current": "موجودہ",

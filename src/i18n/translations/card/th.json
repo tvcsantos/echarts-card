@@ -68,6 +68,9 @@
   "candle.close": "ราคาปิด",
   "candle.change": "เปลี่ยนแปลง",
 
+  "zoom.out": "ซูมออก",
+  "zoom.pan": "เลื่อน",
+
   "suggestion.temperature": "อุณหภูมิ",
   "suggestion.activity": "กิจกรรม",
   "suggestion.current": "ปัจจุบัน",

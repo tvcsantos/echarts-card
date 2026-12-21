@@ -68,6 +68,9 @@
   "candle.close": "終値",
   "candle.change": "変化",
 
+  "zoom.out": "ズームアウト",
+  "zoom.pan": "移動",
+
   "suggestion.temperature": "温度",
   "suggestion.activity": "動作",
   "suggestion.current": "現在",

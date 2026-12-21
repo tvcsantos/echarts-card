@@ -76,6 +76,9 @@
   "candle.close": "پایانی",
   "candle.change": "تغییر",
 
+  "zoom.out": "کوچک‌نمایی",
+  "zoom.pan": "جابه‌جایی",
+
   "suggestion.temperature": "دما",
   "suggestion.activity": "فعالیت",
   "suggestion.current": "فعلی",

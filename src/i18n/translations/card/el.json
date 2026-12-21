@@ -76,6 +76,9 @@
   "candle.close": "Κλείσιμο",
   "candle.change": "Μεταβολή",
 
+  "zoom.out": "Σμίκρυνση",
+  "zoom.pan": "Μετακίνηση",
+
   "suggestion.temperature": "Θερμοκρασία",
   "suggestion.activity": "Δραστηριότητα",
   "suggestion.current": "Τρέχουσα",

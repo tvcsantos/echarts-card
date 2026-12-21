@@ -76,6 +76,9 @@
   "candle.close": "बंद",
   "candle.change": "परिवर्तन",
 
+  "zoom.out": "ज़ूम आउट",
+  "zoom.pan": "खिसकाएँ",
+
   "suggestion.temperature": "तापमान",
   "suggestion.activity": "गतिविधि",
   "suggestion.current": "वर्तमान",

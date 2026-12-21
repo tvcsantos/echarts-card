@@ -84,6 +84,9 @@
   "candle.close": "Zatvaranje",
   "candle.change": "Promena",
 
+  "zoom.out": "Umanji",
+  "zoom.pan": "Pomeri",
+
   "suggestion.temperature": "Temperatura",
   "suggestion.activity": "Aktivnost",
   "suggestion.current": "Trenutna",

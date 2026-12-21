@@ -76,6 +76,9 @@
   "candle.close": "Lokun",
   "candle.change": "Breyting",
 
+  "zoom.out": "Minnka aðdrátt",
+  "zoom.pan": "Hliðra",
+
   "suggestion.temperature": "Hitastig",
   "suggestion.activity": "Virkni",
   "suggestion.current": "Núverandi",

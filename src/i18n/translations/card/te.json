@@ -76,6 +76,9 @@
   "candle.close": "ముగింపు",
   "candle.change": "మార్పు",
 
+  "zoom.out": "జూమ్ అవుట్",
+  "zoom.pan": "జరుపు",
+
   "suggestion.temperature": "ఉష్ణోగ్రత",
   "suggestion.activity": "కార్యాచరణ",
   "suggestion.current": "ప్రస్తుత",

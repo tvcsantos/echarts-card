@@ -68,6 +68,9 @@
   "candle.close": "종가",
   "candle.change": "변동",
 
+  "zoom.out": "축소",
+  "zoom.pan": "이동",
+
   "suggestion.temperature": "온도",
   "suggestion.activity": "활동",
   "suggestion.current": "현재",

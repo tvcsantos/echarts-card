@@ -76,6 +76,9 @@
   "candle.close": "ക്ലോസ്",
   "candle.change": "മാറ്റം",
 
+  "zoom.out": "സൂം ഔട്ട്",
+  "zoom.pan": "നീക്കുക",
+
   "suggestion.temperature": "താപനില",
   "suggestion.activity": "പ്രവർത്തനം",
   "suggestion.current": "നിലവിലെ",

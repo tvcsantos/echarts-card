@@ -76,6 +76,9 @@
   "candle.close": "Päätös",
   "candle.change": "Muutos",
 
+  "zoom.out": "Loitonna",
+  "zoom.pan": "Siirrä",
+
   "suggestion.temperature": "Lämpötila",
   "suggestion.activity": "Toiminta",
   "suggestion.current": "Nykyinen",

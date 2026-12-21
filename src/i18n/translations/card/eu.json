@@ -76,6 +76,9 @@
   "candle.close": "Itxiera",
   "candle.change": "Aldaketa",
 
+  "zoom.out": "Urrundu",
+  "zoom.pan": "Mugitu",
+
   "suggestion.temperature": "Tenperatura",
   "suggestion.activity": "Jarduera",
   "suggestion.current": "Unekoa",

@@ -68,6 +68,9 @@
   "candle.close": "收盘",
   "candle.change": "涨跌",
 
+  "zoom.out": "缩小",
+  "zoom.pan": "平移",
+
   "suggestion.temperature": "温度",
   "suggestion.activity": "活动",
   "suggestion.current": "当前",

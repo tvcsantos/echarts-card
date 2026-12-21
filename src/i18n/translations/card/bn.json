@@ -76,6 +76,9 @@
   "candle.close": "বন্ধ",
   "candle.change": "পরিবর্তন",
 
+  "zoom.out": "জুম আউট",
+  "zoom.pan": "সরান",
+
   "suggestion.temperature": "তাপমাত্রা",
   "suggestion.activity": "কার্যকলাপ",
   "suggestion.current": "বর্তমান",

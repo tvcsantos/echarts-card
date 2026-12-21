@@ -84,6 +84,9 @@
   "candle.close": "Затварање",
   "candle.change": "Промена",
 
+  "zoom.out": "Умањи",
+  "zoom.pan": "Помери",
+
   "suggestion.temperature": "Температура",
   "suggestion.activity": "Активност",
   "suggestion.current": "Тренутна",

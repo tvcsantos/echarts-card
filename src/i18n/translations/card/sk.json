@@ -92,6 +92,9 @@
   "candle.close": "Zatvorenie",
   "candle.change": "Zmena",
 
+  "zoom.out": "Oddialiť",
+  "zoom.pan": "Posunúť",
+
   "suggestion.temperature": "Teplota",
   "suggestion.activity": "Činnosť",
   "suggestion.current": "Aktuálna",

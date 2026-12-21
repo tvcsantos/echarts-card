@@ -76,6 +76,9 @@
   "candle.close": "Kapanış",
   "candle.change": "Değişim",
 
+  "zoom.out": "Uzaklaştır",
+  "zoom.pan": "Kaydır",
+
   "suggestion.temperature": "Sıcaklık",
   "suggestion.activity": "Etkinlik",
   "suggestion.current": "Mevcut",

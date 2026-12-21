@@ -68,6 +68,9 @@
   "candle.close": "Tutup",
   "candle.change": "Perubahan",
 
+  "zoom.out": "Perkecil",
+  "zoom.pan": "Geser",
+
   "suggestion.temperature": "Suhu",
   "suggestion.activity": "Aktivitas",
   "suggestion.current": "Saat ini",

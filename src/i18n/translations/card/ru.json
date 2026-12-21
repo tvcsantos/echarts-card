@@ -92,6 +92,9 @@
   "candle.close": "Закрытие",
   "candle.change": "Изменение",
 
+  "zoom.out": "Уменьшить масштаб",
+  "zoom.pan": "Сдвинуть",
+
   "suggestion.temperature": "Температура",
   "suggestion.activity": "Активность",
   "suggestion.current": "Текущая",

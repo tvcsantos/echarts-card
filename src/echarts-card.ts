@@ -2777,16 +2777,21 @@ class ChartsCard extends LitElement {
         ? html`<button
             id="zoom-pan"
             class=${this._panning ? 'on' : ''}
-            aria-label="Pan"
+            aria-label=${this._t('zoom.pan')}
             aria-pressed=${this._panning ? 'true' : 'false'}
-            title="Pan: drag to move the zoomed window"
+            title=${this._t('zoom.pan')}
             @click=${() => (this._panning = !this._panning)}
           >
             <ha-icon icon="mdi:pan-horizontal"></ha-icon>
           </button>`
         : ''}
       ${this._zoomWindow
-        ? html`<button id="zoom-reset" aria-label="Zoom out" title="Zoom out" @click=${() => this._zoomTo(undefined)}>
+        ? html`<button
+            id="zoom-reset"
+            aria-label=${this._t('zoom.out')}
+            title=${this._t('zoom.out')}
+            @click=${() => this._zoomTo(undefined)}
+          >
             <ha-icon icon="mdi:magnify-minus-outline"></ha-icon>
           </button>`
         : ''}

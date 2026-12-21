@@ -76,6 +76,9 @@
   "candle.close": "Lukning",
   "candle.change": "Ændring",
 
+  "zoom.out": "Zoom ud",
+  "zoom.pan": "Panorer",
+
   "suggestion.temperature": "Temperatur",
   "suggestion.activity": "Aktivitet",
   "suggestion.current": "Aktuel",

@@ -68,6 +68,9 @@
   "candle.close": "Đóng cửa",
   "candle.change": "Thay đổi",
 
+  "zoom.out": "Thu nhỏ",
+  "zoom.pan": "Di chuyển",
+
   "suggestion.temperature": "Nhiệt độ",
   "suggestion.activity": "Hoạt động",
   "suggestion.current": "Hiện tại",
