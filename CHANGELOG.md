@@ -1,3 +1,10 @@
+## [4.5.0-dev.3](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.2...v4.5.0-dev.3) (2026-12-21)
+
+### Features
+
+* **i18n:** the zoom out and pan buttons in the card's language ([80d1c9b](https://github.com/tvcsantos/echarts-card/commit/80d1c9b436c0f7634ef6ab6a9f82e01df29d6eba))
+* **zoom:** pan a zoomed chart, shared with the sync group ([38d1870](https://github.com/tvcsantos/echarts-card/commit/38d18707c2882516a8c9f04aa3449af34dfe2edf)), closes [#9](https://github.com/tvcsantos/echarts-card/issues/9)
+
 ## [4.5.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.1...v4.5.0-dev.2) (2026-12-21)
 
 ### Features
