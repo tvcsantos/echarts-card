@@ -1,0 +1,250 @@
+title: Layouts
+icon: mdi:page-layout-body
+max_columns: 3
+sections:
+  - cards:
+      - type: heading
+        heading: Modern
+        icon: mdi:palette-outline
+        subtitle: the default
+      - type: custom:echarts-ha-card
+        layout: modern
+        graph_span: 24h
+        header:
+          title: Power
+        yaxis:
+          - decimals: 0
+        all_series_config:
+          float_precision: 0
+        series:
+          - entity: sensor.house_power
+            name: House
+            type: area
+            group_by:
+              func: avg
+              duration: 15min
+          - entity: sensor.solar_power
+            name: Solar
+            type: column
+            group_by:
+              func: avg
+              duration: 1h
+
+  - cards:
+      - type: heading
+        heading: Classic
+        icon: mdi:history
+        subtitle: before 4.0
+      - type: custom:echarts-ha-card
+        layout: classic
+        graph_span: 24h
+        header:
+          title: Power
+        yaxis:
+          - decimals: 0
+        all_series_config:
+          float_precision: 0
+        series:
+          - entity: sensor.house_power
+            name: House
+            type: area
+            group_by:
+              func: avg
+              duration: 15min
+          - entity: sensor.solar_power
+            name: Solar
+            type: column
+            group_by:
+              func: avg
+              duration: 1h
+
+  - cards:
+      - type: heading
+        heading: Minimal
+        icon: mdi:minus
+        subtitle: no axes
+      - type: custom:echarts-ha-card
+        layout: minimal
+        graph_span: 24h
+        header:
+          title: Power
+        yaxis:
+          - decimals: 0
+        all_series_config:
+          float_precision: 0
+        series:
+          - entity: sensor.house_power
+            name: House
+            type: area
+            group_by:
+              func: avg
+              duration: 15min
+          - entity: sensor.solar_power
+            name: Solar
+            type: column
+            group_by:
+              func: avg
+              duration: 1h
+
+  - cards:
+      - type: heading
+        heading: States beside the chart
+        icon: mdi:dock-left
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        grid_options:
+          rows: 4
+        header:
+          title: Rooms
+          position: left
+        all_series_config:
+          curve: monotoneCubic
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        grid_options:
+          rows: 4
+        header:
+          title: Rooms
+          position: right
+          mode: table
+        all_series_config:
+          curve: monotoneCubic
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+
+  - cards:
+      - type: heading
+        heading: A table of states
+        icon: mdi:table
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        header:
+          title: Rooms
+          mode: table
+          position: bottom
+        all_series_config:
+          curve: monotoneCubic
+          show:
+            header_stats: [min, avg, max]
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+
+  - cards:
+      - type: heading
+        heading: Compact states, small and large
+        icon: mdi:format-size
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        grid_options:
+          rows: 3
+        header:
+          title: Humidity
+          mode: compact
+          size: small
+        series:
+          - entity: sensor.outside_humidity
+            name: Outside
+          - entity: sensor.living_room_humidity
+            name: Inside
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        grid_options:
+          rows: 4
+        header:
+          title: Outside
+          size: large
+          icon: mdi:thermometer
+        series:
+          - entity: sensor.outside_temperature
+            name: Temperature
+            curve: monotoneCubic
+
+  - column_span: 3
+    cards:
+      - type: heading
+        heading: Any size in a section
+        icon: mdi:view-grid-outline
+        subtitle: grid_options
+      - type: custom:echarts-ha-card
+        graph_span: 12h
+        grid_options:
+          columns: 3
+          rows: 3
+        header:
+          title: Phone
+        series:
+          - entity: sensor.phone_battery
+            name: Battery
+            type: area
+      - type: custom:echarts-ha-card
+        graph_span: 12h
+        grid_options:
+          columns: 3
+          rows: 3
+        header:
+          title: Car
+        series:
+          - entity: sensor.car_battery
+            name: Battery
+            type: area
+            color: '#43a047'
+      - type: custom:echarts-ha-card
+        graph_span: 12h
+        grid_options:
+          columns: 6
+          rows: 3
+        header:
+          title: Processor
+        series:
+          - entity: sensor.processor_use
+            name: Use
+            type: column
+            group_by:
+              func: max
+              duration: 20min
+      - type: custom:echarts-ha-card
+        range_selector:
+          navigation: true
+          align: center
+          presets:
+            - today
+            - this_week
+            - this_month
+        sync:
+          group: wide
+      - type: custom:echarts-ha-card
+        sync:
+          group: wide
+          follow: true
+        grid_options:
+          rows: 5
+        header:
+          title: Energy, the period picked above
+        all_series_config:
+          type: column
+          statistics:
+            type: change
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            color: '#5c6bc0'
+          - entity: sensor.solar_production
+            name: Solar
+            color: '#ffa000'

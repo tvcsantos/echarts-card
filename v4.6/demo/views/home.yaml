@@ -1,0 +1,341 @@
+title: Home
+icon: mdi:home
+max_columns: 3
+sections:
+  - column_span: 3
+    cards:
+      - type: markdown
+        content: |
+          ### A home, charted with echarts-card
+
+          Everything on this dashboard is the card as Home Assistant runs it, with the sensors of a simulated home:
+          rooms heated by their thermostats, the power of the house and of its solar panels, electricity prices,
+          doors and lights. The history and the statistics come from your browser, and the sensors report every 30 seconds.
+
+          Hover a card and press the **{ }** button to see its configuration, change it, and see the chart change.
+          The tabs at the top show [every kind of chart](#chart-types), [the features](#features) and [the layouts](#layouts).
+
+  - cards:
+      - type: heading
+        heading: Climate
+        icon: mdi:thermometer
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        header:
+          title: Living room
+        series:
+          - entity: sensor.living_room_temperature
+            name: Temperature
+            curve: monotoneCubic
+            show:
+              header_stats: [min, avg, max]
+              chart_stats: [avg]
+      - type: custom:echarts-ha-card
+        graph_span: 2d
+        header:
+          title: Temperatures
+        all_series_config:
+          curve: monotoneCubic
+          group_by:
+            func: avg
+            duration: 30min
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+      - type: vertical-stack
+        grid_options:
+          columns: 12
+        cards:
+          - type: custom:echarts-ha-card
+            graph_span: 24h
+            header:
+              title: Heating
+              icon: mdi:radiator
+            series:
+              - entity: climate.living_room
+                attribute: current_temperature
+                name: Temperature
+                unit: °C
+                curve: monotoneCubic
+              - entity: climate.living_room
+                attribute: temperature
+                name: Target
+                unit: °C
+                curve: stepline
+                stroke_dash: 4
+          - type: custom:echarts-ha-card
+            chart_type: timeline
+            graph_span: 24h
+            header:
+              show: false
+            series:
+              - entity: climate.living_room
+                attribute: hvac_action
+                name: Heater
+                state_map:
+                  heating:
+                    color: '#fb8c00'
+                    label: Heating
+                  idle:
+                    color: '#cfd8dc'
+                    label: Idle
+
+  - cards:
+      - type: heading
+        heading: Energy
+        icon: mdi:lightning-bolt
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        header:
+          title: Power
+        yaxis:
+          - decimals: 0
+        all_series_config:
+          type: area
+          curve: monotoneCubic
+          group_by:
+            func: avg
+            duration: 10min
+        series:
+          - entity: sensor.house_power
+            name: House
+            color: '#5c6bc0'
+          - entity: sensor.solar_power
+            name: Solar
+            color: '#ffa000'
+      - type: custom:echarts-ha-card
+        header:
+          title: Energy
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            float_precision: 1
+            statistics:
+              type: change
+              period: hour
+            show:
+              header_stats: [sum]
+        range_selector:
+          default: this_month
+          navigation: true
+          presets:
+            - today
+            - this_week
+            - this_month
+            - this_year
+      - type: custom:echarts-ha-card
+        graph_span: 1d
+        span:
+          start: day
+        header:
+          title: Electricity price
+        now:
+          show: true
+          label: Now
+        series:
+          - entity: sensor.nordpool
+            name: Price
+            type: column
+            float_precision: 3
+            time_delta: +30min
+            show:
+              in_header: raw
+              chart_stats: [avg]
+            data_generator: |
+              return [...entity.attributes.raw_today, ...entity.attributes.raw_tomorrow]
+                .map((price) => [new Date(price.start).getTime(), price.value]);
+            color_threshold:
+              - value: 0%
+                color: '#43a047'
+              - value: 40%
+                color: '#fb8c00'
+              - value: 75%
+                color: '#e53935'
+        range_selector:
+          presets:
+            - today
+            - name: tomorrow
+              label: Tomorrow
+              config:
+                span:
+                  start: day
+                  offset: +1d
+
+  - cards:
+      - type: heading
+        heading: Weather
+        icon: mdi:weather-partly-cloudy
+      - type: custom:echarts-ha-card
+        graph_span: 7d
+        span:
+          start: day
+        header:
+          title: Next 7 days
+          show_states: false
+        yaxis:
+          - id: temperature
+            decimals: 0
+            force_nice_scale: true
+          - id: rain
+            opposite: true
+            min: 0
+            max: ~12
+            decimals: 0
+            echarts_config:
+              splitNumber: 4
+        series:
+          - entity: sensor.weather_forecast_daily
+            name: Temperature
+            type: rangeArea
+            unit: °C
+            yaxis_id: temperature
+            color: '#fb8c00'
+            opacity: 0.35
+            curve: monotoneCubic
+            stroke_width: 2
+            show:
+              legend_value: false
+            data_generator: |
+              const days = entity.attributes.forecast.map((day) => [
+                new Date(day.datetime).getTime() + 12 * 3600 * 1000,
+                [day.templow, day.temperature],
+              ]);
+              return [[start.getTime(), days[0][1]], ...days, [end.getTime(), days.at(-1)[1]]];
+          - entity: sensor.weather_forecast_daily
+            name: Rain
+            type: column
+            unit: mm
+            yaxis_id: rain
+            color: '#1e88e5'
+            opacity: 0.8
+            z_index: 1
+            time_delta: +12h
+            data_generator: |
+              return entity.attributes.forecast.map((day) => [
+                new Date(day.datetime).getTime(),
+                day.precipitation,
+              ]);
+      - type: custom:echarts-ha-card
+        graph_span: 7d
+        header:
+          title: Outside, last 7 days
+        series:
+          - entity: sensor.outside_temperature
+            name: Range
+            type: rangeArea
+            statistics:
+              period: day
+              align: middle
+            show:
+              in_header: false
+          - entity: sensor.outside_temperature
+            name: Temperature
+            curve: monotoneCubic
+            statistics:
+              type: mean
+              period: hour
+            show:
+              header_stats: [min, max]
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        header:
+          title: Humidity
+        yaxis:
+          - min: 0
+            max: 100
+            decimals: 0
+        all_series_config:
+          curve: monotoneCubic
+        series:
+          - entity: sensor.outside_humidity
+            name: Outside
+          - entity: sensor.living_room_humidity
+            name: Living room
+
+  - cards:
+      - type: heading
+        heading: House
+        icon: mdi:home-outline
+      - type: custom:echarts-ha-card
+        chart_type: timeline
+        graph_span: 24h
+        header:
+          title: Today at home
+          show_states: false
+        all_series_config:
+          state_map:
+            'off':
+              color: '#90a4ae'
+            closed:
+              color: '#90a4ae'
+            docked:
+              color: '#90a4ae'
+        series:
+          - entity: binary_sensor.front_door
+            state_map:
+              'on':
+                color: '#e53935'
+          - entity: binary_sensor.back_door
+            state_map:
+              'on':
+                color: '#e53935'
+          - entity: binary_sensor.hallway_motion
+            state_map:
+              'on':
+                color: '#8e24aa'
+          - entity: light.kitchen
+            state_map:
+              'on':
+                color: '#fdd835'
+          - entity: cover.garage_door
+            state_map:
+              open:
+                color: '#fb8c00'
+              opening:
+                color: '#ffcc80'
+              closing:
+                color: '#ffcc80'
+          - entity: vacuum.robot
+            state_map:
+              cleaning:
+                color: '#43a047'
+              returning:
+                color: '#a5d6a7'
+
+  - cards:
+      - type: heading
+        heading: Devices
+        icon: mdi:devices
+      - type: custom:echarts-ha-card
+        chart_type: radialBar
+        header:
+          title: Batteries
+        series:
+          - entity: sensor.phone_battery
+            name: Phone
+          - entity: sensor.car_battery
+            name: Car
+      - type: custom:echarts-ha-card
+        graph_span: 6h
+        header:
+          title: Server
+          icon: mdi:server
+        yaxis:
+          - min: 0
+            max: 100
+            decimals: 0
+        series:
+          - entity: sensor.processor_use
+            name: Processor
+            type: area
+            group_by:
+              func: avg
+              duration: 10min
+          - entity: sensor.memory_use_percent
+            name: Memory
+            curve: monotoneCubic
