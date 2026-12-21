@@ -1210,6 +1210,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#with-echarts_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>echarts_config</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1971,6 +1982,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#with-echarts_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>echarts_config</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2040,6 +2062,12 @@
 <td style="text-align: center;"></td>
 <td>Text to display on the label. No label if not defined. It can also be <code>[[[ ]]]</code> code, see <a href="#dynamic-label-and-color">Dynamic label and color</a></td>
 </tr>
+<tr>
+<td><code>echarts_config</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td><a href="../../advanced/echarts-config/">ECharts options</a> for the marker only, merged into its <a href="https://echarts.apache.org/en/option.html#series-line">series</a>: eg. where its label sits, or the style of its line, under <code>markLine</code>. See <a href="#with-echarts_config">With <code>echarts_config</code></a></td>
+</tr>
 </tbody>
 </table>
 <p><img alt="now_marker" src="../../images/now-marker.png" /></p>
@@ -2050,6 +2078,26 @@
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">`Now:</span><span class="nv"> </span><span class="s">${hass.states['sensor.electricity_price'].state}</span><span class="nv"> </span><span class="s">öre/kWh`;</span><span class="nv"> </span><span class="s">]]]"</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">Number(hass.states['sensor.electricity_price'].state)</span><span class="nv"> </span><span class="s">&gt;</span><span class="nv"> </span><span class="s">100</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">'red'</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">'green';</span><span class="nv"> </span><span class="s">]]]"</span>
 </span></code></pre></div>
+<h2 id="with-echarts_config">With <code>echarts_config</code><a class="headerlink" href="#with-echarts_config" title="Permanent link">&para;</a></h2>
+<p>The marker is drawn as a line of ECharts' <a href="https://echarts.apache.org/en/option.html#series-line.markLine"><code>markLine</code></a>. Its <code>echarts_config</code> is merged into the marker's series, so the options of the line go under <code>markLine</code>: everything else stays as the card draws it.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">now</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Now</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">echarts_config</span><span class="p">:</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">markLine</span><span class="p">:</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">      </span><span class="nt">lineStyle</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">solid</span><span class="w">          </span><span class="c1"># dashed by default</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">             </span><span class="c1"># 1 by default</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">      </span><span class="nt">label</span><span class="p">:</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">        </span><span class="nt">position</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">insideEndBottom</span><span class="w">   </span><span class="c1"># insideEndTop by default: the label on the other side of the line</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="nt">distance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">                 </span><span class="c1"># the gap between the label and the line, in px</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="nt">fontSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12</span><span class="w">                </span><span class="c1"># 11 by default</span>
+</span></code></pre></div>
+<ul>
+<li>The card keeps where the line is (<code>markLine.data</code>, the current time) and the text of its label (<code>markLine.label.formatter</code>, from <code>label</code>): <code>echarts_config</code> doesn't change them.</li>
+<li><code>color</code> still gives the color of the line and of the label: <code>echarts_config</code> can change them one by one (eg. <code>markLine.lineStyle.color</code>).</li>
+<li>It can hold <a href="../../advanced/echarts-config/#javascript-code"><code>[[[ ]]]</code> code</a>, like any <code>echarts_config</code>.</li>
+</ul>
 
 
 
