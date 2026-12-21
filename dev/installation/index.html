@@ -2135,6 +2135,11 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
+<div class="admonition warning">
+<p class="admonition-title">Move your cards to <code>custom:echarts-ha-card</code></p>
+<p>Since 4.6.0, the card's type is <strong><code>custom:echarts-ha-card</code></strong>. <code>type: custom:echarts-card</code> still works for now, but it is deprecated and <strong>will be removed in a future major version</strong>: the cards that still use it will then stop working.</p>
+<p><strong>Replace <code>type: custom:echarts-card</code> by <code>type: custom:echarts-ha-card</code> in your dashboards now.</strong> Nothing else changes. See <a href="#renamed-from-customecharts-card">how to move</a>.</p>
+</div>
 <h2 id="home-assistant-marketplace-recommended">Home Assistant Marketplace (recommended)<a class="headerlink" href="#home-assistant-marketplace-recommended" title="Permanent link">&para;</a></h2>
 <p>Open the card in your Home Assistant instance and install it from the <a href="https://www.home-assistant.io/integrations/marketplace/">Marketplace</a>, under <strong>Settings</strong> &gt; <strong>Marketplace</strong>. If prompted, add it as a custom repository in the <strong>Dashboard</strong> category.
 <small><em>The Marketplace is built into Home Assistant since 2026.11. On older versions, install the card from <a href="https://hacs.xyz/">HACS</a> instead.</em></small></p>
@@ -2143,7 +2148,7 @@
 <h3 id="renamed-from-customecharts-card">Renamed from <code>custom:echarts-card</code><a class="headerlink" href="#renamed-from-customecharts-card" title="Permanent link">&para;</a></h3>
 <p>The card's type used to be <code>custom:echarts-card</code>. Another card in the Marketplace, <a href="https://github.com/maciejparol/ha-echarts-card"><code>maciejparol/ha-echarts-card</code></a>, uses the same name, and only one card can own a name. So the card is now <code>custom:echarts-ha-card</code>, and its other elements use the same prefix.</p>
 <ul>
-<li><strong>Your cards keep working.</strong> <code>custom:echarts-card</code> is still the same card, and the browser's console asks once to move to the new name. It will be removed in a later major version.</li>
+<li><strong>Your cards keep working, for now.</strong> <code>custom:echarts-card</code> is still the same card, and the browser's console asks once to move to the new name. <strong>It will be removed in a future major version</strong>: move your cards before you update to it.</li>
 <li><strong>With both cards installed</strong>, <code>custom:echarts-card</code> goes to whichever card loads first, so your card may become the other one. <code>custom:echarts-ha-card</code> is always this card.</li>
 <li><strong>To move</strong>, replace <code>type: custom:echarts-card</code> by <code>type: custom:echarts-ha-card</code> in each card. In the YAML of a dashboard (its three-dot menu &gt; <strong>Edit dashboard</strong> &gt; three-dot menu &gt; <strong>Raw configuration editor</strong>), a find and replace does every card at once. Nothing else changes: the options, the file <code>echarts-card.js</code> and its resource stay the same.</li>
 </ul>

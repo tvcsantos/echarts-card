@@ -2063,6 +2063,11 @@
 <p><img alt="Header" src="images/Header.png" /></p>
 <p>A highly customizable graph card for <a href="https://www.home-assistant.io">Home Assistant</a>'s dashboards, drawn with <a href="https://echarts.apache.org">Apache ECharts</a>.</p>
 <p>It is a fork of <a href="https://github.com/RomRider/apexcharts-card"><code>apexcharts-card</code></a> by <a href="https://github.com/RomRider">@RomRider</a>, and keeps all of its options, <strong>except <code>apex_config</code></strong>, which is replaced by <a href="advanced/echarts-config/"><code>echarts_config</code></a>. Coming from <code>apexcharts-card</code>? See <a href="advanced/migrating/">Migrating from apexcharts-card</a>. New in 4.0: see <a href="v4/">What's new</a>. Coming from v3 of this card? See <a href="v4/migration/">Migrating from v3</a> for what changes and how to keep the v3 look. It is also inspired by the great <a href="https://github.com/kalkih/mini-graph-card"><code>mini-graph-card</code></a> by <a href="https://github.com/kalkih">@kalkih</a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Move your cards to <code>custom:echarts-ha-card</code></p>
+<p>Since 4.6.0, the card's type is <strong><code>custom:echarts-ha-card</code></strong>. <code>type: custom:echarts-card</code> still works for now, but it is deprecated and <strong>will be removed in a future major version</strong>: the cards that still use it will then stop working.</p>
+<p><strong>Replace <code>type: custom:echarts-card</code> by <code>type: custom:echarts-ha-card</code> in your dashboards now.</strong> Nothing else changes. See <a href="installation/#renamed-from-customecharts-card">Renamed from <code>custom:echarts-card</code></a>.</p>
+</div>
 <div class="admonition note">
 <p class="admonition-title">Why a fork?</p>
 <p>It started when the ApexCharts licence required a paid OEM / Redistribution licence to ship ApexCharts inside a card like this one, and <code>apexcharts-card</code> was archived. ApexCharts has since added an <a href="https://apexcharts.com/license/#open-source">open-source exception</a> to its licence, so <code>apexcharts-card</code> is maintained again (<a href="https://github.com/RomRider/apexcharts-card/issues/1129">RomRider/apexcharts-card#1129</a>). Both cards now exist side by side: use the one you prefer.</p>
