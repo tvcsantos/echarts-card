@@ -1478,6 +1478,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -2347,13 +2374,13 @@
 <td><code>min</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>0</code></td>
-<td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Minimum value of the sensor</td>
+<td>Only used when <code>chart_type = radialBar</code> or <code>heatmap</code>, see <a href="../../charts/chart-type/">chart_type</a>. With <code>radialBar</code>, used to convert the value into a percentage: the minimum value of the sensor. With <code>heatmap</code>, the value of the faintest color of the series, the lowest value of the chart by default, see <a href="../../charts/heatmap/#colors">heatmap</a></td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>100</code></td>
-<td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Maximum value of the sensor</td>
+<td>Only used when <code>chart_type = radialBar</code> or <code>heatmap</code>, see <a href="../../charts/chart-type/">chart_type</a>. With <code>radialBar</code>, used to convert the value into a percentage: the maximum value of the sensor. With <code>heatmap</code>, the value of the full color of the series, the highest value of the chart by default, see <a href="../../charts/heatmap/#colors">heatmap</a></td>
 </tr>
 <tr>
 <td><code>color_threshold</code></td>

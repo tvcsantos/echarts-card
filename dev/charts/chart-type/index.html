@@ -1347,6 +1347,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../candlestick/" class="md-nav__link">
         
   
@@ -1970,6 +1997,10 @@
 <tr>
 <td><code>timeline</code></td>
 <td>Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for <code>binary_sensor</code>s, <code>light</code>s, <code>cover</code>s, <code>climate</code> modes... It works with any entity, even when its states are not numbers. See <a href="../timeline/">timeline</a></td>
+</tr>
+<tr>
+<td><code>heatmap</code></td>
+<td>A grid of cells colored by their values: a row per series with the time across, or one series with a column per day and a row per hour of the day (<code>heatmap: { rows: hours }</code>). Each cell is a <a href="../../config/group-by/"><code>group_by</code></a> bucket. See <a href="../heatmap/">heatmap</a></td>
 </tr>
 </tbody>
 </table>

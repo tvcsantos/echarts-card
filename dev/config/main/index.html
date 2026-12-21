@@ -1406,6 +1406,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -2102,6 +2129,12 @@
 <td>See <a href="../../charts/chart-type/">chart_type</a></td>
 </tr>
 <tr>
+<td><code>heatmap</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>With <code>chart_type: heatmap</code>: <code>rows: series</code> (the default) or <code>rows: hours</code>. See <a href="../../charts/heatmap/">heatmap</a></td>
+</tr>
+<tr>
 <td><code>update_interval</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
@@ -2237,7 +2270,7 @@
 <td><code>zoom</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"></td>
-<td>A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right (or <kbd>Esc</kbd>) zooms back out. Zoomed in, the pan button next to it makes a drag move the zoomed window instead; <kbd>Shift</kbd> + the mouse wheel, or a sideways swipe on a touchpad, moves it too. On by default with the <code>modern</code> layout, but not with a <a href="../brush/">brush</a>, which already zooms the chart. <code>false</code> turns it off, <code>true</code> turns it on with the other layouts. Only for charts over time: not for <code>chart_type: timeline</code>, <code>pie</code>, <code>donut</code> or <code>radialBar</code></td>
+<td>A drag over the chart zooms into that time window (on a phone, hold the finger still for half a second first, then drag), and the button at the top right (or <kbd>Esc</kbd>) zooms back out. Zoomed in, the pan button next to it makes a drag move the zoomed window instead; <kbd>Shift</kbd> + the mouse wheel, or a sideways swipe on a touchpad, moves it too. On by default with the <code>modern</code> layout, but not with a <a href="../brush/">brush</a>, which already zooms the chart. <code>false</code> turns it off, <code>true</code> turns it on with the other layouts. Only for charts over time: not for <code>chart_type: timeline</code>, <code>heatmap</code>, <code>pie</code>, <code>donut</code> or <code>radialBar</code></td>
 </tr>
 <tr>
 <td><code>downsample</code></td>
