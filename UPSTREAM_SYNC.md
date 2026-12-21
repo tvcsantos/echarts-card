@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.3.0-dev.2 | `bdbfe66` |
+| dev | after 3.3.0-dev.2 (unreleased) | `8851141` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline bdbfe66..upstream/dev
+git log --oneline 8851141..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,37 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-21: upstream dev after 3.3.0-dev.2
+
+- Upstream range: `bdbfe66` (3.3.0-dev.2) to `8851141` (not released yet), on upstream's dev: #1413.
+- Fork: `1304f46` (#1413), and the merge record.
+
+#### Ported
+
+- `show.datalabels` no longer writes on the chart the values of the periods of `statistics` that only draw the line
+  in and out of it, like the day before the chart drawn on its left edge with `align: end` (#1413, fixing #1412).
+- With `extend_to: false`, a line from `statistics` in a chart that ends in the past ends at its last point in the
+  chart (#1413).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The labels of the points past the chart's edges (#1413).** ECharts clips a line's labels with the line, so only
+  the points drawn on an edge showed theirs in the fork. The fix still applies to them.
+
+#### Adapted
+
+- **The data labels (#1413):** upstream wraps ApexCharts' `dataLabels.formatter`, the card's or `apex_config`'s. The
+  fork wraps the label formatter of each ECharts series, the card's or the series' `echarts_config`'s, and the card
+  hands the chart which points are outside it with the rest of the data it draws.
+- **The test of the labels (#1413):** upstream's reads ApexCharts' formatter options. The fork's test reads the
+  chart's options, and a browser test reads the labels drawn on a chart of daily statistics.
 
 ---
 
