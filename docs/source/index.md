@@ -13,11 +13,11 @@ A highly customizable graph card for [Home Assistant](https://www.home-assistant
 
 It is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) by [@RomRider](https://github.com/RomRider), and keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](advanced/echarts-config.md). Coming from `apexcharts-card`? See [Migrating from apexcharts-card](advanced/migrating.md). New in 4.0: see [What's new](v4/index.md). Coming from v3 of this card? See [Migrating from v3](v4/migration.md) for what changes and how to keep the v3 look. It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/mini-graph-card) by [@kalkih](https://github.com/kalkih).
 
-!!! warning "Move your cards to `custom:echarts-ha-card`"
+!!! warning "`custom:echarts-card` no longer works since 5.0.0"
 
-    Since 4.6.0, the card's type is **`custom:echarts-ha-card`**. `type: custom:echarts-card` still works for now, but it is deprecated and **will be removed in a future major version**: the cards that still use it will then stop working.
+    The card's type is **`custom:echarts-ha-card`**. The old `type: custom:echarts-card`, deprecated in 4.6.0, was removed in 5.0.0: a card that still uses it shows an error, or another card that has the same name.
 
-    **Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards now.** Nothing else changes. See [Renamed from `custom:echarts-card`](installation.md#renamed-from-customecharts-card).
+    **Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards.** Nothing else changes. See [Renamed from `custom:echarts-card`](installation.md#renamed-from-customecharts-card).
 
 !!! note "Why a fork?"
 

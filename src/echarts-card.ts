@@ -44,7 +44,7 @@ import {
   serverTimeToChartTime,
 } from './utils/utils';
 import { deepEqual } from './utils/deep-equal';
-import { CARD_ELEMENT, defineElement, LEGACY_CARD_ELEMENT } from './card/define-element';
+import { CARD_ELEMENT, defineElement } from './card/define-element';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
 import { brushSelection, Span } from './interaction/brush-selection';
@@ -4154,25 +4154,6 @@ class ChartsCard extends LitElement {
 }
 
 defineElement(CARD_ELEMENT, ChartsCard);
-
-// `custom:echarts-card`, the card's first name (see LEGACY_CARD_ELEMENT): the same card, that asks once per page to
-// move to the new name. A class is defined under one name only, so the old name gets a subclass of its own
-let legacyWarned = false;
-defineElement(
-  LEGACY_CARD_ELEMENT,
-  class extends ChartsCard {
-    public setConfig(config: ChartCardExternalConfig) {
-      if (!legacyWarned) {
-        legacyWarned = true;
-        log(
-          `'type: custom:${LEGACY_CARD_ELEMENT}' is deprecated and will be removed in a future major version, ` +
-            `use 'type: custom:${CARD_ELEMENT}' instead`,
-        );
-      }
-      super.setConfig(config);
-    }
-  },
-);
 
 // Configure the preview in the Lovelace card picker
 window.customCards = window.customCards || [];

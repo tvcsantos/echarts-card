@@ -52,8 +52,7 @@ export interface ChartCardDownsampleExtConfig {
 }
 
 export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig {
-  // custom:echarts-card: the card's deprecated first name (see card/define-element.ts)
-  type: 'custom:echarts-ha-card' | 'custom:echarts-card';
+  type: 'custom:echarts-ha-card';
   config_templates?: string[] | string;
   // Values for the code (`[[[ ]]]`) to read as `variables.name`; a value can be code itself
   variables?: { [name: string]: unknown };

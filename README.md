@@ -1,9 +1,5 @@
 > [!WARNING]
-> ## Move your cards to `custom:echarts-ha-card`
->
-> Since 4.6.0, the card's type is **`custom:echarts-ha-card`**. `type: custom:echarts-card` still works for now, but it is deprecated and **will be removed in a future major version**: the cards that still use it will then stop working. Another card ([`maciejparol/ha-echarts-card`](https://github.com/maciejparol/ha-echarts-card)) uses the same name, so with both installed, `custom:echarts-card` may already show the other card.
->
-> **Replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in your dashboards now.** Nothing else changes. See [Renamed from `custom:echarts-card`](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
+> **Since 5.0.0, `custom:echarts-card` no longer works: the card's type is `custom:echarts-ha-card`.** A card that still uses `type: custom:echarts-card` shows an error, or another card that has the same name ([maciejparol/ha-echarts-card](https://github.com/maciejparol/ha-echarts-card)). Replace it by `type: custom:echarts-ha-card` in your dashboards: nothing else changes. See [Renamed from custom:echarts-card](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
 
 > [!NOTE]
 > ## `echarts-ha-card`: `apexcharts-card` drawn with Apache ECharts

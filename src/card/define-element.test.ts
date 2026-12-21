@@ -47,17 +47,9 @@ describe('the card elements', () => {
     expect((globalThis as any).window.customCards.map((c: any) => c.type)).toEqual(['echarts-ha-card']);
   });
 
-  it('keep echarts-card for the dashboards that use it, and ask once to move to the new name', async () => {
+  it("leave echarts-card, the card's name before 5.0.0, to other cards", async () => {
     await loadCard();
-    const Legacy = defined['echarts-card'];
-    expect(Object.getPrototypeOf(Legacy)).toBe(defined['echarts-ha-card']);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const config = { type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }] };
-    new Legacy().setConfig(config);
-    new Legacy().setConfig(config);
-    const asked = warn.mock.calls.filter((call) => String(call[1]).includes('is deprecated'));
-    expect(asked).toEqual([['echarts-card: ', "'type: custom:echarts-card' is deprecated and will be removed in a future major version, use 'type: custom:echarts-ha-card' instead"]]);
-    warn.mockRestore();
+    expect(defined['echarts-card']).toBeUndefined();
   });
 
   it('load next to another card that has echarts-card', async () => {
