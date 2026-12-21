@@ -1,0 +1,329 @@
+title: Chart types
+icon: mdi:chart-box-multiple
+max_columns: 3
+sections:
+  - cards:
+      - type: heading
+        heading: Line
+        icon: mdi:chart-bell-curve-cumulative
+        subtitle: 'type: line'
+      - type: custom:echarts-ha-card
+        graph_span: 2d
+        header:
+          title: Inside and outside
+        all_series_config:
+          curve: monotoneCubic
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+            show:
+              extremas: true
+          - entity: sensor.outside_temperature
+            name: Outside
+            stroke_dash: 3
+
+  - cards:
+      - type: heading
+        heading: Area
+        icon: mdi:chart-areaspline
+        subtitle: 'type: area'
+      - type: custom:echarts-ha-card
+        graph_span: 2d
+        header:
+          title: Solar power
+        yaxis:
+          - decimals: 0
+        series:
+          - entity: sensor.solar_power
+            name: Solar
+            type: area
+            color: '#ffa000'
+            curve: monotoneCubic
+            group_by:
+              func: avg
+              duration: 15min
+            show:
+              header_stats: [max]
+
+  - cards:
+      - type: heading
+        heading: Column
+        icon: mdi:chart-bar
+        subtitle: 'type: column'
+      - type: custom:echarts-ha-card
+        graph_span: 24h
+        header:
+          title: Energy per hour
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            float_precision: 2
+            statistics:
+              type: change
+              period: hour
+            show:
+              header_stats: [sum]
+
+  - cards:
+      - type: heading
+        heading: Columns and a line
+        icon: mdi:chart-multiple
+        subtitle: two y axes
+      - type: custom:echarts-ha-card
+        graph_span: 14d
+        span:
+          end: day
+        header:
+          title: Energy and the cold
+        yaxis:
+          - id: energy
+            decimals: 0
+          - id: temperature
+            opposite: true
+            decimals: 0
+        series:
+          - entity: sensor.energy_consumption
+            name: Energy
+            type: column
+            yaxis_id: energy
+            statistics:
+              type: change
+              period: day
+          - entity: sensor.outside_temperature
+            name: Outside
+            yaxis_id: temperature
+            curve: monotoneCubic
+            statistics:
+              type: mean
+              period: day
+
+  - cards:
+      - type: heading
+        heading: Stacked
+        icon: mdi:chart-timeline-variant
+        subtitle: 'stacked: true'
+      - type: custom:echarts-ha-card
+        graph_span: 7d
+        span:
+          end: day
+        stacked: true
+        header:
+          title: Energy per day
+        all_series_config:
+          type: column
+          statistics:
+            type: change
+            period: day
+        series:
+          - entity: sensor.solar_production
+            name: Solar
+            color: '#ffa000'
+          - entity: sensor.energy_consumption
+            name: Consumption
+            color: '#5c6bc0'
+            show:
+              datalabels: total
+
+  - cards:
+      - type: heading
+        heading: Scatter
+        icon: mdi:chart-scatter-plot
+        subtitle: 'chart_type: scatter'
+      - type: custom:echarts-ha-card
+        chart_type: scatter
+        graph_span: 12h
+        header:
+          title: Power peaks
+        series:
+          - entity: sensor.house_power
+            name: Highest
+            group_by:
+              func: max
+              duration: 20min
+          - entity: sensor.house_power
+            name: Lowest
+            group_by:
+              func: min
+              duration: 20min
+
+  - cards:
+      - type: heading
+        heading: Pie
+        icon: mdi:chart-pie
+        subtitle: 'chart_type: pie'
+      - type: custom:echarts-ha-card
+        chart_type: pie
+        graph_span: 1d
+        span:
+          start: day
+        header:
+          title: Energy today
+        all_series_config:
+          float_precision: 1
+          statistics:
+            type: change
+            period: day
+          show:
+            datalabels: percent
+        series:
+          - entity: sensor.energy_consumption
+            name: Used
+          - entity: sensor.solar_production
+            name: Produced
+
+  - cards:
+      - type: heading
+        heading: Donut
+        icon: mdi:chart-donut
+        subtitle: 'chart_type: donut'
+      - type: custom:echarts-ha-card
+        chart_type: donut
+        graph_span: 1d
+        span:
+          start: day
+        header:
+          title: Average power today
+        all_series_config:
+          group_by:
+            func: avg
+            duration: 1d
+        series:
+          - entity: sensor.kitchen_power
+            name: Kitchen
+          - entity: sensor.appliances_power
+            name: Appliances
+          - entity: sensor.other_power
+            name: Everything else
+
+  - cards:
+      - type: heading
+        heading: Radial bar
+        icon: mdi:chart-arc
+        subtitle: 'chart_type: radialBar'
+      - type: custom:echarts-ha-card
+        chart_type: radialBar
+        header:
+          title: Server
+        series:
+          - entity: sensor.processor_use
+            name: Processor
+          - entity: sensor.memory_use_percent
+            name: Memory
+          - entity: sensor.disk_use_percent
+            name: Disk
+
+  - cards:
+      - type: heading
+        heading: Timeline
+        icon: mdi:chart-gantt
+        subtitle: 'chart_type: timeline'
+      - type: custom:echarts-ha-card
+        chart_type: timeline
+        graph_span: 12h
+        header:
+          title: Doors
+        all_series_config:
+          state_map:
+            'on':
+              color: '#e53935'
+            'off':
+              color: '#90a4ae'
+            open:
+              color: '#e53935'
+            closed:
+              color: '#90a4ae'
+        series:
+          - entity: binary_sensor.front_door
+          - entity: binary_sensor.back_door
+          - entity: cover.garage_door
+
+  - cards:
+      - type: heading
+        heading: Heatmap
+        icon: mdi:grid
+        subtitle: 'chart_type: heatmap'
+      - type: custom:echarts-ha-card
+        chart_type: heatmap
+        graph_span: 7d
+        span:
+          end: day
+        header:
+          title: Rooms, every 2 hours
+        all_series_config:
+          float_precision: 1
+          group_by:
+            func: avg
+            duration: 2h
+        series:
+          - entity: sensor.living_room_temperature
+            name: Living room
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - entity: sensor.office_temperature
+            name: Office
+      - type: custom:echarts-ha-card
+        chart_type: heatmap
+        heatmap:
+          rows: hours
+        graph_span: 14d
+        span:
+          end: day
+        header:
+          title: Energy, hour by hour
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            float_precision: 2
+            statistics:
+              type: change
+              period: hour
+            group_by:
+              func: sum
+            show:
+              header_stats: [sum]
+
+  - cards:
+      - type: heading
+        heading: Candlestick
+        icon: mdi:finance
+        subtitle: 'type: candlestick'
+      - type: custom:echarts-ha-card
+        graph_span: 14d
+        header:
+          title: Outside, a candle a day
+        series:
+          - entity: sensor.outside_temperature
+            name: Temperature
+            type: candlestick
+            statistics:
+              period: hour
+            group_by:
+              duration: 1d
+
+  - cards:
+      - type: heading
+        heading: Min/max band
+        icon: mdi:chart-bell-curve
+        subtitle: 'type: rangeArea'
+      - type: custom:echarts-ha-card
+        graph_span: 3d
+        header:
+          title: Outside, every 6 hours
+        all_series_config:
+          color: '#26a69a'
+          curve: monotoneCubic
+          statistics:
+            period: hour
+          group_by:
+            func: avg
+            duration: 6h
+            align: middle
+        series:
+          - entity: sensor.outside_temperature
+            name: Lowest to highest
+            type: rangeArea
+            show:
+              in_header: false
+          - entity: sensor.outside_temperature
+            name: Mean
