@@ -1,3 +1,44 @@
+## [4.5.0](https://github.com/tvcsantos/echarts-card/compare/v4.4.0...v4.5.0) (2026-12-21)
+
+### Features
+
+* **data_generator:** `data_action` charts weather forecasts, calendars... without a template sensor ([891e554](https://github.com/tvcsantos/echarts-card/commit/891e554c068e5ea1c73f88a1a9d663f09c51c693)), closes [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405)
+
+  Chart a weather forecast or a calendar without a template sensor: `data_action` performs a Home Assistant action, like `weather.get_forecasts`, and your `data_generator` reads its answer as `response`. See [Data from a Home Assistant action](https://tiago.santos.com.pt/echarts-card/stable/advanced/data-generator/#data-from-a-home-assistant-action).
+
+* **heatmap:** `chart_type: heatmap`, a row per series or the hours of each day ([3a1698a](https://github.com/tvcsantos/echarts-card/commit/3a1698ad688494ee1d1ae6ab77fcd8e813476fd0))
+
+  A new chart type: `chart_type: heatmap` colors each `group_by` bucket by its value. Compare rooms or devices with a row per series, or see the hours of each day with `heatmap: { rows: hours }`, for example the energy used each hour of the last weeks. See [Heatmap](https://tiago.santos.com.pt/echarts-card/stable/charts/heatmap/).
+
+* **i18n:** the zoom out and pan buttons in the card's language ([80d1c9b](https://github.com/tvcsantos/echarts-card/commit/80d1c9b436c0f7634ef6ab6a9f82e01df29d6eba))
+* **labels:** `ha_label_contrast` writes labels in black or white like Home Assistant's history graph ([e51e6af](https://github.com/tvcsantos/echarts-card/commit/e51e6af1d82f3a6fa755522f3a6e7c670e0575cc)), closes [RomRider/apexcharts-card#1410](https://github.com/RomRider/apexcharts-card/issues/1410)
+* **now:** `echarts_config` for the now marker ([8c96042](https://github.com/tvcsantos/echarts-card/commit/8c96042f62aedaadb70d9e571d056556b6d8084d)), closes [#7](https://github.com/tvcsantos/echarts-card/issues/7)
+
+  The now marker takes an `echarts_config` of its own: put its label on the other side of the line with `markLine: { label: { position: insideEndBottom } }`, or change its line. See [With `echarts_config`](https://tiago.santos.com.pt/echarts-card/stable/config/now/#with-echarts_config).
+
+* **series:** numbers show as numbers instead of On/Off, and `state_map` can name them ([1d870d0](https://github.com/tvcsantos/echarts-card/commit/1d870d0872f3fc60c70c717429a09b14236b8ee2)), closes [RomRider/apexcharts-card#1407](https://github.com/RomRider/apexcharts-card/issues/1407)
+
+  A `state_map` gives names to numbers: a sensor that reports `0`, `1` and `2` can show "Idle", "Heating" and "Boost" in the header, the tooltip and on the y-axis. A number without a name shows as a number, also from a `transform` or a `data_generator` on an entity that is on or off: remove a `transform` like `x === 'on' ? 1 : 0` to see "On" and "Off".
+
+* **timeline:** rows from a `data_generator`, with future states, and `in_header` picks the state shown ([3a2e279](https://github.com/tvcsantos/echarts-card/commit/3a2e2799f3f0da096152bdd18467c263e206bf32)), closes [RomRider/apexcharts-card#1404](https://github.com/RomRider/apexcharts-card/issues/1404)
+
+  A timeline row can now show a schedule: return `[timestamp, state]` points from a `data_generator`, with `null` where a run ends. `in_header: before_now` shows the state in effect now in the header.
+
+* **zoom:** pan a zoomed chart, shared with the sync group ([38d1870](https://github.com/tvcsantos/echarts-card/commit/38d18707c2882516a8c9f04aa3449af34dfe2edf)), closes [#9](https://github.com/tvcsantos/echarts-card/issues/9)
+
+### Bug Fixes
+
+* **compare:** previous periods fade with any colour, theme colours included ([c71d5a1](https://github.com/tvcsantos/echarts-card/commit/c71d5a1568b0fd8ca7a10ad0f20e1de64f137e6f)), closes [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411)
+* **i18n:** day and month names of `time_format` and `range_label` in the card's language ([3266ca0](https://github.com/tvcsantos/echarts-card/commit/3266ca0d9d1bc52e0410850cc33e9e0a68e86704))
+* **statistics:** data labels no longer show values from outside the chart ([1949700](https://github.com/tvcsantos/echarts-card/commit/19497002ae18551993265c1e248c95b42e41a5c0)), closes [RomRider/apexcharts-card#1413](https://github.com/RomRider/apexcharts-card/issues/1413) [RomRider/apexcharts-card#1412](https://github.com/RomRider/apexcharts-card/issues/1412)
+
+### Chores
+
+* **deps:** bump actions/setup-python from 6 to 7 ([#10](https://github.com/tvcsantos/echarts-card/pull/10)) ([a2151ec](https://github.com/tvcsantos/echarts-card/commit/a2151ec732910d2ff2b9ecc6ef7128d41b4996ef))
+* merge upstream apexcharts-card 3.3.0-dev.1, ported to ECharts ([c7bed37](https://github.com/tvcsantos/echarts-card/commit/c7bed373c66d7c8ce8a811187d34a6b6b423fe2a)), closes [RomRider/apexcharts-card#1404](https://github.com/RomRider/apexcharts-card/issues/1404) [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405) [RomRider/apexcharts-card#1407](https://github.com/RomRider/apexcharts-card/issues/1407) [RomRider/apexcharts-card#1405](https://github.com/RomRider/apexcharts-card/issues/1405)
+* merge upstream apexcharts-card 3.3.0-dev.2, ported to ECharts ([1c222e4](https://github.com/tvcsantos/echarts-card/commit/1c222e4e2bba3cc455acf9ffc03df758031c8ecb)), closes [RomRider/apexcharts-card#1410](https://github.com/RomRider/apexcharts-card/issues/1410) [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411) [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411)
+* merge upstream apexcharts-card dev after 3.3.0-dev.2, ported to ECharts ([8a6e6ce](https://github.com/tvcsantos/echarts-card/commit/8a6e6ce28f07361caa9322ba96d3bc5f3c2796d3)), closes [RomRider/apexcharts-card#1413](https://github.com/RomRider/apexcharts-card/issues/1413)
+
 ## [4.5.0-dev.6](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.5...v4.5.0-dev.6) (2026-12-21)
 
 ### Bug Fixes
