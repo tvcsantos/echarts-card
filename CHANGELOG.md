@@ -1,3 +1,17 @@
+## [4.5.0-dev.4](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.3...v4.5.0-dev.4) (2026-12-21)
+
+### Features
+
+* **labels:** `ha_label_contrast` writes labels in black or white like Home Assistant's history graph ([e51e6af](https://github.com/tvcsantos/echarts-card/commit/e51e6af1d82f3a6fa755522f3a6e7c670e0575cc)), closes [RomRider/apexcharts-card#1410](https://github.com/RomRider/apexcharts-card/issues/1410)
+
+### Bug Fixes
+
+* **compare:** previous periods fade with any colour, theme colours included ([c71d5a1](https://github.com/tvcsantos/echarts-card/commit/c71d5a1568b0fd8ca7a10ad0f20e1de64f137e6f)), closes [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411)
+
+### Chores
+
+* merge upstream apexcharts-card 3.3.0-dev.2, ported to ECharts ([1c222e4](https://github.com/tvcsantos/echarts-card/commit/1c222e4e2bba3cc455acf9ffc03df758031c8ecb)), closes [RomRider/apexcharts-card#1410](https://github.com/RomRider/apexcharts-card/issues/1410) [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411) [RomRider/apexcharts-card#1411](https://github.com/RomRider/apexcharts-card/issues/1411)
+
 ## [4.5.0-dev.3](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.2...v4.5.0-dev.3) (2026-12-21)
 
 ### Features
