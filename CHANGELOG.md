@@ -1,3 +1,16 @@
+## [4.5.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v4.5.0-dev.1...v4.5.0-dev.2) (2026-12-21)
+
+### Features
+
+* **now:** `echarts_config` for the now marker ([8c96042](https://github.com/tvcsantos/echarts-card/commit/8c96042f62aedaadb70d9e571d056556b6d8084d)), closes [#7](https://github.com/tvcsantos/echarts-card/issues/7)
+
+  The now marker takes an `echarts_config` of its own: put its label on the other side of the line with `markLine: { label: { position: insideEndBottom } }`, or change its line. See [With `echarts_config`](https://tiago.santos.com.pt/echarts-card/stable/config/now/#with-echarts_config).
+
+
+### Chores
+
+* **deps:** bump actions/setup-python from 6 to 7 ([#10](https://github.com/tvcsantos/echarts-card/pull/10)) ([a2151ec](https://github.com/tvcsantos/echarts-card/commit/a2151ec732910d2ff2b9ecc6ef7128d41b4996ef))
+
 ## [4.5.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v4.4.0...v4.5.0-dev.1) (2026-12-20)
 
 ### Features
