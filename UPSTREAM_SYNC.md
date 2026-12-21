@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.3.0-dev.1 | `29687bc` |
+| dev | 3.3.0-dev.2 | `bdbfe66` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 29687bc..upstream/dev
+git log --oneline bdbfe66..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,45 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-21: 3.3.0-dev.2
+
+- Upstream range: `29687bc` (3.3.0-dev.1) to `bdbfe66` (3.3.0-dev.2), on upstream's dev: #1410 and #1411.
+- Fork: `20d90ed` (#1410), `67270da` (#1411), and the merge record.
+
+#### Ported
+
+- `ha_label_contrast: true` writes the labels drawn on a colour in black or white as Home Assistant's history graph
+  does: on the bars of a timeline, and the labels of `now`, `extremas` and `chart_stats` (#1410).
+- The previous periods of a series fade from its opacity whatever its colour, theme colours included, and are a bit
+  stronger. The sample of a line in the tooltip fades like the line (#1411).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **Fainter transparent colours for the previous periods (#1411).** ApexCharts drew a transparent colour without the
+  opacity of its series, so upstream made the colour itself fainter. ECharts draws a line, an area and a column with
+  their opacity, whatever the colour.
+- **The gradient of `fill.type: gradient` in `apex_config` (#1411).** ApexCharts' gradients didn't follow the opacity
+  of the previous periods. The fork's fills follow it.
+
+#### Adapted
+
+- **The labels (#1410):** in the fork's ECharts labels. The data labels of the series follow `ha_label_contrast` too:
+  the card colours them itself, where ApexCharts did upstream.
+- **The opacities of a series' own options (#1411):** upstream fades those of `apex_config`. The fork fades those of
+  the `lineStyle`, `areaStyle` and `itemStyle` of the series' `echarts_config`, which its previous periods inherit.
+- **The card's tests of #1410:** upstream reads ApexCharts' annotations. The fork tests the timeline through the card,
+  and the other labels through the chart's options.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commit (`bdbfe66`).**
 
 ---
 
