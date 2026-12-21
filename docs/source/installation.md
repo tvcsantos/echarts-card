@@ -49,7 +49,7 @@ If you configure your dashboards in YAML, add a reference to `echarts-card.js` i
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /local/echarts-card.js?v=4.5.0
+    - url: /local/echarts-card.js?v=4.6.0
       type: module
 ```
 
