@@ -4,8 +4,6 @@
 
 * **card:** `type: custom:echarts-card` no longer works: a card that still uses it shows an error, or another card that has the same name. Use `type: custom:echarts-ha-card`, the card's type since 4.6.0.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-
 ### Features
 
 * **card:** remove `custom:echarts-card`, the card is `custom:echarts-ha-card` ([551116d](https://github.com/tvcsantos/echarts-card/commit/551116df8fe4ea9749590ccd5ef0259a328c9ce2))
@@ -706,8 +704,6 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 `echarts-card.js`. `apex_config` is no longer supported (the card shows an
 error) and is replaced by `echarts_config` with ECharts options.
 `apexcharts_card_templates` must be renamed to `echarts_card_templates`.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ### Features
 
