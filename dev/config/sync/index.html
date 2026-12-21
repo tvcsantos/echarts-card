@@ -2049,7 +2049,7 @@
 <ul>
 <li>hovering one card shows the same time on the others: their crosshair, highlighted points and tooltip</li>
 <li>picking a <a href="../range-selector/"><code>range_selector</code></a> preset or moving with its arrows does the same on the others</li>
-<li>zooming or zooming back out on one chart does the same on the others</li>
+<li>zooming, panning or zooming back out on one chart does the same on the others</li>
 </ul>
 <table>
 <thead>
@@ -2141,7 +2141,7 @@
 </span></code></pre></div>
 <ul>
 <li>A range bar needs a <code>sync</code> <code>group</code>, and can't <code>follow</code> it.</li>
-<li>Every chart of its group shares its zoom, also the ones that <code>follow</code> it: zooming one or resetting its zoom does the same on the others.</li>
+<li>Every chart of its group shares its zoom, also the ones that <code>follow</code> it: zooming, panning or resetting the zoom of one does the same on the others.</li>
 <li>Its presets only set the period: their <code>config</code> takes <code>graph_span</code> and <code>span</code>, nothing else. What a period looks like on each chart goes in that chart's own preset of the same <code>name</code>.</li>
 <li>The sampling of its <a href="../range-selector/#calendar">calendar</a> pop-up shows even though the bar has no series (unless the calendar sets <code>sampling: false</code>). It applies to the series of the cards it drives.</li>
 <li>It shows its <code>header</code> <code>title</code> if it has one, takes one row in a sections view (two with a title), and <a href="../main/#main-show-options"><code>show: { background: false }</code></a> blends it into the dashboard.</li>
@@ -2150,7 +2150,15 @@
 <ul>
 <li>Without <code>follow</code>, a <code>range_selector</code> preset is only picked on the cards that have a preset with the same <code>name</code>, and the arrows move each card that has <code>navigation</code> by its own steps. A card without <code>navigation</code> stays on the period of its preset. The periods picked in the <a href="../range-selector/#comparing">compare control</a> apply to these cards too, even without a <code>compare</code> control of their own.</li>
 <li>Zooming needs <a href="../main/"><code>zoom</code></a>, on by default with the <code>modern</code> layout. A card without it doesn't zoom itself, but follows the zoom of the others. Cards with a <a href="../brush/">brush</a> don't share the zoom of their brush, nor follow the zoom of the others; neither do timelines, pies, donuts and radialBars, which don't zoom.</li>
-<li>Only the card's own <code>zoom</code> is shared. ECharts' zoom controls added with <a href="../../advanced/echarts-config/"><code>echarts_config</code></a> (a <code>dataZoom</code> slider, the <code>toolbox</code> buttons) only zoom their own card.</li>
+<li>ECharts' zoom controls added with <a href="../../advanced/echarts-config/"><code>echarts_config</code></a> (a <code>dataZoom</code> slider, the <code>toolbox</code> buttons) are shared like the card's own <code>zoom</code>. For example, a slider under the chart that moves the window of the whole group:</li>
+</ul>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">sync</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">energy</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">echarts_config</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">dataZoom</span><span class="p">:</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slider</span>
+</span></code></pre></div>
+<ul>
 <li>Showing another period, with a preset, the arrows or the <a href="../energy-date/">energy date picker</a>, resets the zoom of every chart of the group, also of those that stay on their own period. A comparison keeps it.</li>
 </ul>
 
