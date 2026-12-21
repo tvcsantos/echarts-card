@@ -105,7 +105,7 @@ describe('a period of whole days over a clock change', () => {
     const period = { start: paris(from), end: paris(to) };
     const { step, builtIn } = calendarPreset(calendar, period, TZ);
     const now = rangeNow(period.end, step as NonNullable<typeof step>, shift, TZ);
-    return presetWindow({ type: 'custom:echarts-card', series: [], graph_span: builtIn?.graph_span }, now, TZ);
+    return presetWindow({ type: 'custom:echarts-ha-card', series: [], graph_span: builtIn?.graph_span }, now, TZ);
   };
 
   it('moves by whole days, 23 or 25 hours long', () => {
@@ -129,7 +129,7 @@ describe('a period of whole days over a clock change', () => {
 describe('presetWindow', () => {
   const now = paris('2026-12-12 15:30');
   const config = (extra: Partial<ChartCardExternalConfig>): ChartCardExternalConfig => ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     series: [],
     ...extra,
   });
@@ -182,7 +182,7 @@ describe('samplingOptions', () => {
 
 describe('autoSampling', () => {
   const card = (series: ChartCardExternalConfig['series']): ChartCardExternalConfig => ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     series,
   });
 

@@ -3,7 +3,7 @@ import { ChartCardExternalConfig } from '../types/types-config';
 import { onlyHeaderChanged } from './header-change';
 
 const config = (extra: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
-  type: 'custom:echarts-card',
+  type: 'custom:echarts-ha-card',
   series: [{ entity: 'sensor.a', color: 'red' }],
   ...extra,
 });

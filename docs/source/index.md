@@ -23,7 +23,7 @@ It is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card)
 2. Add it to a dashboard, from the card picker or in YAML:
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     series:
       - entity: sensor.temperature
     ```

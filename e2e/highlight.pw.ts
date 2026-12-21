@@ -20,7 +20,7 @@ async function mountColumns(page: Page, stroke_width?: number) {
 /** The picture of column `j`, with and without the pointer over it: its color, and how many pixels are colored */
 async function hoverColumn(page: Page, j: number) {
   const { box, middle } = await page.evaluate((j) => {
-    const card = document.querySelector('echarts-card') as any;
+    const card = document.querySelector('echarts-ha-card') as any;
     const chart = card._chart;
     // ECharts' layout of the column, in the chart's pixels
     const layout = chart.getModel().getSeriesByIndex(0).getData().getItemLayout(j);
@@ -59,14 +59,14 @@ async function hoverColumn(page: Page, j: number) {
   // Only the column is looked at, not the tooltip over it
   const hideTooltip = () =>
     page.evaluate(() => {
-      const graph = (document.querySelector('echarts-card') as any).shadowRoot.querySelector('#graph') as HTMLElement;
+      const graph = (document.querySelector('echarts-ha-card') as any).shadowRoot.querySelector('#graph') as HTMLElement;
       graph.querySelectorAll<HTMLElement>(':scope > div > div').forEach((e) => (e.style.visibility = 'hidden'));
     });
   // The tooltip shows, then ECharts' highlight has faded in
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const graph = (document.querySelector('echarts-card') as any).shadowRoot.querySelector('#graph') as HTMLElement;
+        const graph = (document.querySelector('echarts-ha-card') as any).shadowRoot.querySelector('#graph') as HTMLElement;
         return [...graph.querySelectorAll<HTMLElement>(':scope > div > div')].some((e) => getComputedStyle(e).display !== 'none' && e.textContent!.trim());
       }),
     )

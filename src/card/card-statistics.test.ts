@@ -12,7 +12,7 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 const events: Record<string, () => void> = {};
@@ -39,7 +39,7 @@ function cardWith(...series: Record<string, unknown>[]) {
   const c = new Card();
   c._initialLoad = vi.fn();
   Object.defineProperty(c, 'isConnected', { value: true });
-  c.setConfig({ type: 'custom:echarts-card', series });
+  c.setConfig({ type: 'custom:echarts-ha-card', series });
   c._dataLoaded = true;
   c._updateSoon = vi.fn();
   c.hass = hassWith('1');
@@ -95,7 +95,7 @@ describe('a series with statistics', () => {
 
   it('follows update_interval instead, which asks for them again each time', () => {
     const { c, updates } = cardWith(STATISTICS);
-    c.setConfig({ type: 'custom:echarts-card', update_interval: '1min', series: [STATISTICS] });
+    c.setConfig({ type: 'custom:echarts-ha-card', update_interval: '1min', series: [STATISTICS] });
     c._newStatistics(true);
     expect(updates).not.toHaveBeenCalled();
     const told = vi.spyOn(c._graphs[0], 'newStatistics');

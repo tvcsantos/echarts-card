@@ -27,7 +27,7 @@ describe('getEntitySuggestion', () => {
     );
     for (const id of [...ids, 'sensor.status', 'sensor.washer']) {
       expect(getEntitySuggestion(hass, id)).toEqual({
-        config: { type: 'custom:echarts-card', chart_type: 'timeline', graph_span: '24h', series: [{ entity: id, show: { datalabels: true } }] },
+        config: { type: 'custom:echarts-ha-card', chart_type: 'timeline', graph_span: '24h', series: [{ entity: id, show: { datalabels: true } }] },
       });
     }
   });
@@ -38,7 +38,7 @@ describe('getEntitySuggestion', () => {
       {
         label: 'Temperature',
         config: {
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           graph_span: '24h',
           series: [
             { entity: 'climate.living', attribute: 'current_temperature', name: 'Current' },
@@ -49,7 +49,7 @@ describe('getEntitySuggestion', () => {
       {
         label: 'Activity',
         config: {
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           chart_type: 'timeline',
           graph_span: '24h',
           series: [{ entity: 'climate.living', attribute: 'hvac_action', show: { datalabels: true } }],
@@ -89,11 +89,11 @@ describe('getEntitySuggestion', () => {
       expect(getEntitySuggestion(hass, 'sensor.energy')).toEqual([
         {
           label: 'Last 7 days',
-          config: { type: 'custom:echarts-card', graph_span: '7d', span: { end: 'day' }, series },
+          config: { type: 'custom:echarts-ha-card', graph_span: '7d', span: { end: 'day' }, series },
         },
         {
           label: 'Last 30 days',
-          config: { type: 'custom:echarts-card', graph_span: '30d', span: { end: 'day' }, series },
+          config: { type: 'custom:echarts-ha-card', graph_span: '30d', span: { end: 'day' }, series },
         },
       ]);
     }
@@ -105,7 +105,7 @@ describe('getEntitySuggestion', () => {
       {
         label: 'Last 24 hours',
         config: {
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           graph_span: '24h',
           series: [{ entity: 'sensor.temp', statistics: { type: 'mean', period: 'hour' } }],
         },
@@ -113,7 +113,7 @@ describe('getEntitySuggestion', () => {
       {
         label: 'Last 7 days',
         config: {
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           graph_span: '7d',
           span: { end: 'day' },
           series: [{ entity: 'sensor.temp', statistics: { type: 'mean', period: 'day' } }],
@@ -133,7 +133,7 @@ describe('getEntitySuggestion', () => {
     for (const id of ['sensor.no_stats', 'counter.visits', 'input_number.target', 'number.volume', 'sensor.random']) {
       expect(getEntitySuggestion(hass, id)).toEqual({
         config: {
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           graph_span: '24h',
           series: [{ entity: id, group_by: { func: 'avg' } }],
         },

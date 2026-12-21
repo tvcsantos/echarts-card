@@ -6,7 +6,7 @@ import exportedTypeSuite from './types-config-ti';
 describe('action config check', () => {
   const check = (tap_action: unknown) => () =>
     createCheckers(exportedTypeSuite).ChartCardExternalConfig.strictCheck({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       series: [{ entity: 'sensor.a', header_actions: { tap_action } }],
       header: { title_actions: { tap_action } },
     });

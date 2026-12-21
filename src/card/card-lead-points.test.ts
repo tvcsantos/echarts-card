@@ -12,7 +12,7 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
   GraphEntry = (await import('../data/graphEntry')).default;
 });
 
@@ -25,7 +25,7 @@ const END = START + 4 * HOUR;
 function cardWithStatistics() {
   const c = new Card();
   c.setConfig({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     experimental: { color_threshold: true },
     series: [
       {

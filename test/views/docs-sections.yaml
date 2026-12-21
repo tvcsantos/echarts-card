@@ -7,17 +7,17 @@ sections:
     cards:
       - type: heading
         heading: Living room
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         grid_options: { columns: 6 }
         header: { show: true, title: Humidity, show_states: true }
         series:
           - { entity: sensor.humidity, name: Humidity, color: '#039be5', type: area, data_generator: !include shared/humidity.yaml }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         grid_options: { columns: 6, rows: 3 }
         header: { show: true, title: Temperature, show_states: true }
         series:
           - { entity: sensor.temperature, name: Temperature, data_generator: !include shared/temperature.yaml }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         grid_options: { columns: 6, rows: 3 }
         graph_span: 6h
         header: { show: true, title: Office, show_states: true }

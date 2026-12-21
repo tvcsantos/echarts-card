@@ -112,7 +112,7 @@ test.describe('range pieces in the column of the states', () => {
       await mountCard(cardPage, caseConfig(c), CONTAINERS[c.container]);
       const l = await measure(cardPage);
       const at = await cardPage.evaluate(() => {
-        const root = (document.querySelector('echarts-card') as any).shadowRoot as ShadowRoot;
+        const root = (document.querySelector('echarts-ha-card') as any).shadowRoot as ShadowRoot;
         if (!root.querySelector('.wrapper.states-left, .wrapper.states-right')) return undefined;
         const box = (sel: string) => root.querySelector(sel)!.getBoundingClientRect();
         // The first and last states (a table: its rows)

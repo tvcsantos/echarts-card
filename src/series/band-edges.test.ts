@@ -188,7 +188,7 @@ describe('edgeSeriesIndex', () => {
 
 describe('bandEdgesConfigError', () => {
   const config = (band: Record<string, unknown>, more: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     series: [
       { entity: 'sensor.temperature', id: 'temperature' },
       { entity: 'switch.heater', type: 'rangeArea', range: { low: { entity: 'sensor.floor' }, high: 'temperature' }, ...band },
@@ -330,7 +330,7 @@ describe('top and bottom edges', () => {
   });
 
   const config = (range: Record<string, unknown>, more: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     series: [
       { entity: 'sensor.temperature', id: 'temperature', curve: 'stepline' },
       { entity: 'switch.heater', type: 'rangeArea', range },

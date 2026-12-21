@@ -7,7 +7,7 @@ cards:
     cards:
       # #811: hourly prices, one point at the start of each hour, value = the hour. The column for 14 should
       # cover 14:00-15:00, and "now" should sit inside the column of the current hour.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         span: { start: day }
         now: { show: true, label: Now }
@@ -21,7 +21,7 @@ cards:
               const d = moment().startOf('day');
               for (let h = 0; h < 24; h++) { res.push([d.valueOf(), h]); d.add(1, 'hour'); }
               return res;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         span: { start: day }
         now: { show: true, label: Now }
@@ -36,7 +36,7 @@ cards:
               const d = moment().startOf('day');
               for (let h = 0; h < 24; h++) { res.push([d.valueOf(), h]); d.add(1, 'hour'); }
               return res;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         span: { start: day }
         now: { show: true, label: Now }
@@ -51,7 +51,7 @@ cards:
               const d = moment().startOf('day');
               for (let h = 0; h < 24; h++) { res.push([d.valueOf(), h]); d.add(1, 'hour'); }
               return res;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         span: { end: day }
         now: { show: true, label: Now }
@@ -67,7 +67,7 @@ cards:
               while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
               return res;
       # #870: monthly diff of a growing counter, span end: month, graph_span 1y. Each column = days in month.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1y
         span: { end: month }
         header: { show: true, title: '#870 1month diff, span end: month: days per month' }
@@ -83,7 +83,7 @@ cards:
               while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), n++]); d.add(1, 'day'); }
               return res;
       # group_by.align: middle draws each bucket over its own period (#811).
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         span: { start: day }
         now: { show: true, label: Now }
@@ -98,7 +98,7 @@ cards:
               const d = moment().startOf('day');
               for (let h = 0; h < 24; h++) { res.push([d.valueOf(), h]); d.add(1, 'hour'); }
               return res;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         span: { end: day }
         now: { show: true, label: Now }
@@ -113,7 +113,7 @@ cards:
               const d = moment(start).subtract(1, 'day').startOf('day').add(12, 'hours');
               while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
               return res;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1y
         span: { end: month }
         header: { show: true, title: '1month diff, align: middle: each column inside its month' }

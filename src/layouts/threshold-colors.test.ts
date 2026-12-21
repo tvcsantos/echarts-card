@@ -22,7 +22,7 @@ function build(serie: Partial<ChartCardSeriesConfig>, chart_type?: string, value
     show: seriesShowWithDefaults(undefined),
   } as unknown as ChartCardSeriesConfig;
   const config = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '4h',
     chart_type,
     series: [full],

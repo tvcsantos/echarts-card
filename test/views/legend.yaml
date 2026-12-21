@@ -5,7 +5,7 @@ cards:
     cards:
       # #828: a forecast from 2h ago to 2h from now, one point every 15 min, value = minutes from now / 15
       # (-8 … 8). The series ends at 8; just before now is ≤ 0, just after now is ≥ 0.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 4h
         span: { offset: +2h }
         header: { show: true, title: 'legend_value: true / before_now / after_now / raw', show_states: true }
@@ -36,7 +36,7 @@ cards:
             name: raw (= header)
             show: { legend_value: raw, in_header: raw, in_chart: false }
       # Pie: raw shows the entity's state, after_now falls back to the last value
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: donut
         header: { show: true, title: 'donut: raw / after_now (falls back)', show_states: true }
         series:

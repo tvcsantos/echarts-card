@@ -1,7 +1,7 @@
 title: Range calendar
 path: range-calendar
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'buttons + calendar (default ranges), synced' }
     sync: { group: calendar }
     range_selector:
@@ -11,13 +11,13 @@ cards:
       - entity: sensor.random0_100
         type: column
         group_by: { func: avg, duration: 1h }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'follower (sync.follow)' }
     sync: { group: calendar, follow: true }
     series:
       - entity: sensor.random0_100
         group_by: { func: max, duration: 1h }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'dropdown, calendar with its own config and ranges' }
     range_selector:
       type: dropdown
@@ -41,7 +41,7 @@ cards:
       - entity: sensor.random0_100
         type: column
         group_by: { func: avg, duration: 1h }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'calendar alone, no sampling' }
     range_selector:
       navigation: true

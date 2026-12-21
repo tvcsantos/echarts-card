@@ -26,7 +26,7 @@ Some examples:
 * Scale a sensor:
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     series:
       - entity: sensor.bandwidth
         transform: "return x / 1024;"
@@ -35,7 +35,7 @@ Some examples:
 * Read an attribute through `entity`:
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     series:
       - entity: climate.living_room
         transform: "return entity.attributes.current_temperature;"

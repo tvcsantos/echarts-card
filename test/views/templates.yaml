@@ -5,7 +5,7 @@ cards:
     entities:
       - input_boolean.test_boolean
   # echarts_config values read from the toggle: the code runs again and the chart is drawn anew when it changes
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: echarts_config values (rebuilt) }
     graph_span: 6h
     series:
@@ -21,7 +21,7 @@ cards:
         showSymbol: "[[[ return states['input_boolean.test_boolean'].state === 'on'; ]]]"
         symbolSize: 5
   # A function that reads the toggle each time ECharts calls it: the chart is only drawn again
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: echarts_config function (redrawn) }
     graph_span: 6h
     series:
@@ -35,7 +35,7 @@ cards:
               return (v) => states['input_boolean.test_boolean'].state === 'on' ? `${v.toFixed(0)} %` : v.toFixed(1);
             ]]]
   # The card's own options: y-axis max, a color threshold and the now marker follow the toggle
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: card options }
     # 3 hours into the future: the now marker is in the chart
     graph_span: 6h
@@ -56,7 +56,7 @@ cards:
           - value: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 50 : min; ]]]"
             color: orange
   # Code in any option: the card reads its config again when the toggle changes
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header:
       show: true
       title: "[[[ return 'Any option: ' + (states['input_boolean.test_boolean'].state === 'on' ? '1h, red, thin' : '6h, blue, thick'); ]]]"
@@ -69,13 +69,13 @@ cards:
           func: avg
           duration: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1min' : '10min'; ]]]"
   # The entity itself from code: the toggle switches the series between two sensors
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Entity from code, show_states: true }
     graph_span: 1h
     series:
       - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"
   # Code in a y-axis' echarts_config, with two y-axes
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: y-axis splitNumber from code }
     graph_span: 1h
     yaxis:
@@ -90,14 +90,14 @@ cards:
       - entity: sensor.random_0_1000
         yaxis_id: big
   # variables: the template's code reads each card's values; `value` is code reading `entity`; `this` is the card
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: variables_test
     variables:
       label: Random
       entity: sensor.random0_100
       on_color: orange
       value: "[[[ return Number(states[variables.entity].state).toFixed(1); ]]]"
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: variables_test
     variables:
       label: Big random

@@ -18,8 +18,8 @@ describe('header.states_align', () => {
 
   it('is a valid option, with only these values', () => {
     const check = createCheckers(exportedTypeSuite).ChartCardExternalConfig;
-    expect(() => check.strictCheck({ type: 'custom:echarts-card', series: [], header: { states_align: 'axis' } })).not.toThrow();
-    expect(() => check.strictCheck({ type: 'custom:echarts-card', series: [], header: { states_align: 'left' } })).toThrow();
+    expect(() => check.strictCheck({ type: 'custom:echarts-ha-card', series: [], header: { states_align: 'axis' } })).not.toThrow();
+    expect(() => check.strictCheck({ type: 'custom:echarts-ha-card', series: [], header: { states_align: 'left' } })).toThrow();
   });
 });
 
@@ -83,7 +83,7 @@ describe('header.mode: table', () => {
 describe('header position, size and mode options', () => {
   const check = createCheckers(exportedTypeSuite).ChartCardExternalConfig;
   const valid = (header: unknown) => () =>
-    check.strictCheck({ type: 'custom:echarts-card', series: [], header });
+    check.strictCheck({ type: 'custom:echarts-ha-card', series: [], header });
 
   it('accept only their values', () => {
     expect(valid({ position: 'right', size: 'large', mode: 'table' })).not.toThrow();

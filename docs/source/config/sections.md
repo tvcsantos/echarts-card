@@ -7,7 +7,7 @@ With `section_mode: false`, the card keeps the height of its content instead.
 A `height` (eg. `360` or `20vh`, not a percentage) does it too, unless you set `grid_options.rows` or `section_mode` yourself: the chart can't both keep that height and fill a cell. With a `height` set by code, add `grid_options.rows: auto`: Home Assistant can ask for the card's size before the code has run.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 grid_options:
   rows: 4 # default is 6
   columns: 6 # default is 12

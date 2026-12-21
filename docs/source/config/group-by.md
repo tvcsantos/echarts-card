@@ -3,7 +3,7 @@
 `group_by` cuts the history of a series into buckets of the same `duration` and shows one value per bucket. Hourly averages of a temperature:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 24h
 series:
   - entity: sensor.outside_temperature
@@ -15,7 +15,7 @@ series:
 The energy used each day, from a meter that goes back to 0 every day:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 span:
   end: day

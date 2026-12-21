@@ -5,7 +5,7 @@ Any option of the card except `type` and `config_templates` can be JavaScript co
 :warning: There is no safeguard around this code, so use it at your own risk.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: "[[[ return states['input_select.chart_span'].state; ]]]"
 header:
   show: true
@@ -55,7 +55,7 @@ echarts_card_templates:
 In the card:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 config_templates: power
 variables:
   room: kitchen

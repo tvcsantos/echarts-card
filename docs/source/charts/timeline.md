@@ -5,7 +5,7 @@ With `chart_type: timeline`, each series is a row, and each state is a bar that 
 ![Timeline](../images/timeline.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 chart_type: timeline
 graph_span: 24h
 header:
@@ -57,7 +57,7 @@ A [`data_generator`](../advanced/data-generator.md) gives a row its states inste
 ![Timeline with a data_generator](../images/timeline_generator.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 chart_type: timeline
 graph_span: 24h
 span:

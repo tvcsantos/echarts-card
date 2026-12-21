@@ -13,7 +13,7 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 const NOW = Date.UTC(2026, 5, 15, 12);
@@ -31,7 +31,7 @@ const hassWith = (state: string) => ({
 const card = (config: Record<string, unknown> = {}) => {
   const c = new Card();
   c._initialLoad = vi.fn();
-  c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }], ...config });
+  c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }], ...config });
   c.hass = hassWith('1');
   return c;
 };
@@ -178,7 +178,7 @@ describe('a series that is no longer shown', () => {
     const c = card({ series: [{ entity: 'sensor.a' }, { entity: 'sensor.a', attribute: 'power' }] });
     c._graphs.forEach((graph: any) => (graph.loaded = true));
     const [kept, replaced] = closed(c);
-    c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a', color: 'red' }] });
+    c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', color: 'red' }] });
     expect(kept).not.toHaveBeenCalled();
     expect(replaced).toHaveBeenCalled();
   });
@@ -186,10 +186,10 @@ describe('a series that is no longer shown', () => {
   it('or when a config with a mistake replaces it', () => {
     const c = card();
     const [close] = closed(c);
-    expect(() => c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }], graph_span: 'x' })).toThrow();
+    expect(() => c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }], graph_span: 'x' })).toThrow();
     expect(c._graphs.length).toBe(1);
     const mistake = { series: [{ entity: 'sensor.a', attribute: 'power', color_threshold: [{ value: 'x%', color: 'red' }] }] };
-    expect(() => c.setConfig({ type: 'custom:echarts-card', ...mistake })).toThrow();
+    expect(() => c.setConfig({ type: 'custom:echarts-ha-card', ...mistake })).toThrow();
     expect(close).toHaveBeenCalled();
   });
 });

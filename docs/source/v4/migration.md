@@ -88,7 +88,7 @@ echarts_card_templates:
 and use it in each card:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 config_templates: v3
 series:
   - entity: sensor.temperature

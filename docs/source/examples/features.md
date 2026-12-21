@@ -8,7 +8,7 @@
 
 <!-- example: header-stats -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 24h
 header:
   title: Living room
@@ -28,7 +28,7 @@ With the default [`modern` layout](../config/layouts.md), the header is the lege
 
 <!-- example: toggle-series -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 2d
 header:
   title: Temperatures
@@ -99,7 +99,7 @@ cards:
           echarts_card:
             action: show-series
             chart_id: temperatures
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     chart_id: temperatures
     graph_span: 2d
     header:
@@ -125,7 +125,7 @@ cards:
 
 <!-- example: color-gradient -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 2d
 header:
   title: Living room
@@ -152,7 +152,7 @@ Two thresholds with the same `value` switch from one color to the next at that v
 
 <!-- example: color-breaks -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 2d
 header:
   title: Living room
@@ -182,7 +182,7 @@ The [brush](../config/brush.md) below the chart shows the whole week. Drag or re
 
 <!-- example: brush -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 header:
   title: Living room
@@ -203,7 +203,7 @@ Prices for today and tomorrow: with `selection_position: after_now`, the brush s
 
 <!-- example: brush_now -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 2d
 span:
   start: day

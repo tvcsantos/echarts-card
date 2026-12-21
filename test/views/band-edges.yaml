@@ -6,7 +6,7 @@ cards:
   - type: vertical-stack
     cards:
       # The gap between the room and the setpoint, only while heating; header shows Heating/Idle
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Gap to the setpoint while heating', show_states: true }
         graph_span: 24h
         series:
@@ -31,7 +31,7 @@ cards:
               idle: { value: 0, label: Idle }
             range: { low: temperature, high: setpoint }
       # The same, the band's curve set to stepline: the setpoint edge matches, the room edge doesn't
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Band curve stepline', show_states: true }
         graph_span: 24h
         series:
@@ -40,7 +40,7 @@ cards:
           - <<: *heater
             curve: stepline
       # Low edge an entity (bedroom), high edge a series: band always drawn? No, masked by the heater
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Entity edge + series edge', show_states: true }
         graph_span: 24h
         series:
@@ -51,7 +51,7 @@ cards:
           - <<: *heater
             range: { low: { entity: sensor.bedroom_temperature }, high: temperature }
       # A band of a number, not states: drawn all along
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Numeric series: no mask', show_states: true }
         graph_span: 24h
         series:
@@ -67,7 +67,7 @@ cards:
   - type: vertical-stack
     cards:
       # Both followed lines inverted: the band follows them as drawn
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed series inverted', show_states: true }
         graph_span: 24h
         series:
@@ -75,7 +75,7 @@ cards:
           - { <<: *setpoint, invert: true }
           - *heater
       # Yesterday's room temperature: the band between it and today's, while heating today
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed series with offset -1d', show_states: true }
         graph_span: 12h
         series:
@@ -88,7 +88,7 @@ cards:
           - <<: *heater
             range: { low: yesterday, high: temperature }
       # The followed series grouped (30 min avg): the band follows the grouped line
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed series grouped 30min', show_states: true }
         graph_span: 12h
         series:
@@ -97,7 +97,7 @@ cards:
           - *setpoint
           - *heater
       # The heater grouped (max over 1h): on for a whole hour when it heated in it
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Heater group_by max 1h', show_states: true }
         graph_span: 12h
         series:
@@ -108,7 +108,7 @@ cards:
   - type: vertical-stack
     cards:
       # The followed lines not drawn: the band still follows them, the axis keeps its range
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed series not in the chart', show_states: true }
         graph_span: 24h
         series:
@@ -116,7 +116,7 @@ cards:
           - { <<: *setpoint, show: { in_chart: false } }
           - *heater
       # Card yaxis: the heater's 0/1 must not pull the axis down to 0, nor label it Heating/Idle
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Card yaxis, forceNiceScale', show_states: true }
         graph_span: 24h
         yaxis: [{ force_nice_scale: true }]
@@ -125,7 +125,7 @@ cards:
           - *setpoint
           - *heater
       # Two y-axes: band and its lines on `temp`, the window on `state`
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Two y-axes', show_states: true }
         graph_span: 24h
         yaxis:
@@ -140,7 +140,7 @@ cards:
             yaxis_id: state
             curve: stepline
       # color_threshold on the band: coloured by where it is drawn (the temperatures)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Band with color_threshold', show_states: true }
         graph_span: 24h
         series:
@@ -154,7 +154,7 @@ cards:
   - type: vertical-stack
     cards:
       # The followed series is compared with yesterday: its copy shares its id, the band follows today's
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed series compared -1d', show_states: true }
         graph_span: 12h
         series:
@@ -162,7 +162,7 @@ cards:
           - *setpoint
           - *heater
       # In the brush too, and ECharts' own tooltip
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "Brush + ECharts' own tooltip", show_states: true }
         graph_span: 2d
         brush: { selection_span: 12h }
@@ -172,7 +172,7 @@ cards:
           - { <<: *setpoint, show: { in_brush: true } }
           - { <<: *heater, show: { in_brush: true } }
       # A followed series from a data_generator ({x, y} points): a flat line at 19.5
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Followed data_generator {x, y}', show_states: true }
         graph_span: 24h
         series:
@@ -185,24 +185,24 @@ cards:
           - <<: *heater
             range: { low: flat, high: temperature }
       # Config errors: each card shows its error
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: unknown id' }
         series:
           - *temperature
           - { <<: *heater, range: { low: nope, high: temperature } }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: follows a column' }
         series:
           - { <<: *temperature, type: column }
           - *setpoint
           - *heater
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: invert on the band' }
         series:
           - *temperature
           - *setpoint
           - { <<: *heater, invert: true }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: another y-axis' }
         yaxis: [{ id: a }, { id: b, opposite: true }]
         series:
@@ -212,19 +212,19 @@ cards:
   # Review fixes: what is refused, offsets, steps, bands of their own
   - type: vertical-stack
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: compare on the band' }
         series:
           - *temperature
           - *setpoint
           - { <<: *heater, compare: -1d }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: offset of the band only' }
         series:
           - *temperature
           - *setpoint
           - { <<: *heater, offset: -1d }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: 2 echarts_config axes' }
         echarts_config: { yAxis: [{}, { position: right }] }
         series:
@@ -232,7 +232,7 @@ cards:
           - *setpoint
           - *heater
       # The same offset on all the series: the band follows yesterday's lines with yesterday's heating
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'all_series_config offset -1d', show_states: true }
         graph_span: 12h
         all_series_config: { offset: -1d }
@@ -241,7 +241,7 @@ cards:
           - *setpoint
           - *heater
       # The room grouped by 1h: the band still steps where the setpoint (stepline) does, not across the hour
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Steps of a stepline edge, room 1h', show_states: true }
         graph_span: 24h
         series:
@@ -249,7 +249,7 @@ cards:
           - *setpoint
           - *heater
       # A band of states between two entities: its own, drawn all along (heating or idle)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Band of its own, of states: all along', show_states: true }
         graph_span: 24h
         series:
@@ -258,7 +258,7 @@ cards:
   - type: vertical-stack
     cards:
       # The heater up to the room temperature, the window open from the top down to it. No yaxis: the card sets it
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Up to / down to, default axis', show_states: true }
         graph_span: 24h
         series:
@@ -272,14 +272,14 @@ cards:
             opacity: 0.4
             range: { low: temperature, high: top }
       # The whole height while the window is open
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Full height while open', show_states: true }
         graph_span: 24h
         series:
           - *temperature
           - { <<: *window, range: { low: bottom, high: top } }
       # Card yaxis min 15 (fixed), reversed: top is now the min
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'yaxis min 15, reversed', show_states: true }
         graph_span: 24h
         yaxis: [{ min: 15, echarts_config: { inverse: true } }]
@@ -287,7 +287,7 @@ cards:
           - *temperature
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
       # echarts_config.yAxis with a min and no card yaxis: kept
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'echarts_config yAxis min 10, splitNumber 4', show_states: true }
         graph_span: 24h
         echarts_config: { yAxis: { min: 10, splitNumber: 4 } }
@@ -295,7 +295,7 @@ cards:
           - *temperature
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
       # echarts_config.yAxis, a list of one: its max kept
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'echarts_config yAxis [max 25]', show_states: true }
         graph_span: 24h
         echarts_config: { yAxis: [{ max: 25 }] }
@@ -303,7 +303,7 @@ cards:
           - *temperature
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
       # echarts_config.yAxis show false: still hidden
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'echarts_config yAxis show false', show_states: true }
         graph_span: 24h
         echarts_config: { yAxis: { show: false } }
@@ -313,14 +313,14 @@ cards:
   - type: vertical-stack
     cards:
       # Inverted room: negative values, the band from the bottom up to the drawn line
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Inverted room, up to it', show_states: true }
         graph_span: 24h
         series:
           - { <<: *temperature, invert: true }
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
       # Two y-axes: the heater up to the room on the left, the window from the bedroom up to the top on the right one
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Two y-axes with sides', show_states: true }
         graph_span: 24h
         yaxis:
@@ -335,7 +335,7 @@ cards:
             yaxis_id: other
           - { <<: *window, yaxis_id: other, range: { low: bedroom, high: top } }
       # Brush: the sides of the chart above in the brush too
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Sides in the brush', show_states: true }
         graph_span: 2d
         brush: { selection_span: 12h }
@@ -343,7 +343,7 @@ cards:
           - { <<: *temperature, show: { in_brush: true } }
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature }, show: { in_brush: true } }
       # Hide the bedroom from the legend: the axis starts higher, the band from its new bottom
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Legend toggle (classic layout)', show_states: true }
         graph_span: 24h
         layout: classic
@@ -352,7 +352,7 @@ cards:
           - entity: sensor.bedroom_temperature
             name: Bedroom
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: sides with 2 echarts_config axes' }
         echarts_config: { yAxis: [{}, { position: right }] }
         series:
@@ -362,7 +362,7 @@ cards:
     cards:
       # PR #1396: entity edges that change at different times (3h and 2h buckets), stepline: the band holds each
       # edge's value and steps where its line does, not blended between its values
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Entity edges, stepline, 3h + 2h', show_states: true }
         graph_span: 24h
         all_series_config: { curve: stepline }
@@ -380,7 +380,7 @@ cards:
               low: { entity: sensor.bedroom_temperature, group_by: *bed2h }
               high: { entity: sensor.living_room_temperature, group_by: *room3h }
       # The same band along the two lines by id: should look the same
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Same, edges by id', show_states: true }
         graph_span: 24h
         all_series_config: { curve: stepline }

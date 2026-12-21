@@ -7,17 +7,17 @@ sections:
     cards:
       - type: heading
         heading: In sections
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { title: 'minimal' }
         series: !include shared/header_layout_series.yaml
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { show: false }
         series: !include shared/header_layout_series.yaml
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { title: 'states at the bottom, stacked', position: bottom }
@@ -26,17 +26,17 @@ sections:
     cards:
       - type: heading
         heading: Beside the chart, range selector
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { title: 'position: left', position: left }
         series: !include shared/header_layout_series.yaml
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { title: 'position: right, table', position: right, mode: table }
         series: !include shared/header_layout_series.yaml
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header: { title: 'bottom, table + range bottom', position: bottom, mode: table }
@@ -46,13 +46,13 @@ sections:
     cards:
       - type: heading
         heading: Out of sections (section_mode false)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         section_mode: false
         graph_span: 24h
         header: { title: 'compact at the bottom', position: bottom, mode: compact }
         series: !include shared/header_layout_series.yaml
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         section_mode: false
         graph_span: 24h

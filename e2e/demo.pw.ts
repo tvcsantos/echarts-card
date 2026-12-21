@@ -42,7 +42,7 @@ async function openDemo(page: Page, view: string): Promise<string[]> {
 /** The charts of the page that are still empty: loading, without a value, or with a state missing in the header */
 const emptyCharts = (page: Page) =>
   page.evaluate(() => {
-    const cards = [...document.querySelectorAll('echarts-card')] as any[];
+    const cards = [...document.querySelectorAll('echarts-ha-card')] as any[];
     if (!cards.length) return ['no card yet'];
     // Not the bars that only have a range selector
     const charts = cards.filter((card) => !card.shadowRoot.querySelector('ha-card.range-bar'));
@@ -62,7 +62,7 @@ const emptyCharts = (page: Page) =>
 /** The last value that the chart with this title received: its time and the value */
 const lastPoint = (page: Page, title: string) =>
   page.evaluate((title) => {
-    const cards = [...document.querySelectorAll('echarts-card')] as any[];
+    const cards = [...document.querySelectorAll('echarts-ha-card')] as any[];
     const { history } = cards.find((card) => card._config.header?.title === title)._graphs[0];
     return history[history.length - 1] as [number, number];
   }, title);

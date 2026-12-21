@@ -66,7 +66,7 @@ describe('mergeConfigTemplates', () => {
 
   it('applies templates, then the card config, recursively', () => {
     const result = mergeConfigTemplates(lovelace, {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       config_templates: ['child'],
       series: [{ entity: 'sensor.a' }],
       graph_span: '1d',
@@ -86,7 +86,7 @@ describe('mergeConfigTemplates', () => {
     const before = JSON.parse(JSON.stringify(templates));
     const merge = (names: string[], series: object[]) =>
       mergeConfigTemplates({ config: { echarts_card_templates: templates } }, {
-        type: 'custom:echarts-card',
+        type: 'custom:echarts-ha-card',
         config_templates: names,
         series,
       } as any);
@@ -98,7 +98,7 @@ describe('mergeConfigTemplates', () => {
 
   it('reports a missing template', () => {
     expect(() =>
-      mergeConfigTemplates(lovelace, { type: 'custom:echarts-card', config_templates: ['nope'], series: [] }),
+      mergeConfigTemplates(lovelace, { type: 'custom:echarts-ha-card', config_templates: ['nope'], series: [] }),
     ).toThrow("echarts-card template 'nope' is missing from your config!");
   });
 });

@@ -12,12 +12,12 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 function inSection(config: Record<string, unknown>) {
   const c = new Card();
-  c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }], ...config });
+  c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }], ...config });
   c.layout = 'grid';
   return c;
 }

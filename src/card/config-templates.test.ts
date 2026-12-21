@@ -9,7 +9,7 @@ function lovelace(templates: Record<string, any>) {
 }
 
 function card(config: Record<string, any>): ChartCardExternalConfig {
-  return { type: 'custom:echarts-card', series: [{ entity: 'sensor.x' }], ...config } as ChartCardExternalConfig;
+  return { type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.x' }], ...config } as ChartCardExternalConfig;
 }
 
 const TEMPLATES = lovelace({

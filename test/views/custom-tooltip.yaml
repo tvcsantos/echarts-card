@@ -2,7 +2,7 @@
 title: Custom tooltip
 path: custom-tooltip
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'modern_tooltip.custom' }
     graph_span: 6h
     series:

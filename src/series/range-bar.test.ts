@@ -4,7 +4,7 @@ import { ChartCardExternalConfig } from '../types/types-config';
 
 const bar = (extra: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig =>
   ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     sync: { group: 'energy' },
     range_selector: { presets: ['today', 'this_week'] },
     ...extra,

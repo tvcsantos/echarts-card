@@ -21,7 +21,7 @@ async function loadCard() {
   } catch {
     await import('../dist/echarts-card.js');
   }
-  await customElements.whenDefined('echarts-card');
+  await customElements.whenDefined('echarts-ha-card');
 }
 
 // ---- Cards
@@ -69,8 +69,8 @@ function createCard(config, grid) {
       stack.append(...config.cards.map((c) => createCard(c, false)));
       return stack;
     }
-    case 'custom:echarts-card': {
-      const card = document.createElement('echarts-card');
+    case 'custom:echarts-ha-card': {
+      const card = document.createElement('echarts-ha-card');
       try {
         // No cache: the history is made in the page, and the browser would keep it after the simulation changed
         card.setConfig({ cache: false, ...config });
@@ -188,7 +188,7 @@ function openEditor(config, apply) {
     try {
       const changed = load(textarea.value);
       if (!changed || typeof changed !== 'object' || !changed.type)
-        throw new Error('A card needs a type: custom:echarts-card');
+        throw new Error('A card needs a type: custom:echarts-ha-card');
       apply(changed);
       dialog.close();
     } catch (e) {

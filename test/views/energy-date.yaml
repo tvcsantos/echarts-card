@@ -2,14 +2,14 @@ title: Energy date
 path: energy-date
 cards:
   - type: energy-date-selection
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'statistics, sampled like the energy cards' }
     energy_date_selection: true
     series:
       - entity: sensor.energy_consumption
         type: column
         statistics: { type: change }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'group_by without duration + one with its own' }
     energy_date_selection: true
     series:
@@ -18,7 +18,7 @@ cards:
       - entity: sensor.random0_100
         name: own 10min
         group_by: { func: max, duration: 10min }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'header mode table', mode: table }
     energy_date_selection: true
     all_series_config: { type: column, statistics: { type: change } }
@@ -28,7 +28,7 @@ cards:
         show: { header_stats: [min, max], header_stats_color: inverted }
       - entity: sensor.total_energy_kwh
         name: Total
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'today: graph_span (24h up to now on today)' }
     graph_span: 24h
     span: { end: day }
@@ -36,7 +36,7 @@ cards:
     series:
       - entity: sensor.random0_100
         group_by: { func: avg }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'with range_selector → error' }
     energy_date_selection: true
     range_selector: { presets: [today] }

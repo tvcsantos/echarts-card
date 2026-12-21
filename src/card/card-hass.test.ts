@@ -21,7 +21,7 @@ beforeAll(async () => {
   logged.loaded = info.mock.calls.length;
   vi.useRealTimers();
   info.mockRestore();
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 const hassWith = (state: string) =>
@@ -34,7 +34,7 @@ const hassWith = (state: string) =>
 
 const card = () => {
   const c = new Card();
-  c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }] });
+  c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }] });
   return c;
 };
 
@@ -53,7 +53,7 @@ describe('a statistic without an entity whose look-up fails', () => {
       const c = new Card();
       // No browser to draw the chart in
       c._initialLoad = vi.fn();
-      c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'gazpar:gas', statistics: { type: 'change' } }] });
+      c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'gazpar:gas', statistics: { type: 'change' } }] });
       const update = async () => {
         c.hass = { ...hassWith('1'), callWS };
         await vi.advanceTimersByTimeAsync(0);
@@ -105,7 +105,7 @@ describe('the first day of the week', () => {
     try {
       const c = new Card();
       c._initialLoad = vi.fn();
-      c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }], ...extra });
+      c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }], ...extra });
       const hass = hassWith('1') as any;
       c.hass = { ...hass, locale: { language: 'en', first_weekday, time_zone: 'server' } };
       return [c._getSpanDates().start.toISOString().slice(0, 10), c._rangeLabel().replace(/\s/g, ' ')];
@@ -130,7 +130,7 @@ describe('chart_type: line', () => {
   const series = (chart_type?: string) => {
     const c = new Card();
     c.setConfig({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       graph_span: '1d',
       ...(chart_type ? { chart_type } : {}),
       series: [
@@ -153,7 +153,7 @@ describe('the header of an entity that is on', () => {
     const c = new Card();
     c._initialLoad = vi.fn();
     c.setConfig({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       cache: false,
       series: [{ entity: 'sensor.a', unit: 'h', ...serie, show: { in_header } }],
     });
@@ -192,7 +192,7 @@ describe('the header of an entity that is on', () => {
 
   it('names the stats that are values of the series', () => {
     const c = new Card();
-    c.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a', state_map: { 2: { label: 'Boost' } } }] });
+    c.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', state_map: { 2: { label: 'Boost' } } }] });
     c.hass = hassWith('2');
     const stat = (name: string) => c._statText(c._config.series[0], name, 2);
     expect([stat('max'), stat('avg')]).toEqual(['Boost', '2']);

@@ -2,7 +2,7 @@ title: Header states
 path: header-states
 cards:
   # header_states_spread.png (the default)
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: 'states_align: spread', states_align: spread }
     yaxis:
@@ -32,7 +32,7 @@ cards:
         yaxis_id: hum
         data_generator: !include shared/humidity.yaml
   # header_states_start.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: 'states_align: start', states_align: start }
     yaxis:
@@ -40,7 +40,7 @@ cards:
       - { id: hum, opposite: true, decimals: 0 }
     series: *header_states_series
   # header_states_center.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: 'states_align: center', states_align: center }
     yaxis:
@@ -48,7 +48,7 @@ cards:
       - { id: hum, opposite: true, decimals: 0 }
     series: *header_states_series
   # header_states_end.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: 'states_align: end', states_align: end }
     yaxis:
@@ -56,7 +56,7 @@ cards:
       - { id: hum, opposite: true, decimals: 0 }
     series: *header_states_series
   # header_states_axis.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: 'states_align: axis', states_align: axis }
     yaxis:
@@ -64,7 +64,7 @@ cards:
       - { id: hum, opposite: true, decimals: 0 }
     series: *header_states_series
   # #1248: two series, the default spread, a long name on the right
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { title: ' ' }
     yaxis:

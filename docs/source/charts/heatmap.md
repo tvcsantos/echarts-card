@@ -13,7 +13,7 @@ There are two kinds of heatmap, chosen with `heatmap.rows`:
 Compare several entities over the same time, for example the temperature of each room:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 chart_type: heatmap
 graph_span: 7d
 span:
@@ -33,7 +33,7 @@ series:
 With `rows: hours`, the chart shows one series: a column per day, from left to right, and a row per bucket of the day, from midnight at the top. The buckets last the series' `group_by.duration`, which has to divide a day: `15min`, `30min`, `1h` (the default), `2h`, `3h`... For example, the energy used each hour of the last 4 weeks, from its [statistics](../config/statistics.md):
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 chart_type: heatmap
 heatmap:
   rows: hours

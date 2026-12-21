@@ -17,7 +17,7 @@ For the line, area, column and scatter charts, a list in `series` has one item f
 * The legend is rendered by the card, not by ECharts. `legend: { show: false }` in `echarts_config` hides it, `legend: { show: true }` replaces it by the ECharts legend (and you have to position it yourself).
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.temperature
     echarts_config:

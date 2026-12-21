@@ -21,7 +21,7 @@ Draw the mean through the band with a second series:
 ![rangeArea](../images/range_area.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 14d
 header:
   show: true
@@ -79,7 +79,7 @@ The options of an edge object:
     When the chart already draws the edges as lines, give these lines an `id` and use the ids as the edges instead, see [Band along other series](#band-along-other-series). The band then follows the lines exactly as they are drawn, with their `curve`, `group_by`, `transform` and `offset`, and their history is only fetched once. Entity edges are for a band on its own (no lines to add and hide with `show.in_chart: false`), or with `invert`, `compare`, `show.extremas` or `show.chart_stats`, which a band along other series can't use.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   # The series' entity can be left out: the band then has no value of its own
   - type: rangeArea
@@ -127,7 +127,7 @@ An edge of `range` can also be the `id` of another series of the card: the band 
 ![range_area_series](../images/range_area_series.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 24h
 header:
   show: true
@@ -171,7 +171,7 @@ An edge can also be `bottom` or `top`, the ends of the y-axis of the band. Here 
 ![range_area_sides](../images/range_area_sides.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 24h
 header:
   show: true
@@ -212,7 +212,7 @@ series:
 A [`data_generator`](../advanced/data-generator.md) can return the band itself, for example a forecast with a low and a high. Each point is `[timestamp, [low, high], value]`: `value`, optional, is the value the header and the legend show. A `null` low or high leaves a gap in the band.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 2d
 span:
   start: day

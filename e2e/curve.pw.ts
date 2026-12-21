@@ -13,7 +13,7 @@ async function drawLine(page: Page, points: [number, number | null][]): Promise<
     { kind: 'masonry', width: 500 },
   );
   return page.evaluate(() => {
-    const card = document.querySelector('echarts-card') as any;
+    const card = document.querySelector('echarts-ha-card') as any;
     const svg = card.shadowRoot.querySelector('#graph svg') as SVGSVGElement;
     // The plot, in the chart's pixels
     const plot = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();

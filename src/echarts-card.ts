@@ -1,5 +1,5 @@
 import { LitElement, html, noChange, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
-import { property, customElement } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
@@ -44,6 +44,7 @@ import {
   serverTimeToChartTime,
 } from './utils/utils';
 import { deepEqual } from './utils/deep-equal';
+import { CARD_ELEMENT, defineElement, LEGACY_CARD_ELEMENT } from './card/define-element';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
 import { brushSelection, Span } from './interaction/brush-selection';
@@ -270,8 +271,6 @@ const NO_DATA = { colors: [], series: [], values: [] } as unknown as ChartRender
 // `EVAL:` is deprecated: said once per page, not on each edit of the config
 let evalWarned = false;
 
-@customElement('echarts-card')
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 class ChartsCard extends LitElement {
   private _hass?: HomeAssistant;
 
@@ -1710,7 +1709,7 @@ class ChartsCard extends LitElement {
     if (!calendar) return;
     const { start, end } = this._getSpanDates();
     const inList = calendar.ranges.some((r) => r.name === this._rangePreset);
-    this.shadowRoot?.querySelector<EChartsCardCalendar>('echarts-card-calendar')?.open({
+    this.shadowRoot?.querySelector<EChartsCardCalendar>('echarts-ha-card-calendar')?.open({
       fields: calendarFields({ start: start.getTime(), end: end.getTime() }, this._timezone()),
       range: inList && this._rangeShift === 0 ? this._rangePreset : undefined,
       sampling: inList || this._rangePeriod ? this._rangeSampling : undefined,
@@ -2276,7 +2275,7 @@ class ChartsCard extends LitElement {
   private _renderCalendar(): TemplateResult {
     const calendar = this._rangeSelector?.presets.find((p) => p.calendar);
     if (!calendar || !this._rawConfig) return html``;
-    return html`<echarts-card-calendar
+    return html`<echarts-ha-card-calendar
       .calendar=${calendar}
       .config=${this._rawConfig}
       .adapt=${!!this._rangeSelector?.adapt_period}
@@ -2286,7 +2285,7 @@ class ChartsCard extends LitElement {
       .hours12=${is12Hour(this._config, this._hass)}
       @calendar-pick=${({ detail }: CustomEvent<CalendarPick>) =>
         this._pickRange(detail.range?.name ?? calendar.name, detail.period, detail.sampling)}
-    ></echarts-card-calendar>`;
+    ></echarts-ha-card-calendar>`;
   }
 
   // The text between the arrows: the window the chart shows
@@ -4150,14 +4149,32 @@ class ChartsCard extends LitElement {
 
   // The visual editor (editor.ts)
   static getConfigElement() {
-    return document.createElement('echarts-card-editor');
+    return document.createElement(`${CARD_ELEMENT}-editor`);
   }
 }
+
+defineElement(CARD_ELEMENT, ChartsCard);
+
+// `custom:echarts-card`, the card's first name (see LEGACY_CARD_ELEMENT): the same card, that asks once per page to
+// move to the new name. A class is defined under one name only, so the old name gets a subclass of its own
+let legacyWarned = false;
+defineElement(
+  LEGACY_CARD_ELEMENT,
+  class extends ChartsCard {
+    public setConfig(config: ChartCardExternalConfig) {
+      if (!legacyWarned) {
+        legacyWarned = true;
+        log(`'type: custom:${LEGACY_CARD_ELEMENT}' is deprecated, use 'type: custom:${CARD_ELEMENT}' instead`);
+      }
+      super.setConfig(config);
+    }
+  },
+);
 
 // Configure the preview in the Lovelace card picker
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: 'echarts-card',
+  type: CARD_ELEMENT,
   name: 'ECharts Card',
   preview: true,
   description: 'A graph card based on Apache ECharts',

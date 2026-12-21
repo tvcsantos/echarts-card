@@ -41,7 +41,7 @@ python3 -m http.server 8765   # from the root of the repository, then open http:
 ```
 
 The views are the YAML files of `demo/views`, in Home Assistant's sections format, listed in `VIEWS` in `demo/app.js`.
-Besides `custom:echarts-card`, the demo knows the `heading`, `markdown`, `button`, `grid` and `vertical-stack` cards.
+Besides `custom:echarts-ha-card`, the demo knows the `heading`, `markdown`, `button`, `grid` and `vertical-stack` cards.
 A card's `cache` is off: the history is made in the page. The page loads the fonts, the icons and `js-yaml` from
 jsDelivr, and `./echarts-card.js` when it is published next to it, else `../dist/echarts-card.js`.
 

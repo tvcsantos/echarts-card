@@ -4,7 +4,7 @@ cards:
   - type: vertical-stack
     cards:
       # A candle per hour of the history: first, highest, lowest and last state; header and legend show the close
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'History, 1h candles', show_states: true }
         graph_span: 12h
         series:
@@ -14,7 +14,7 @@ cards:
             group_by: { duration: 1h, start_with_last: true }
             show: { extremas: true }
       # Statistics: open/close on the first/last hourly mean of the day, high/low on its max/min
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Statistics, daily candles', show_states: true }
         graph_span: 14d
         series:
@@ -23,7 +23,7 @@ cards:
             statistics: { period: hour }
             group_by: { duration: 1d }
       # Colors through the series' echarts_config, inverted
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Statistics 6h, custom colors, invert' }
         graph_span: 3d
         series:
@@ -35,7 +35,7 @@ cards:
             statistics: { period: hour }
             group_by: { duration: 6h }
       # The README picture: an electricity price with morning and evening peaks, the same on every reload
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Electricity price, show_states: true }
         graph_span: 24h
         span: { start: day }
@@ -62,7 +62,7 @@ cards:
               }
               return out;
       # data_generator: [timestamp, [open, high, low, close]]
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'data_generator', show_states: true }
         graph_span: 1d
         series:

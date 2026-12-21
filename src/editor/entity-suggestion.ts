@@ -44,7 +44,7 @@ const TIMELINE_DOMAINS = [
   'water_heater',
 ];
 
-const TYPE = 'custom:echarts-card';
+const TYPE = 'custom:echarts-ha-card';
 
 // The state is written on each bar: a single row says little without it
 const timeline = (series: Record<string, unknown>) => ({

@@ -292,7 +292,7 @@ describe('bucketSize', () => {
 
 describe('presetConfig', () => {
   const card = (extra: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '24h',
     span: { start: 'day', offset: '-1h' },
     series: [
@@ -716,7 +716,7 @@ describe('rangeNeedsYear', () => {
 
 describe('followedPreset', () => {
   const card = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '1h',
     span: { end: 'hour' },
     series: [{ entity: 'sensor.a', group_by: { func: 'avg', duration: '1min' } }],
@@ -810,7 +810,7 @@ describe('range_selector compare', () => {
 
   describe('presetConfig', () => {
     const card: ChartCardExternalConfig = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       graph_span: '1w',
       series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: false }, { entity: 'sensor.c', compare: 1 }],
     };

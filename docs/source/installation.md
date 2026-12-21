@@ -7,7 +7,15 @@ Open the card in your Home Assistant instance and install it from the [Marketpla
 
 [![Open ECharts Card in Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvcsantos&repository=echarts-card&category=plugin)
 
-You can also add `https://github.com/tvcsantos/echarts-card` through **Custom repositories** in the Marketplace or HACS. After installation, reload your dashboard and use `type: custom:echarts-card` in your card configuration.
+You can also add `https://github.com/tvcsantos/echarts-card` through **Custom repositories** in the Marketplace or HACS. After installation, reload your dashboard and use `type: custom:echarts-ha-card` in your card configuration.
+
+### Renamed from `custom:echarts-card`
+
+The card's type used to be `custom:echarts-card`. Another card in the Marketplace, [`maciejparol/ha-echarts-card`](https://github.com/maciejparol/ha-echarts-card), uses the same name, and only one card can own a name. So the card is now `custom:echarts-ha-card`, and its other elements use the same prefix.
+
+- **Your cards keep working.** `custom:echarts-card` is still the same card, and the browser's console asks once to move to the new name. It will be removed in a later major version.
+- **With both cards installed**, `custom:echarts-card` goes to whichever card loads first, so your card may become the other one. `custom:echarts-ha-card` is always this card.
+- **To move**, replace `type: custom:echarts-card` by `type: custom:echarts-ha-card` in each card. In the YAML of a dashboard (its three-dot menu > **Edit dashboard** > three-dot menu > **Raw configuration editor**), a find and replace does every card at once. Nothing else changes: the options, the file `echarts-card.js` and its resource stay the same.
 
 ## Manual install
 

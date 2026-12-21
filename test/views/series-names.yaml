@@ -4,7 +4,7 @@ cards:
   - type: vertical-stack
     cards:
       # No name: the same name as the tile card below, from the entity and device names
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Default name (same as the tile card)', show_states: true }
         graph_span: 6h
         series:
@@ -13,7 +13,7 @@ cards:
       - type: tile
         entity: sensor.outside_temperature
       # Parts: device only, entity only, text + device, offset_in_name still added
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Parts', show_states: true }
         graph_span: 6h
         series:
@@ -30,7 +30,7 @@ cards:
               - type: device
               - type: entity
       # all_series_config name: each series' own entity; a series' name replaces it, parts are not merged
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'all_series_config: entity part, last series overrides', show_states: true }
         graph_span: 6h
         all_series_config:
@@ -42,7 +42,7 @@ cards:
           - entity: sensor.carbon_dioxide
             name: { type: device }
       # Pie: labels from parts
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Pie labels from parts' }
         chart_type: pie
         series:

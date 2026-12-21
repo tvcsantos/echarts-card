@@ -5,7 +5,7 @@ cards:
     cards:
       # Two areas on one y axis: the second one's colours change at the same values as the first's
       # (they were placed against its own data range, as if its fill stopped at its lowest value)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: '2 areas, one y axis: both change colour at 60 / 80' }
         experimental: { color_threshold: true }
@@ -30,7 +30,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 100 - 30 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area ramp 50→100, steps at 60 / 80' }
         experimental: { color_threshold: true }
@@ -47,7 +47,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'line ramp 50→100, steps at 60 / 80' }
         experimental: { color_threshold: true }
@@ -64,7 +64,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area, auto y axis' }
         experimental: { color_threshold: true }
@@ -82,7 +82,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area, invert' }
         experimental: { color_threshold: true }
@@ -100,7 +100,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'line, opacity 0.5' }
         experimental: { color_threshold: true }
@@ -118,7 +118,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'line, var() colors (blend 60→80)' }
         experimental: { color_threshold: true }
@@ -134,7 +134,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'line with a gap (nulls)' }
         experimental: { color_threshold: true }
@@ -152,7 +152,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, (i > 20 && i < 30) ? null : 50 + 50 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area 52→97, auto axis, steps at 60 / 80' }
         experimental: { color_threshold: true }
@@ -167,7 +167,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 52 + 45 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area -30→70, steps at 0 / 40' }
         experimental: { color_threshold: true }
@@ -182,7 +182,7 @@ cards:
             data_generator: |
               const n = 60;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, -30 + 100 * i / n]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: '#1112 gaps: 60 · 62 | 80 · 82 | 117 · 120' }
         experimental: { color_threshold: true }
@@ -201,7 +201,7 @@ cards:
             data_generator: |
               const v = [60, 62, null, 80, 82, null, 117, 120];
               return v.map((y, i) => [start.getTime() + i * (end.getTime() - start.getTime()) / (v.length - 1), y]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'isolated extremes: 60 | 80 · 82 · 85 | 120' }
         experimental: { color_threshold: true }
@@ -213,7 +213,7 @@ cards:
             data_generator: |
               const v = [60, null, 80, 82, 85, null, 120];
               return v.map((y, i) => [start.getTime() + i * (end.getTime() - start.getTime()) / (v.length - 1), y]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: '#1035 area 18.8→20, yaxis 15–24' }
         experimental: { color_threshold: true }
@@ -230,7 +230,7 @@ cards:
             data_generator: |
               const n = 30;
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 18.8 + 1.2 * Math.abs(Math.sin(i / 5))]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area, isolated extremes: 60 | 80 · 82 · 85 | 120' }
         experimental: { color_threshold: true }
@@ -243,7 +243,7 @@ cards:
             data_generator: |
               const v = [60, null, 80, 82, 85, null, 120];
               return v.map((y, i) => [start.getTime() + i * (end.getTime() - start.getTime()) / (v.length - 1), y]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: '#1124 reversed axis: 1 red at top … 5 blue at bottom' }
         experimental: { color_threshold: true }
@@ -262,7 +262,7 @@ cards:
             data_generator: |
               const v = [1, 2, 3, 4, 5, 4, 3, 2, 1];
               return v.map((y, i) => [start.getTime() + i * (end.getTime() - start.getTime()) / (v.length - 1), y]);
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area, reversed axis 0–120, steps at 60 / 80' }
         experimental: { color_threshold: true }
@@ -280,7 +280,7 @@ cards:
               return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
   - type: vertical-stack
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2h
         header:
           { show: true, title: 'columns: green below 50%, orange from 50%, red from 80% of the range (#268)', show_states: true, colorize_states: true }
@@ -294,7 +294,7 @@ cards:
               - { value: 0%, color: green }
               - { value: 50%, color: orange }
               - { value: 80%, color: red }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header:
           { show: true, title: 'ramp 0→100: blue below sensor.random0_100 (dashed line), red above (#312)', show_states: true }
@@ -318,7 +318,7 @@ cards:
             stroke_dash: 4
             curve: stepline
             extend_to: now
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1h
         header: { show: true, title: 'area ramp 20→80, EVAL: blue → green at mid range (50), red from sensor.random0_100 + 10' }
         experimental: { color_threshold: true }

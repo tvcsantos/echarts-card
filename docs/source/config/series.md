@@ -66,7 +66,7 @@ A series draws states that aren't numbers without a [`transform`](../advanced/tr
 ![A boiler drawn from its on/off states](../images/states.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   show: true
   title: Living room
@@ -142,7 +142,7 @@ With `compare`, a series is drawn again over its previous periods, each one `gra
 ![compare](../images/compare.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1w
 span:
   start: isoWeek
@@ -239,7 +239,7 @@ Instead of a fixed text, `name` can be a list of parts. Each part is replaced by
 | `text` | Your own text, set with `text:` |
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.living_room_temperature
     name:
@@ -258,7 +258,7 @@ series:
 This is the same format the Home Assistant card editor uses for names, so you can copy a `name` from the YAML of another card. In `all_series_config`, it gives every series a name built the same way, from its own entity:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 all_series_config:
   name:
     - type: area

@@ -176,7 +176,7 @@ export async function openHarness(page: Page): Promise<void> {
   await page.addStyleTag({ content: font(400) + font(500) });
   await page.evaluate(() => Promise.all([document.fonts.load('400 16px Roboto'), document.fonts.load('500 16px Roboto')]));
   await page.addScriptTag({ path: BUNDLE, type: 'module' });
-  await page.waitForFunction(() => !!customElements.get('echarts-card'));
+  await page.waitForFunction(() => !!customElements.get('echarts-ha-card'));
 }
 
 /**
@@ -192,19 +192,19 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
       const cell = document.createElement('div');
       cell.className = 'cell';
       cell.style.width = `${container.width}px`;
-      const card = document.createElement('echarts-card') as any;
+      const card = document.createElement('echarts-ha-card') as any;
       // No animation: with the clock stopped, ECharts would never finish drawing the lines
       const echarts_config = { ...((config.echarts_config ?? {}) as object), animation: false };
       // No cache: the page has no storage of its own (setContent), where reading the cache never ends, and a timeline,
       // whose states are read from history, would never be drawn
       config = { cache: false, ...config };
       const columns = container.kind === 'section' ? { columns: container.columns } : {};
-      card.setConfig({ type: 'custom:echarts-card', ...config, echarts_config, grid_options: columns });
+      card.setConfig({ type: 'custom:echarts-ha-card', ...config, echarts_config, grid_options: columns });
       if (container.kind === 'section') {
         // Not fewer rows than the card asks for: Home Assistant's layout editor doesn't allow them
         const rows = container.rows === 'auto' ? 'auto' : Math.max(container.rows, card.getGridOptions().min_rows ?? 1);
         if (rows !== 'auto') cell.style.height = `${rows * 56 + (rows - 1) * 8}px`;
-        card.setConfig({ type: 'custom:echarts-card', ...config, echarts_config, grid_options: { ...columns, rows } });
+        card.setConfig({ type: 'custom:echarts-ha-card', ...config, echarts_config, grid_options: { ...columns, rows } });
       }
       card.hass = (window as any).testHass;
       if (container.kind === 'section') card.layout = 'grid';
@@ -216,7 +216,7 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
   const ready = await page.waitForFunction(
     () => {
     if ((window as any).testErrors.length) return { errors: (window as any).testErrors };
-    const card = document.querySelector('echarts-card') as any;
+    const card = document.querySelector('echarts-ha-card') as any;
     const root = card?.shadowRoot;
     if (!root) return false;
     // A card in error shows a warning, not a chart: that is a failure, reported by the test
@@ -237,7 +237,7 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        const root = (document.querySelector('echarts-card') as any).shadowRoot as ShadowRoot;
+        const root = (document.querySelector('echarts-ha-card') as any).shadowRoot as ShadowRoot;
         const signature = () =>
           [...root.querySelectorAll('ha-card, .wrapper > *, #graph svg, text')]
             .map((e) => {

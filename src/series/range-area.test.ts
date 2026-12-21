@@ -69,7 +69,7 @@ describe('invertRange', () => {
 describe('rangeAreaConfigError', () => {
   const config = (serie: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     ({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', ...serie }],
       ...extra,
     }) as unknown as ChartCardExternalConfig;
@@ -319,7 +319,7 @@ describe('edgeConfig', () => {
 
 describe('rangeAreaConfigError with range', () => {
   const config = (serie: Record<string, unknown>) =>
-    ({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }, serie] }) as unknown as ChartCardExternalConfig;
+    ({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }, serie] }) as unknown as ChartCardExternalConfig;
   const RANGE = { low: { entity: 'sensor.min' }, high: { entity: 'sensor.max' } };
 
   it('accepts range as the source of the band, with or without the entity of the series', () => {

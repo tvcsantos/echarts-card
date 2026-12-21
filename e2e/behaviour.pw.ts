@@ -21,8 +21,8 @@ async function fakeHistory(page: Page) {
     const w = window as any;
     w.loads = [];
     w.down = [];
-    const card = document.createElement('echarts-card') as any;
-    card.setConfig({ type: 'custom:echarts-card', series: [{ entity: 'sensor.temperature' }] });
+    const card = document.createElement('echarts-ha-card') as any;
+    card.setConfig({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.temperature' }] });
     const series = card._graphs[0].constructor.prototype;
     const load = series._updateHistory;
     series._updateHistory = function (...args: unknown[]) {
@@ -54,7 +54,7 @@ const setStates = (page: Page, value: string, ...entities: string[]) =>
       const w = window as any;
       const changed = entities.map((entity) => [entity, { ...w.testHass.states[entity], state: value }]);
       w.testHass = { ...w.testHass, states: { ...w.testHass.states, ...Object.fromEntries(changed) } };
-      document.querySelectorAll<any>('echarts-card').forEach((card) => (card.hass = w.testHass));
+      document.querySelectorAll<any>('echarts-ha-card').forEach((card) => (card.hass = w.testHass));
       setTimeout(() =>
         w.testHass.connection.feeds.forEach(({ entity, send }: any) => {
           if (entities.includes(entity)) send({ states: { [entity]: [{ s: value, a: {}, lu: Date.now() / 1000 }] } });
@@ -70,7 +70,7 @@ const loads = (page: Page): Promise<number> => page.evaluate(() => (window as an
 /** The last value of the first series, as drawn */
 const lastDrawn = (page: Page): Promise<number> =>
   page.evaluate(() => {
-    const data = (document.querySelector('echarts-card') as any)._chart.getModel().getSeriesByIndex(0).getData();
+    const data = (document.querySelector('echarts-ha-card') as any)._chart.getModel().getSeriesByIndex(0).getData();
     return data.get('y', data.count() - 1);
   });
 /** Time for updates that must not come */
@@ -80,7 +80,7 @@ const quiet = (page: Page) => page.waitForTimeout(400);
 const shownWindow = (page: Page) =>
   page.evaluate(
     ([NOW, HOUR]) => {
-      const card = document.querySelector('echarts-card') as any;
+      const card = document.querySelector('echarts-ha-card') as any;
       const now = card._chartTime(NOW);
       // None while a new one is built
       const extent: number[] = card._chart?.getModel()?.getComponent('xAxis', 0)?.axis.scale.getExtent() ?? [];
@@ -117,7 +117,7 @@ const firstPlot = (page: Page) =>
 /** How many columns the cards of the page have drawn */
 const drawnBars = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<any>('echarts-card')]
+    [...document.querySelectorAll<any>('echarts-ha-card')]
       .flatMap((card) => card._chart?.getModel()?.getSeriesByType('bar') ?? [])
       .reduce((count, serie) => count + serie.getData().count(), 0),
   );
@@ -164,7 +164,7 @@ test.describe('updates', () => {
       const before = { legend: await legend(page).textContent(), loads: await loads(page) };
       await page.evaluate(() => {
         const w = window as any;
-        const chart = document.querySelector<any>('echarts-card')!._chart;
+        const chart = document.querySelector<any>('echarts-ha-card')!._chart;
         const setOption = chart.setOption;
         w.draws = 0;
         chart.setOption = function (...args: unknown[]) {
@@ -268,9 +268,9 @@ async function openPage(page: Page, { held = [] as string[], configs = {} as Rec
       w.cards = Array.from({ length: COUNT }, (_, i) => {
         const entity = `sensor.s${i}`;
         if (!missing.includes(entity)) states[entity] = { ...states['sensor.temperature'], entity_id: entity };
-        const card = document.createElement('echarts-card') as any;
+        const card = document.createElement('echarts-ha-card') as any;
         card.setConfig({
-          type: 'custom:echarts-card',
+          type: 'custom:echarts-ha-card',
           ...FAST,
           echarts_config: { animation: false },
           series: [{ entity }],
@@ -532,7 +532,7 @@ test.describe('a card moved in the page', () => {
   const move = (page: Page, { width = 500, away = '' }: { width?: number; away?: string } = {}) =>
     page.evaluate(
       async ({ width, away }) => {
-        const cards = [...document.querySelectorAll<any>('echarts-card')];
+        const cards = [...document.querySelectorAll<any>('echarts-ha-card')];
         cards.forEach((card) => card.remove());
         if (away) await new Function('card', `return (async () => { ${away} })()`)(cards[0]);
         cards.forEach((card) => {
@@ -610,7 +610,7 @@ test.describe('a card moved in the page', () => {
     await page.waitForTimeout(100);
     await move(page);
     await expect.poll(() => loads(page)).toBe(before + 1);
-    await expect.poll(() => page.evaluate(() => (document.querySelector('echarts-card') as any)._updating)).toBe(false);
+    await expect.poll(() => page.evaluate(() => (document.querySelector('echarts-ha-card') as any)._updating)).toBe(false);
     expect(await drawnLines(page)).toBe(1);
   });
 
@@ -662,9 +662,9 @@ test.describe('a card moved in the page', () => {
         ({ config, presets }) => {
           const w = window as any;
           w.cards = ['sensor.temperature', 'sensor.humidity'].map((entity) => {
-            const card = document.createElement('echarts-card') as any;
+            const card = document.createElement('echarts-ha-card') as any;
             card.setConfig({
-              type: 'custom:echarts-card',
+              type: 'custom:echarts-ha-card',
               ...config,
               sync: { group: 'moved' },
               range_selector: { presets, navigation: true },
@@ -755,7 +755,7 @@ test.describe('a card moved in the page', () => {
     await open(page, { update_interval: '300ms', series: [SENSOR] });
     await page.evaluate(() => {
       const w = window as any;
-      w.card = document.querySelector('echarts-card');
+      w.card = document.querySelector('echarts-ha-card');
       w.chart = w.card._chart;
     });
     const kept = () =>
@@ -826,7 +826,7 @@ test.describe('the window shown', () => {
       await page.getByRole('button', { name: 'Compare' }).click();
       await expect.poll(() => drawnBars(page)).toBeGreaterThan(40);
       const widths = await page.evaluate(() =>
-        (document.querySelector('echarts-card') as any)._chart
+        (document.querySelector('echarts-ha-card') as any)._chart
           .getModel()
           .getSeriesByType('bar')
           .flatMap((serie: any) => {
@@ -885,7 +885,7 @@ test.describe('the window shown', () => {
     /** Clicks a button of the toolbox: zoom, back or restore */
     const press = async (page: Page, button: 0 | 1 | 2) => {
       const at = await page.evaluate((button) => {
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const view = card._chart._componentsViews.find((view: any) => view.type === 'toolbox');
         const icon = view.group.childAt(button);
         const rect = icon.getBoundingRect().clone();
@@ -898,7 +898,7 @@ test.describe('the window shown', () => {
     /** Where the plot is: its left edge and width, halfway up */
     const plotOf = (page: Page) =>
       page.evaluate(() => {
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const { x, y, width, height } = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
         const graph = card.shadowRoot.querySelector('#graph').getBoundingClientRect();
         return { x: graph.x + x, y: graph.y + y + height / 2, width };
@@ -976,7 +976,7 @@ test.describe('the window shown', () => {
         const touch = (type: string, share: number) =>
           page.evaluate(
             ({ type, x, y }) => {
-              const svg = document.querySelector('echarts-card')!.shadowRoot!.querySelector('#graph svg')!;
+              const svg = document.querySelector('echarts-ha-card')!.shadowRoot!.querySelector('#graph svg')!;
               // Not every browser lets a page make a TouchEvent: the card and ECharts only read these
               const finger = { identifier: 1, target: svg, clientX: x, clientY: y, pageX: x, pageY: y };
               const down = type === 'touchend' ? [] : [finger];
@@ -1001,7 +1001,7 @@ test.describe('the window shown', () => {
         await openWith(page, {});
         await page.evaluate(
           ([NOW, HOUR]) => {
-            const card = document.querySelector('echarts-card') as any;
+            const card = document.querySelector('echarts-ha-card') as any;
             card._zoomTo([NOW - 12 * HOUR, NOW - 6 * HOUR].map((ts) => card._chartTime(ts)));
           },
           [NOW, HOUR],
@@ -1035,7 +1035,7 @@ test.describe('the window shown', () => {
     test('a slider keeps its window after an update', async ({ page }) => {
       await openWith(page, { dataZoom: [{ type: 'slider' }] });
       await page.evaluate(() => {
-        const chart = (document.querySelector('echarts-card') as any)._chart;
+        const chart = (document.querySelector('echarts-ha-card') as any)._chart;
         // As the slider does when it is dragged
         chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: 1, start: 50, end: 100 });
       });
@@ -1048,7 +1048,7 @@ test.describe('the window shown', () => {
       await openWith(page, toolbox, { sync: { group: 'own' } });
       await page.evaluate(() => {
         const w = window as any;
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const send = card._syncSend;
         w.sent = [];
         card._syncSend = (kind: string, value: any) => {
@@ -1096,9 +1096,9 @@ test.describe('panning', () => {
       ({ config, count, synced }) => {
         const w = window as any;
         w.cards = ['sensor.temperature', 'sensor.humidity'].slice(0, count).map((entity) => {
-          const card = document.createElement('echarts-card') as any;
+          const card = document.createElement('echarts-ha-card') as any;
           card.setConfig({
-            type: 'custom:echarts-card',
+            type: 'custom:echarts-ha-card',
             ...(synced ? { sync: { group: 'pan' } } : {}),
             ...config,
             echarts_config: { animation: false, ...((config.echarts_config as object) ?? {}) },
@@ -1265,8 +1265,8 @@ test.describe('a sync group whose charts keep their own arrows', () => {
       const w = window as any;
       w.cards ??= [];
       configs.forEach((config) => {
-        const card = document.createElement('echarts-card') as any;
-        card.setConfig({ type: 'custom:echarts-card', sync: { group: 'test' }, ...config });
+        const card = document.createElement('echarts-ha-card') as any;
+        card.setConfig({ type: 'custom:echarts-ha-card', sync: { group: 'test' }, ...config });
         const show = card._showRange;
         card.shown = 0;
         card._showRange = (...args: unknown[]) => ++card.shown < 20 && show.apply(card, args);
@@ -1630,9 +1630,9 @@ test.describe('before its chart is drawn, the card is already as high', () => {
       for (const width of [500, 340]) {
         await mountCard(page, { ...FAST, ...config }, { kind: 'masonry', width });
         const [before, after] = await page.evaluate(async () => {
-          const old = document.querySelector<any>('echarts-card')!;
+          const old = document.querySelector<any>('echarts-ha-card')!;
           const height = (card: any) => card.shadowRoot.querySelector('ha-card').getBoundingClientRect().height;
-          const card = document.createElement('echarts-card') as any;
+          const card = document.createElement('echarts-ha-card') as any;
           card.setConfig(old._givenConfig);
           card.hass = (window as any).testHass;
           old.parentElement!.append(card);
@@ -1692,7 +1692,7 @@ test.describe('the axis of statistics columns', () => {
   test('a chart shorter than a day still shows it whole', async ({ page }) => {
     await openStatistics(page, { graph_span: '6h', series: by('day', 'start') });
     const { plot, bars } = await page.evaluate(() => {
-      const model = (document.querySelector('echarts-card') as any)._chart.getModel();
+      const model = (document.querySelector('echarts-ha-card') as any)._chart.getModel();
       const data = model.getSeriesByType('bar')[0].getData();
       const bars = Array.from({ length: data.count() }, (_, i) => data.getItemLayout(i)).filter((bar) => bar?.height);
       return { plot: model.getComponent('grid', 0).coordinateSystem.getRect(), bars };
@@ -1707,7 +1707,7 @@ test.describe('the axis of statistics columns', () => {
     // The brush is a slider under the chart, whose ends are those of the whole axis
     const { brush, selected } = await page.evaluate(
       ([NOW, HOUR]) => {
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const hours = (range: number[]) => range.map((ts) => (ts - NOW) / HOUR);
         return { brush: hours(card._brushRange), selected: hours(card._brushWindow) };
       },
@@ -1766,7 +1766,7 @@ test.describe('the data labels of statistics', () => {
     await mountCard(page, { graph_span: '7d', cache: false, span: { end: 'day', offset: '-1d' }, series }, MASONRY);
     await expect(page.locator('#graph svg')).toHaveCount(1);
     const { labels, first } = await page.evaluate(() => {
-      const card = document.querySelector('echarts-card') as any;
+      const card = document.querySelector('echarts-ha-card') as any;
       const model = card._chart.getModel();
       const svg = card.shadowRoot.querySelector('#graph svg');
       // The labels of the y-axis end before the plot
@@ -1804,7 +1804,7 @@ test.describe('what is drawn', () => {
         MASONRY,
       );
       return page.evaluate(() => {
-        const model = (document.querySelector('echarts-card') as any)._chart.getModel();
+        const model = (document.querySelector('echarts-ha-card') as any)._chart.getModel();
         return (model.getSeries() as any[])
           .filter((serie) => serie.id.startsWith('main-'))
           .sort((a, b) => a.id.localeCompare(b.id))
@@ -1827,9 +1827,9 @@ test.describe('a height in a section', () => {
   const heights = async (page: Page, config: Record<string, unknown>) => {
     await openHarness(page);
     const series = [{ ...SENSOR, data_generator: 'return [[start.getTime(), 1], [end.getTime(), 2]]' }];
-    const full = { type: 'custom:echarts-card', cache: false, header: { show: true, title: 'Height' }, series, ...config };
+    const full = { type: 'custom:echarts-ha-card', cache: false, header: { show: true, title: 'Height' }, series, ...config };
     await page.evaluate((config) => {
-      const card = document.createElement('echarts-card') as any;
+      const card = document.createElement('echarts-ha-card') as any;
       card.setConfig({ ...config, echarts_config: { animation: false } });
       card.hass = (window as any).testHass;
       card.layout = 'grid';
@@ -1840,10 +1840,10 @@ test.describe('a height in a section', () => {
       cell.append(card);
       document.getElementById('root')!.replaceChildren(cell);
     }, full as any);
-    await page.waitForFunction(() => !!(document.querySelector('echarts-card') as any)?.shadowRoot.querySelector('#graph svg path'));
+    await page.waitForFunction(() => !!(document.querySelector('echarts-ha-card') as any)?.shadowRoot.querySelector('#graph svg path'));
     const read = () =>
       page.evaluate(() => {
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const height = (e: Element) => Math.round(e.getBoundingClientRect().height);
         const bottom = (e: Element) => e.getBoundingClientRect().bottom;
         const graph = card.shadowRoot.querySelector('#graph');
@@ -1902,7 +1902,7 @@ test.describe('the labels of the y-axis follow the number format of the profile'
       const yaxis = [{ min: -0.5, max: 0.5, echarts_config: { interval: 0.25 } }];
       await mountCard(page, { header: { show: false }, yaxis, series }, MASONRY);
       const shown = await page.evaluate(() =>
-        [...(document.querySelector('echarts-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
+        [...(document.querySelector('echarts-ha-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
           .map((e: any) => e.textContent.trim())
           .filter((text: string) => /^-?\d+[.,]\d+$/.test(text)),
       );
@@ -1926,7 +1926,7 @@ test.describe('the height of the brush', () => {
   /** The parts of the chart, from the top of its box: the plot of the main chart, the brush, and its handles */
   const parts = (page: Page) =>
     page.evaluate(() => {
-      const card = document.querySelector('echarts-card') as any;
+      const card = document.querySelector('echarts-ha-card') as any;
       const graph = card.shadowRoot.querySelector('#graph');
       const plot = (index: number) => {
         const { y, height } = card._chart.getModel().getComponent('grid', index).coordinateSystem.getRect();
@@ -1997,7 +1997,7 @@ test.describe('the shapes drawn', () => {
   /** The bars of a timeline: how thick they are, as a share of their row, and whether their states are written */
   const bars = (page: Page) =>
     page.evaluate((COLORS) => {
-      const card = document.querySelector('echarts-card') as any;
+      const card = document.querySelector('echarts-ha-card') as any;
       const row = card._chart.getModel().getComponent('grid', 0).coordinateSystem.getRect().height / 2;
       const svg = card.shadowRoot.querySelector('#graph svg') as SVGElement;
       const heights = [...svg.querySelectorAll('path')]
@@ -2040,7 +2040,7 @@ test.describe('the shapes drawn', () => {
       await mountCard(page, { ...FAST, ...STILL, header, series: [{ entity: 'sensor.gone', ...serie }] }, MASONRY);
       await expect.poll(() => drawnLines(page)).toBe(1);
       const end = await page.evaluate((COLORS) => {
-        const card = document.querySelector('echarts-card') as any;
+        const card = document.querySelector('echarts-ha-card') as any;
         const graph = card.shadowRoot.querySelector('#graph');
         const line = [...graph.querySelectorAll('svg path[fill="none"]')].find((path: any) =>
           COLORS.includes(path.getAttribute('stroke')),
@@ -2101,7 +2101,7 @@ test.describe('a color_threshold on a series of one value', () => {
     await mountCard(page, { ...FAST, ...config }, MASONRY);
     // Each shape's colors, `r,g,b`: those of its gradient, where it has one
     const shapes = await page.evaluate(() => {
-      const svg = document.querySelector('echarts-card')!.shadowRoot!.querySelector('#graph svg')!;
+      const svg = document.querySelector('echarts-ha-card')!.shadowRoot!.querySelector('#graph svg')!;
       const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       const rgb = (color: string) => {
         context.clearRect(0, 0, 1, 1);
@@ -2328,8 +2328,8 @@ test.describe('the chart is drawn once, at the height its states leave', () => {
       const config = { ...FAST, header: { show: true, title: 'States', ...header }, series };
       await mountCard(page, config, { kind: 'section', rows: 6, columns: 12, width });
       const heights = await page.evaluate(async () => {
-        const old = document.querySelector<any>('echarts-card')!;
-        const card = document.createElement('echarts-card') as any;
+        const old = document.querySelector<any>('echarts-ha-card')!;
+        const card = document.createElement('echarts-ha-card') as any;
         card.setConfig(old._givenConfig);
         card.hass = (window as any).testHass;
         card.layout = 'grid';
@@ -2371,7 +2371,7 @@ test.describe('a data_action', () => {
   const fromResponse = 'return response[entity.entity_id].forecast.map((p) => [p.t, p.v]);';
   const shown = (page: Page) =>
     page.evaluate(() => {
-      const root = (document.querySelector('echarts-card') as any).shadowRoot;
+      const root = (document.querySelector('echarts-ha-card') as any).shadowRoot;
       return {
         alerts: [...root.querySelectorAll('ha-alert')].map((e: any) => e.textContent.trim()),
         states: [...root.querySelectorAll('#header__states #state__value')].map((e: any) => e.textContent.replace(/\s+/g, ' ').trim()),
@@ -2411,7 +2411,7 @@ test.describe('a state_map that names numbers', () => {
   const modes = { 0: { label: 'Idle' }, 1: { label: 'Heating' }, 2: { label: 'Boost' } };
   const axisLabels = (page: Page) =>
     page.evaluate(() =>
-      [...(document.querySelector('echarts-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
+      [...(document.querySelector('echarts-ha-card') as any).shadowRoot.querySelectorAll('#graph svg text')]
         .map((e: any) => e.textContent.trim())
         .filter((text: string) => text && !/:|Jun/.test(text)),
     );
@@ -2448,7 +2448,7 @@ test.describe('the previous periods of a series', () => {
     const series = [{ ...SENSOR, color: 'var(--accent-color)', opacity: 0.5, compare: 2 }];
     await mountCard(page, { ...FAST, header: { show: false }, series }, MASONRY);
     const lines = await page.evaluate(() =>
-      (document.querySelector('echarts-card') as any)._chart
+      (document.querySelector('echarts-ha-card') as any)._chart
         .getOption()
         .series.filter((s: any) => s.id?.startsWith('main-'))
         .map((s: any) => Math.round(s.lineStyle.opacity * 100) / 100),

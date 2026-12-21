@@ -2,7 +2,7 @@ title: Range layout
 path: range-layout
 cards:
   # #1328: arrows beside the total (header, end), presets and compare centred under the chart
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     range_selector:
       navigation: true
@@ -12,7 +12,7 @@ cards:
         bottom: { center: [presets, compare] }
       presets: [this_week, this_month, this_year]
   # States on the left: arrows at the top of their column, compare at its bottom, presets above the chart
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: Left states, position: left }
     range_selector:
@@ -23,7 +23,7 @@ cards:
         top: { end: [presets] }
       presets: [this_week, this_month, this_year]
   # States under the chart: arrows after them
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: Bottom states, position: bottom }
     range_selector:
@@ -33,7 +33,7 @@ cards:
         top: { center: [presets] }
       presets: [this_week, this_month, this_year]
   # Beside the title, a dropdown; the arrows centred under the chart
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: Title place }
     range_selector:
@@ -44,7 +44,7 @@ cards:
         bottom: { center: [navigation] }
       presets: [this_week, this_month, this_year]
   # Every zone of one row: arrows left, presets centred, compare right
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: Three zones }
     range_selector:
@@ -54,7 +54,7 @@ cards:
         top: { start: [navigation], center: [presets], end: [compare] }
       presets: [this_week, this_month, this_year]
   # header without states: goes beside the title
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: No states, show_states: false }
     range_selector:
@@ -64,7 +64,7 @@ cards:
         bottom: { center: [presets] }
       presets: [this_week, this_month, this_year]
   # Deprecated keys: as before (arrows after the presets, all on the left, at the bottom)
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     config_templates: range_layout
     header: { show: true, title: Old keys }
     range_selector:
@@ -74,7 +74,7 @@ cards:
       compare: true
       presets: [this_week, this_month, this_year]
   # Several series, the arrows in the middle of the header place (center: after the states, before end)
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Center, mode: stacked }
     graph_span: 1w
     span: { start: isoWeek }
@@ -89,19 +89,19 @@ cards:
         header: { center: [navigation], end: [compare] }
         bottom: { center: [presets] }
       presets: [this_week, this_month, this_year]
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Center compact, mode: compact }
     graph_span: 1w
     span: { start: isoWeek }
     series: *three
     range_selector: *center
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Center table, mode: table }
     graph_span: 1w
     span: { start: isoWeek }
     series: *three
     range_selector: *center
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Center left, position: left }
     graph_span: 1w
     span: { start: isoWeek }

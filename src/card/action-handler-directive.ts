@@ -3,6 +3,7 @@ import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/di
 import { fireEvent } from './fire-event';
 import { deepEqual } from '../utils/deep-equal';
 import { ActionHandlerDetail, ActionHandlerOptions } from '../types/types';
+import { defineElement } from './define-element';
 
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
@@ -23,7 +24,7 @@ interface ActionHandlerElement extends HTMLElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'echarts-card-action-handler': ActionHandler;
+    'echarts-ha-card-action-handler': ActionHandler;
   }
 }
 
@@ -189,12 +190,12 @@ class ActionHandler extends HTMLElement implements ActionHandler {
   }
 }
 
-customElements.define('echarts-card-action-handler', ActionHandler);
+defineElement('echarts-ha-card-action-handler', ActionHandler);
 
 // The one hold indicator of the page, shared by every card
 const getActionHandler = (): ActionHandler =>
-  document.body.querySelector('echarts-card-action-handler') ??
-  document.body.appendChild(document.createElement('echarts-card-action-handler'));
+  document.body.querySelector('echarts-ha-card-action-handler') ??
+  document.body.appendChild(document.createElement('echarts-ha-card-action-handler'));
 
 // The same circle for a hold that isn't an action (the chart's hold to zoom)
 export const showHoldIndicator = (x: number, y: number) => getActionHandler().startAnimation(x, y);

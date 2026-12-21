@@ -6,7 +6,7 @@ sections:
       - type: heading
         heading: Color threshold
         icon: mdi:gradient-vertical
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         header:
           title: A gradient
@@ -23,7 +23,7 @@ sections:
                 color: '#43a047'
               - value: 21
                 color: '#e53935'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         header:
           title: Steps of color
@@ -46,7 +46,7 @@ sections:
       - type: heading
         heading: Brush
         icon: mdi:brush-variant
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         grid_options:
           rows: 7
@@ -60,7 +60,7 @@ sections:
             curve: monotoneCubic
             show:
               in_brush: true
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         span:
           start: day
@@ -88,7 +88,7 @@ sections:
       - type: heading
         heading: Compare
         icon: mdi:compare-horizontal
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header:
           title: This week and the last ones
         range_selector:
@@ -105,7 +105,7 @@ sections:
             statistics:
               type: change
               period: day
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1d
         span:
           start: day
@@ -127,7 +127,7 @@ sections:
       - type: heading
         heading: Synchronized cards
         icon: mdi:sync
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 4
@@ -145,7 +145,7 @@ sections:
           - entity: sensor.outside_temperature
             name: Temperature
             curve: monotoneCubic
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 4
@@ -208,7 +208,7 @@ sections:
               echarts_card:
                 action: show-series
                 chart_id: rooms
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_id: rooms
         graph_span: 2d
         header:
@@ -230,7 +230,7 @@ sections:
       - type: heading
         heading: Your own data
         icon: mdi:code-braces
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 1d
         span:
           start: day
@@ -257,7 +257,7 @@ sections:
                 y: price.value,
                 fillColor: cheapest.includes(price) ? '#43a047' : '#90a4ae',
               }));
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Watts to kilowatts
@@ -278,7 +278,7 @@ sections:
       - type: heading
         heading: Grouping
         icon: mdi:group
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Power, every 2 hours

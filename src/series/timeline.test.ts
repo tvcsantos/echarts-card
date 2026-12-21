@@ -385,7 +385,7 @@ describe('timelineSeries', () => {
 describe('timelineConfigError', () => {
   const config = (extra: Partial<ChartCardExternalConfig> = {}, serie: Record<string, unknown> = {}) =>
     ({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       chart_type: 'timeline',
       series: [{ entity: 'binary_sensor.door', ...serie }],
       ...extra,

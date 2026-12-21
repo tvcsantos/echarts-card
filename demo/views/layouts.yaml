@@ -7,7 +7,7 @@ sections:
         heading: Modern
         icon: mdi:palette-outline
         subtitle: the default
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         graph_span: 24h
         header:
@@ -35,7 +35,7 @@ sections:
         heading: Classic
         icon: mdi:history
         subtitle: before 4.0
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: classic
         graph_span: 24h
         header:
@@ -63,7 +63,7 @@ sections:
         heading: Minimal
         icon: mdi:minus
         subtitle: no axes
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: minimal
         graph_span: 24h
         header:
@@ -90,7 +90,7 @@ sections:
       - type: heading
         heading: States beside the chart
         icon: mdi:dock-left
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 4
@@ -106,7 +106,7 @@ sections:
             name: Bedroom
           - entity: sensor.office_temperature
             name: Office
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 4
@@ -128,7 +128,7 @@ sections:
       - type: heading
         heading: A table of states
         icon: mdi:table
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Rooms
@@ -150,7 +150,7 @@ sections:
       - type: heading
         heading: Compact states, small and large
         icon: mdi:format-size
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 3
@@ -163,7 +163,7 @@ sections:
             name: Outside
           - entity: sensor.living_room_humidity
             name: Inside
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         grid_options:
           rows: 4
@@ -182,7 +182,7 @@ sections:
         heading: Any size in a section
         icon: mdi:view-grid-outline
         subtitle: grid_options
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 12h
         grid_options:
           columns: 3
@@ -193,7 +193,7 @@ sections:
           - entity: sensor.phone_battery
             name: Battery
             type: area
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 12h
         grid_options:
           columns: 3
@@ -205,7 +205,7 @@ sections:
             name: Battery
             type: area
             color: '#43a047'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 12h
         grid_options:
           columns: 6
@@ -219,7 +219,7 @@ sections:
             group_by:
               func: max
               duration: 20min
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         range_selector:
           navigation: true
           align: center
@@ -229,7 +229,7 @@ sections:
             - this_month
         sync:
           group: wide
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         sync:
           group: wide
           follow: true

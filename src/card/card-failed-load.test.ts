@@ -11,14 +11,14 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 // A card of two series, whose loads do what `updates` says
 function cardWith(...updates: (() => Promise<boolean>)[]) {
   const c = new Card();
   c.setConfig({
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     range_selector: { presets: ['last_24h'], navigation: true },
     series: updates.map(() => ({ entity: 'sensor.a' })),
   });
@@ -64,6 +64,6 @@ describe('a data_action that fails', () => {
 
   it('is refused without a data_generator', () => {
     const series = [{ entity: 'weather.home', data_action: { action: 'weather.get_forecasts' } }];
-    expect(() => new Card().setConfig({ type: 'custom:echarts-card', series })).toThrow('series[0]: data_action needs a data_generator');
+    expect(() => new Card().setConfig({ type: 'custom:echarts-ha-card', series })).toThrow('series[0]: data_action needs a data_generator');
   });
 });

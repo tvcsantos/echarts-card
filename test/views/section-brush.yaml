@@ -6,7 +6,7 @@ max_columns: 3
 sections:
   - type: grid
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Brush, 6 rows (default)' }
         graph_span: 6h
         experimental: { brush: true }
@@ -15,7 +15,7 @@ sections:
           - entity: sensor.random0_100
             show: { in_brush: true }
             group_by: { func: avg, duration: 5min }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Brush, 4 rows, no header states' }
         grid_options: { rows: 4 }
         graph_span: 6h
@@ -26,7 +26,7 @@ sections:
             show: { in_brush: true }
   - type: grid
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Brush, 9 rows, range selector at the bottom', show_states: true }
         grid_options: { rows: 9 }
         experimental: { brush: true }
@@ -39,7 +39,7 @@ sections:
             show: { in_brush: true }
             group_by: { func: avg, duration: 5min }
       # No brush: the chart still fills the card
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'No brush' }
         graph_span: 6h
         series:

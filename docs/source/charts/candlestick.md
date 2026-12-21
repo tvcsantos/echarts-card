@@ -5,7 +5,7 @@ A series with `type: candlestick` draws a candle for each [`group_by`](../config
 ![candlestick](../images/candlestick.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 12h
 header:
   show: true

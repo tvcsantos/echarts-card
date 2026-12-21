@@ -1,7 +1,7 @@
 # Migrating from apexcharts-card
 
 1. Install ECharts Card. It can be installed alongside `apexcharts-card` while you migrate your dashboards.
-2. Replace `type: custom:apexcharts-card` by `type: custom:echarts-card`.
+2. Replace `type: custom:apexcharts-card` by `type: custom:echarts-ha-card`.
 3. If you use [configuration templates](templates.md#configuration-templates), rename `apexcharts_card_templates` to `echarts_card_templates`.
 4. Remove `apex_config` (top level, in `brush` and in `yaxis`): the ApexCharts options don't exist in ECharts, and the card shows an error until it is removed. Use `echarts_config` instead, here are the equivalents of the most common options:
 

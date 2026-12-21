@@ -95,7 +95,7 @@ describe('compareConfigError', () => {
 
 describe('compareSeries, series drawn again over their previous periods', () => {
   const card: ChartCardExternalConfig = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '1w',
     series: [
       { entity: 'sensor.a', type: 'column', compare: 2 },

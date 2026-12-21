@@ -9,12 +9,12 @@
 - You can inherit multiple templates at once by making it an array. In this case, the templates will be merged with the current configuration in the order they are defined. This happens recursively.
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     config_templates:
       - template1
       - template2
     # or
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     config_templates: template1
     ```
 
@@ -59,7 +59,7 @@ views:
 And then where you define your card, you can consume those templates, and/or overload it:
 
 ```yaml
-- type: custom:echarts-card
+- type: custom:echarts-ha-card
   config_templates: bandwidth_chart
   header:
     title: WAN Bandwidth
@@ -71,7 +71,7 @@ And then where you define your card, you can consume those templates, and/or ove
 
 In the end, this would produce the same result but it's shorter and you can reuse that template elsewhere:
 ```yaml
-- type: custom:echarts-card
+- type: custom:echarts-ha-card
   graph_span: 24h
   header:
     title: WAN Bandwidth
@@ -101,7 +101,7 @@ This will allow you to apply some settings to all the series avoiding repetition
 
 Eg:
 ```yaml
-- type: custom:echarts-card
+- type: custom:echarts-ha-card
   graph_span: 24h
   all_series_config:
     stroke_width: 2
@@ -116,7 +116,7 @@ Eg:
 
 Generates the same result as repeating the configuration in each series:
 ```yaml
-- type: custom:echarts-card
+- type: custom:echarts-ha-card
   graph_span: 24h
   series:
     - entity: sensor.wan_download

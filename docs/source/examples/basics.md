@@ -3,7 +3,7 @@
 ## Simple graph
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.temperature
 ```
@@ -14,7 +14,7 @@ series:
 
 <!-- example: multi-graph -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 24h
 series:
   - entity: sensor.living_room_temperature
@@ -37,7 +37,7 @@ series:
 
 <!-- example: aggregate-func -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1h
 series:
   - entity: sensor.random0_100
@@ -72,7 +72,7 @@ series:
 The series' `compare` option draws yesterday's line over today's, and adds the change to the header and the tooltip. See [Comparing with previous periods](../config/series.md#comparing-with-previous-periods).
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1d
 span:
   start: day
@@ -84,7 +84,7 @@ series:
 For full control, add the series a second time with an `offset`: it is a series of its own, with its own name and options.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1d
 span:
   start: day
@@ -102,7 +102,7 @@ series:
 * Change all lines' thickness
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 1d
     all_series_config:
       stroke_width: 2
@@ -114,7 +114,7 @@ series:
 * Selective line thickness modification
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 1d
     series:
       - entity: sensor.temperature
@@ -137,7 +137,7 @@ filter:
       options:
         entity: this.entity_id
 card:
-  type: custom:echarts-card
+  type: custom:echarts-ha-card
 ```
 
 ## Change the height of the graph
@@ -147,7 +147,7 @@ Use the `height` option (a number of pixels or any CSS length). It is the height
 In a sections view, a `height` makes the card as high as its content, as `grid_options: {rows: auto}` does. Without it, the chart fills the card's rows: set `grid_options.rows` instead (see [Sections Views](../config/sections.md)).
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 height: 250
 series:
   - entity: sensor.temperature

@@ -4,7 +4,7 @@ panel: true
 cards:
   - type: vertical-stack
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2h
         header:
           title: chart_stats
@@ -26,7 +26,7 @@ cards:
           - id: left
           - id: right
             opposite: true
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: classic
         graph_span: 2h
         header:

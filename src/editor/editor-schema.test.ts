@@ -93,7 +93,7 @@ describe('localizedGroups', () => {
 describe('configFromForm', () => {
   it('removes the "" a deleted nested option leaves, at any depth', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       header: { title: 'A', title_actions: '' },
       all_series_config: { group_by: '' },
       series: [
@@ -102,31 +102,31 @@ describe('configFromForm', () => {
       ],
     };
     expect(configFromForm(config)).toEqual({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       header: { title: 'A' },
       series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', range: { low: { entity: 'sensor.lo' } } }],
     });
   });
 
   it('keeps a "" the user wrote in an option that is not an object, and leaves the config given untouched', () => {
-    const config = { type: 'custom:echarts-card', series: [{ entity: 'sensor.a', unit: '', group_by: '' }] };
-    expect(configFromForm(config)).toEqual({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a', unit: '' }] });
+    const config = { type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', unit: '', group_by: '' }] };
+    expect(configFromForm(config)).toEqual({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', unit: '' }] });
     expect(config.series[0].group_by).toBe('');
   });
 
   it('keeps the config as it is when there is nothing to change', () => {
-    const config = { type: 'custom:echarts-card', series: 'not a list', header: { title: '' } };
+    const config = { type: 'custom:echarts-ha-card', series: 'not a list', header: { title: '' } };
     expect(configFromForm(config)).toEqual(config);
   });
 
   it('turns a number that a text field gives back as text into a number, where the option takes numbers', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       yaxis: [{ id: '1', min: '5', max: ' -2.5 ', decimals: 0 }, { min: '~20', max: 'EVAL:() => 5' }],
       series: [{ entity: 'sensor.a', unit: '5', color_threshold: [{ value: '0', color: 'red' }, { value: '50%' }] }],
     };
     expect(configFromForm(config)).toEqual({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       yaxis: [{ id: '1', min: 5, max: -2.5, decimals: 0 }, { min: '~20', max: 'EVAL:() => 5' }],
       series: [{ entity: 'sensor.a', unit: '5', color_threshold: [{ value: 0, color: 'red' }, { value: '50%' }] }],
     });
@@ -136,41 +136,41 @@ describe('configFromForm', () => {
 describe('configFromForm and the sections or lists emptied in the form', () => {
   it('removes a section whose fields were all cleared, and a list whose entries were all deleted', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       range_selector: { presets: [] },
       header: {},
       color_list: [],
       yaxis: [],
       series: [{ entity: 'sensor.a', color_threshold: [] }],
     };
-    expect(configFromForm(config)).toEqual({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }] });
+    expect(configFromForm(config)).toEqual({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }] });
   });
 
   it('removes a section whose cleared fields are still there, undefined', () => {
-    expect(configFromForm({ type: 'custom:echarts-card', range_selector: { type: undefined }, series: [] })).toEqual({
-      type: 'custom:echarts-card',
+    expect(configFromForm({ type: 'custom:echarts-ha-card', range_selector: { type: undefined }, series: [] })).toEqual({
+      type: 'custom:echarts-ha-card',
       series: [],
     });
   });
 
   it('removes an option whose YAML box was emptied, which gives {}', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       echarts_config: {},
       config_templates: {},
       yaxis: [{ id: 'a', echarts_config: {} }],
       series: [{ entity: 'sensor.a', stroke_dash: {}, state_map: {} }],
     };
     expect(configFromForm(config)).toEqual({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       yaxis: [{ id: 'a' }],
       series: [{ entity: 'sensor.a' }],
     });
   });
 
   it('keeps the series, which the card needs, even when there is none', () => {
-    expect(configFromForm({ type: 'custom:echarts-card', series: [] })).toEqual({
-      type: 'custom:echarts-card',
+    expect(configFromForm({ type: 'custom:echarts-ha-card', series: [] })).toEqual({
+      type: 'custom:echarts-ha-card',
       series: [],
     });
   });
@@ -200,7 +200,7 @@ describe('a number in a text field', () => {
 describe('configToForm and configFromForm', () => {
   // What the card's YAML says, and what the form shows for it
   const yaml = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     downsample: true,
     range_selector: { navigation: true, presets: ['last_24h', { name: 'week', label: 'W', config: { graph_span: '7d' } }] },
     series: [
@@ -213,7 +213,7 @@ describe('configToForm and configFromForm', () => {
     ],
   };
   const form = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     downsample: {},
     range_selector: { navigation: {}, presets: [{ name: 'last_24h' }, { name: 'week', label: 'W', config: { graph_span: '7d' } }] },
     series: [
@@ -236,7 +236,7 @@ describe('configToForm and configFromForm', () => {
   });
 
   it('shows range_selector.compare true or a number as a dialog, and gives them back', () => {
-    const config = (compare: unknown) => ({ type: 'custom:echarts-card', range_selector: { compare, presets: ['today'] } });
+    const config = (compare: unknown) => ({ type: 'custom:echarts-ha-card', range_selector: { compare, presets: ['today'] } });
     expect(configToForm(config(true)).range_selector).toEqual({ compare: {}, presets: [{ name: 'today' }] });
     // A number N is the choices 1 to N
     expect(configToForm(config(3)).range_selector).toEqual({ compare: { choices: ['1', '2', '3'] }, presets: [{ name: 'today' }] });
@@ -266,7 +266,7 @@ describe('configToForm and configFromForm', () => {
   });
 
   it('keeps navigation: false, which the form shows as not set', () => {
-    const config = { type: 'custom:echarts-card', range_selector: { navigation: false, presets: ['last_24h'] } };
+    const config = { type: 'custom:echarts-ha-card', range_selector: { navigation: false, presets: ['last_24h'] } };
     expect(configFromForm(configToForm(config))).toEqual(config);
   });
 });
@@ -288,7 +288,7 @@ describe('the summary of each series in the list of series', () => {
 
   it('is in the form only: shown under each series, and never given back to the card', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       all_series_config: { type: 'column' },
       series: [{ entity: 'sensor.a', type: 'column', group_by: { func: 'avg' } }, { entity: 'sensor.b' }],
     };
@@ -429,7 +429,7 @@ describe('[[[ ]]] code in the form', () => {
 
   it('keeps code as written on its way to the form and back', () => {
     const config = {
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       series: [{ entity: 'sensor.a', stroke_width: '[[[ return 2; ]]]' }],
       range_selector: { presets: ['1h', { name: '24h', sampling: '[[[ return true; ]]]' }], navigation: '[[[ return true; ]]]' },
     };

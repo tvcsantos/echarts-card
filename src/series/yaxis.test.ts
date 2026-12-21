@@ -27,7 +27,7 @@ function makeConfig(series: SerieOptions[], options: Partial<ChartCardConfig> = 
       }) as unknown as ChartCardSeriesConfig,
   );
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     chart_type: 'line',
     graph_span: '1h',
     series: all,

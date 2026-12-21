@@ -1,7 +1,7 @@
 title: Compare
 path: compare
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'compare: 2 on one series, graph_span 1d' }
     graph_span: 1d
     span: { start: day }
@@ -16,7 +16,7 @@ cards:
       - entity: sensor.random0_100
         name: not compared
         group_by: { func: max, duration: 1h }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'all_series_config compare: true + range_selector', show_states: true }
     range_selector:
       navigation: true
@@ -26,7 +26,7 @@ cards:
       - entity: sensor.energy_consumption
         name: Consumption
         statistics: { type: change }
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'header mode table', mode: table }
     graph_span: 1w
     span: { start: isoWeek }
@@ -40,7 +40,7 @@ cards:
   # Compare on or off: Second keeps its blue-to-red gradient, its axis and its labels, and each column stays beside its
   # previous weeks'. The card's `echarts_config.series` has one item per series of the config: copies take their own
   # series' item.
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'compare + echarts_config.series list' }
     graph_span: 1w
     span: { start: isoWeek }

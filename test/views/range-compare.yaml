@@ -5,7 +5,7 @@ cards:
     cards:
       # Menu of checkboxes: vs -1d, vs -2d, vs -3d, any of them at once, kept when switching presets or moving with
       # the arrows. The second series has compare: false and never gets copies.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Menu (compare 3), show_states: true }
         series:
           - entity: sensor.temperature
@@ -30,7 +30,7 @@ cards:
           compare: 3
           presets: [today, this_week, last_24h]
       # Toggle (one choice), dropdown presets, starts compared
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Toggle (compare true), show_states: true }
         series:
           - entity: sensor.energy_consumption
@@ -43,7 +43,7 @@ cards:
           compare: { default: 1 }
           presets: [this_week, this_month]
       # Choices with an offset: vs -1w and vs -1y, starts with last year ticked. The button shows -1y, or 2 with both
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "Choices (1, -1y)", show_states: true }
         series:
           - entity: sensor.energy_consumption
@@ -56,7 +56,7 @@ cards:
           presets: [this_week, this_month]
       # show.header_compare: diff (▲ 0.5 °C vs -1d, coloured), last (-1d: 20.8 °C), false (nothing); the tooltip_compare
       # of the first and last too: diff (+0.5 °C), false (nothing)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: header_compare + tooltip_compare, show_states: true }
         graph_span: 1d
         span: { start: day }
@@ -85,7 +85,7 @@ cards:
             show: { header_compare: false, tooltip_compare: false }
       # Compare to date, group_by: a meter going up 1 per hour. Today so far against yesterday until the same time:
       # 0% (the whole of yesterday would give about -40% in the afternoon)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: To date (group_by increase), show_states: true }
         graph_span: 1w
         span: { start: isoWeek }
@@ -102,7 +102,7 @@ cards:
               for (let t = start.getTime() - 86400000; t < last; t += 600 * 1000) points.push([t, t / 3600000]);
               return points;
       # Series compare as a list: the previous period, then last year (dashed, then dotted)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "Series compare [-1span, -1y]", show_states: true }
         graph_span: 1w
         span: { start: isoWeek }
@@ -113,13 +113,13 @@ cards:
             compare: [-1span, -1y]
             statistics: { type: change, period: day }
       # A range bar with a compare control drives the chart below (sync.follow)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         sync: { group: compare-bar }
         range_selector:
           navigation: true
           compare: 2
           presets: [today, this_week]
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Follower, show_states: true }
         sync: { group: compare-bar, follow: true }
         series:
@@ -134,13 +134,13 @@ cards:
               }
               return points;
       # The same without `follow` (#1340): the charts keep their own arrows, and compare when the bar does
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         sync: { group: compare-own-arrows }
         range_selector:
           compare: true
           presets: [this_week, this_month]
           layout: { top: { center: [presets, compare] } }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: No follow (1), show_states: true }
         sync: { group: compare-own-arrows }
         range_selector: &own_arrows
@@ -160,7 +160,7 @@ cards:
                 points.push([t, 20 + 5 * Math.sin(t / 86400000)]);
               }
               return points;
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: No follow (2), show_states: true }
         sync: { group: compare-own-arrows }
         range_selector: *own_arrows

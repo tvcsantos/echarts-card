@@ -17,7 +17,7 @@ The tooltip stands beside the pointer, further from a finger than from a mouse s
 With `modern_tooltip.enabled: false`, the chart shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` replaces both.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 modern_tooltip:
   time_format: ddd D MMM, HH:mm
 series:
@@ -55,7 +55,7 @@ The default tooltip is the title followed by `rows.map((r) => r.html).join('')`:
 A line under a series' row, from a series left out of the tooltip:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 12h
 series:
   - entity: sensor.living_room_temperature
@@ -85,7 +85,7 @@ modern_tooltip:
 For the change against the previous period, [`compare`](series.md#comparing-with-previous-periods) does it out of the box. With your own text, the change from yesterday:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1d
 span:
   start: day
@@ -143,7 +143,7 @@ When `tooltip_date_format` isn't set:
 * else the date and the time are displayed: `Dec 4, 2026, 2:00:00 PM`
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 # Dec 4, 2:00 PM (en, 12h), 4 de dez., 14:00 (pt, 24h): the time follows hours_12 or Home-Assistant
 tooltip_date_format:
@@ -158,7 +158,7 @@ series:
 ```
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 12month
 span:
   end: month

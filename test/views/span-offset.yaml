@@ -4,7 +4,7 @@ cards:
   - type: vertical-stack
     cards:
       # offset: -1span follows the preset: yesterday on today, last week on this_week, last month on this_month
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Previous period (statistics), show_states: true }
         series:
           - entity: sensor.energy_consumption
@@ -20,7 +20,7 @@ cards:
           navigation: true
           presets: [today, this_week, this_month, last_30d]
       # A generated line with a daily shape: -1span lies on top of the series on last_24h / last_7d
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Previous period (line), show_states: true }
         all_series_config: &generated
           unit: °C
@@ -39,7 +39,7 @@ cards:
         range_selector:
           presets: [last_6h, last_24h, last_7d]
       # No range selector: -2span with graph_span 12h is -24h
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: '-2span, graph_span 12h' }
         graph_span: 12h
         all_series_config: *generated

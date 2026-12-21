@@ -30,7 +30,7 @@ export type BlockName = 'haTitle' | 'title' | 'states' | (typeof RANGE_BLOCKS)[n
 
 export function measure(page: Page): Promise<CardLayout> {
   return page.evaluate(() => {
-    const card = document.querySelector('echarts-card') as any;
+    const card = document.querySelector('echarts-ha-card') as any;
     const root: ShadowRoot = card.shadowRoot;
     const haCard = root.querySelector('ha-card') as HTMLElement;
     const warning = root.querySelector('hui-warning, ha-card.warning');

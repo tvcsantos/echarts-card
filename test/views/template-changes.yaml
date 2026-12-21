@@ -9,7 +9,7 @@ cards:
           - input_boolean.test_boolean
           - sensor.counter
       # The header only: zoom, hover or hide a series first, nothing of the chart may move
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header:
           show: true
           title: "[[[ return '1. Header only, chart untouched: ' + states['input_boolean.test_boolean'].state; ]]]"
@@ -20,7 +20,7 @@ cards:
           - entity: sensor.random0_100
             group_by: { func: avg, duration: 10min }
       # The look: no empty chart, no N/A in the header, a zoom stays
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "2. Look: new chart at once, zoom kept" }
         graph_span: 6h
         series:
@@ -29,7 +29,7 @@ cards:
             color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
             curve: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'stepline' : 'smooth'; ]]]"
             group_by: { func: avg, duration: 10min }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "3. echarts_config: new chart at once" }
         graph_span: 6h
         series:
@@ -41,7 +41,7 @@ cards:
   - type: vertical-stack
     cards:
       # The color changes every second, which also tests that nothing piles up
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "4. Color every second: no blinking" }
         graph_span: 6h
         series:
@@ -49,7 +49,7 @@ cards:
             color: "[[[ return `hsl(${(Number(states['sensor.counter'].state) * 20) % 360}, 80%, 50%)`; ]]]"
             group_by: { func: avg, duration: 10min }
       # Statistics are never cached: they were fetched again for each change
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "5. Statistics: new chart at once" }
         graph_span: 2d
         series:
@@ -58,7 +58,7 @@ cards:
             color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'orange' : 'teal'; ]]]"
             statistics: { type: mean, period: hour }
       # Move back with the arrows first: the chart stays on that period
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "6. Arrows: stays on the period shown" }
         range_selector:
           default: 1h
@@ -77,7 +77,7 @@ cards:
               return points;
   - type: vertical-stack
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "7. Pie: new colors at once, no animation" }
         chart_type: pie
         series:
@@ -86,7 +86,7 @@ cards:
           - entity: sensor.random_0_1000
             color: gray
       # A slow generator: the chart would stay empty for 2 s if it loaded again
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "8. Slow data (2 s), color only: at once" }
         graph_span: 6h
         series:
@@ -97,13 +97,13 @@ cards:
               await new Promise((resolve) => setTimeout(resolve, 2000));
               return Array.from({ length: 37 }, (_, i) => [start.getTime() + i * 600000, Math.sin(i / 4) * 10]);
       # The data itself changes: the chart and the header stay until the history is there, then change together
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "9. Entity and span: swapped once loaded" }
         graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1h' : '3h'; ]]]"
         series:
           - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"
       # The same with 2 s to load: spinner on the old chart, then chart, title and value change together
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header:
           show: true
           title: "[[[ return '10. Slow swap (2 s): ' + (states['input_boolean.test_boolean'].state === 'on' ? '2h' : '8h'); ]]]"
@@ -117,7 +117,7 @@ cards:
               const step = (end - start) / 72;
               return Array.from({ length: 73 }, (_, i) => [start.getTime() + i * step, 20 + Math.sin((i * step) / 900000) * 10]);
       # The color changes every second, faster than the data loads (2 s): the chart still shows, its loads don't pile up
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "11. Slow data, color every second" }
         graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '3h' : '6h'; ]]]"
         series:
@@ -128,7 +128,7 @@ cards:
               return Array.from({ length: 73 }, (_, i) => [start.getTime() + (i * (end - start)) / 72, Math.cos(i / 8) * 10]);
       # Presets, calendar and compare with 2 s to load: the button and the dates change at once, the chart and the
       # header's value once the data is there. Click fast, or use the arrows meanwhile: the last pick wins
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: "12. Range selector: swapped once loaded (2 s)" }
         range_selector:
           navigation: true

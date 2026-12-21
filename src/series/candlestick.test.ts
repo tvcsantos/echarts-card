@@ -92,7 +92,7 @@ describe('splitGeneratedCandles', () => {
 describe('candlestickConfigError', () => {
   const config = (serie: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     ({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', type: 'candlestick', ...serie }],
       ...extra,
     }) as ChartCardExternalConfig;

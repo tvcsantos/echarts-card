@@ -43,7 +43,7 @@ You can have as many y-axis as there are series defined in your configuration or
 * Simple example with one y-axis:
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     header:
       show: true
       title: Max Soft Bounds + Min Fixed Bound
@@ -69,7 +69,7 @@ You can have as many y-axis as there are series defined in your configuration or
     ![multi_y_axis](../images/multi_y_axis.png)
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 20min
     yaxis:
       - id: first # identification name of the first y-axis

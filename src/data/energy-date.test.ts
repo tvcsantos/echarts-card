@@ -30,7 +30,7 @@ describe('energyCollectionKey, where Home Assistant keeps the period its energy 
 });
 
 describe('checkEnergyDate', () => {
-  const card = (extra: Partial<ChartCardExternalConfig>) => ({ type: 'custom:echarts-card', series: [], ...extra }) as ChartCardExternalConfig;
+  const card = (extra: Partial<ChartCardExternalConfig>) => ({ type: 'custom:echarts-ha-card', series: [], ...extra }) as ChartCardExternalConfig;
 
   it('takes a card without range_selector', () => {
     expect(() => checkEnergyDate(card({ energy_date_selection: true }))).not.toThrow();
@@ -94,7 +94,7 @@ describe("energySampling, Home Assistant's energy cards' buckets", () => {
 
 describe('energyConfig, the config that shows the picked period', () => {
   const card: ChartCardExternalConfig = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '1h',
     span: { start: 'day' },
     energy_date_selection: true,
@@ -155,7 +155,7 @@ describe('energyConfig, the config that shows the picked period', () => {
 
 describe('energy_date_selection.today: graph_span, the picker on today', () => {
   const card: ChartCardExternalConfig = {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '24h',
     span: { end: 'hour' },
     energy_date_selection: { today: 'graph_span' },

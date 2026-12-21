@@ -1,15 +1,15 @@
 import { LitElement, css, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { HomeAssistant } from 'custom-card-helpers';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { configForm, configFromForm, configToForm, FormField, localizedGroups, withCode } from './editor-schema';
 import { fireEvent } from '../card/fire-event';
 import { atLeastVersion } from '../utils/utils';
+import { CARD_ELEMENT, defineElement } from '../card/define-element';
 
 // The card's visual editor: Home Assistant's own form (`ha-form`), drawn from editor-schema.ts, one form per group
 // of options under its heading. The config goes through configToForm on its way to the forms, and through
 // configFromForm on its way back to the card. A field with `[[[ ]]]` code shows it as text (see withCode).
-@customElement('echarts-card-editor')
 export class EChartsCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
@@ -70,3 +70,5 @@ export class EChartsCardEditor extends LitElement {
     fireEvent(this, 'config-changed', { config: configFromForm(ev.detail.value) });
   }
 }
+
+defineElement(`${CARD_ELEMENT}-editor`, EChartsCardEditor);

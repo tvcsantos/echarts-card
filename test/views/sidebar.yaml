@@ -5,7 +5,7 @@ title: Sidebar
 path: sidebar
 type: sidebar
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'Sidebar view, 2s updates (#1213)' }
     graph_span: 10min
     update_interval: 2s

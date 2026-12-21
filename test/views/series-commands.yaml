@@ -50,7 +50,7 @@ cards:
       - type: grid
         columns: 4
         cards:
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             chart_id: a
             header: { show: true, title: 'A1 (chart_id a): avg + compare, max (id max), temp', show_states: true }
             graph_span: 6h
@@ -87,7 +87,7 @@ cards:
                     points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
                   }
                   return points;
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             chart_id: a
             header: { show: true, title: 'A2 (chart_id a): 1000, temp', show_states: true }
             graph_span: 6h
@@ -112,7 +112,7 @@ cards:
                     points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
                   }
                   return points;
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             chart_id: b
             header: { show: true, title: 'B (chart_id b): random (hide/show in header), temp', show_states: true }
             graph_span: 6h
@@ -138,7 +138,7 @@ cards:
                     points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
                   }
                   return points;
-          - type: custom:echarts-card
+          - type: custom:echarts-ha-card
             header: { show: true, title: 'None (no chart_id): random + 2 compared, max (id max), temp', show_states: true }
             graph_span: 6h
             series:

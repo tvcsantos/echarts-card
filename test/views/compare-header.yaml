@@ -3,7 +3,7 @@ path: compare-header
 # show.header_compare against the period before, with generated values that say when they're from:
 # date * 100 + hour (13th 14:00 → 1314). `last` shows the compared value itself, `diff` the change
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'header_compare: last (yesterday''s value that is compared)', mode: table }
     graph_span: 1d
     span: { start: day }
@@ -27,7 +27,7 @@ cards:
       - name: forecast, after_now
         show: { header_compare: last, in_header: after_now }
         data_generator: *forecast
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: 'header_compare: diff', mode: table }
     graph_span: 1d
     span: { start: day }

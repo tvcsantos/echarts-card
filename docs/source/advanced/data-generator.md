@@ -80,7 +80,7 @@ Let's take this example:
 * This is data in the future, but I want to display them so I need to build them myself using `data_generator`:
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 4d # I have 4 days worth of data in the future in the attributes
     span:
       start: hour # I want to display from the start of the current hours 4 days into the future
@@ -102,7 +102,7 @@ Let's take this example:
 Some data isn't in the state or the attributes of an entity: Home Assistant only gives it as the answer of an action. The forecast of a weather entity comes from `weather.get_forecasts`, the events of a calendar from `calendar.get_events`. With `data_action`, the card performs the action itself and gives the answer to the `data_generator`, as `response`. No template sensor needed:
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 span:
   start: day
@@ -134,7 +134,7 @@ Try the action in Home Assistant first, in **Developer tools** > **Actions**: it
 `[[[ ]]]` code in `data_action` gets `start` and `end`, the period the series shows, beside [the usual names](javascript.md#in-every). With the arrows of a [range selector](../config/range-selector.md), the card asks again for the period you move to. Here, the events of a calendar as the bars of a [timeline](../charts/timeline.md):
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 chart_type: timeline
 graph_span: 7d
 span:

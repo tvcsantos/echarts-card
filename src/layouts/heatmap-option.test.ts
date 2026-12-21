@@ -24,7 +24,7 @@ function makeConfig(series: Partial<ChartCardSeriesConfig>[], heatmap?: ChartCar
       }) as ChartCardSeriesConfig,
   );
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     chart_type: 'heatmap',
     heatmap,
     graph_span: heatmap?.rows === 'hours' ? '3d' : '6h',

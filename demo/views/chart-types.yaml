@@ -7,7 +7,7 @@ sections:
         heading: Line
         icon: mdi:chart-bell-curve-cumulative
         subtitle: 'type: line'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         header:
           title: Inside and outside
@@ -27,7 +27,7 @@ sections:
         heading: Area
         icon: mdi:chart-areaspline
         subtitle: 'type: area'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 2d
         header:
           title: Solar power
@@ -50,7 +50,7 @@ sections:
         heading: Column
         icon: mdi:chart-bar
         subtitle: 'type: column'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Energy per hour
@@ -70,7 +70,7 @@ sections:
         heading: Columns and a line
         icon: mdi:chart-multiple
         subtitle: two y axes
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 14d
         span:
           end: day
@@ -103,7 +103,7 @@ sections:
         heading: Stacked
         icon: mdi:chart-timeline-variant
         subtitle: 'stacked: true'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 7d
         span:
           end: day
@@ -130,7 +130,7 @@ sections:
         heading: Scatter
         icon: mdi:chart-scatter-plot
         subtitle: 'chart_type: scatter'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: scatter
         graph_span: 12h
         header:
@@ -152,7 +152,7 @@ sections:
         heading: Pie
         icon: mdi:chart-pie
         subtitle: 'chart_type: pie'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: pie
         graph_span: 1d
         span:
@@ -177,7 +177,7 @@ sections:
         heading: Donut
         icon: mdi:chart-donut
         subtitle: 'chart_type: donut'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: donut
         graph_span: 1d
         span:
@@ -201,7 +201,7 @@ sections:
         heading: Radial bar
         icon: mdi:chart-arc
         subtitle: 'chart_type: radialBar'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: radialBar
         header:
           title: Server
@@ -218,7 +218,7 @@ sections:
         heading: Timeline
         icon: mdi:chart-gantt
         subtitle: 'chart_type: timeline'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: timeline
         graph_span: 12h
         header:
@@ -243,7 +243,7 @@ sections:
         heading: Heatmap
         icon: mdi:grid
         subtitle: 'chart_type: heatmap'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: heatmap
         graph_span: 7d
         span:
@@ -262,7 +262,7 @@ sections:
             name: Bedroom
           - entity: sensor.office_temperature
             name: Office
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: heatmap
         heatmap:
           rows: hours
@@ -288,7 +288,7 @@ sections:
         heading: Candlestick
         icon: mdi:finance
         subtitle: 'type: candlestick'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 14d
         header:
           title: Outside, a candle a day
@@ -306,7 +306,7 @@ sections:
         heading: Min/max band
         icon: mdi:chart-bell-curve
         subtitle: 'type: rangeArea'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 3d
         header:
           title: Outside, every 6 hours

@@ -29,7 +29,7 @@ function makeConfig(series: Serie[], extra: Partial<ChartCardConfig> = {}): Char
       }) as ChartCardSeriesConfig,
   );
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '2h',
     series: all,
     series_in_graph: all.filter((serie) => serie.show.in_chart),

@@ -16,7 +16,7 @@ Without `header_actions`, with the [`modern` layout](layouts.md), a tap on a ser
 The header shows the hidden series dimmed. Buttons of other cards can run them too, see [below](#hide-or-show-series-from-another-card).
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -27,7 +27,7 @@ series:
 A series drawn again over its previous periods (with [`compare`](series.md#comparing-with-previous-periods), or when the [energy date picker](energy-date.md) compares) takes them along: `toggle-series`, `show-series` and `hide-series` hide or show them with it, `isolate-series` keeps them with it, and hovering it keeps them highlighted.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -41,7 +41,7 @@ series:
 
 Example:
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.indoor_temperature
     header_actions:

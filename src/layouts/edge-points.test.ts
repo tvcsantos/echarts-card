@@ -114,7 +114,7 @@ function makeConfig(serie: Partial<ChartCardSeriesConfig>, extra: Partial<ChartC
     { entity: 'sensor.s0', ...serie, index: 0, show: seriesShowWithDefaults(serie.show) } as ChartCardSeriesConfig,
   ];
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '1d',
     series: all,
     series_in_graph: all.filter((s) => s.show.in_chart),

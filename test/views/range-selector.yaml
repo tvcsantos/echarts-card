@@ -6,7 +6,7 @@ cards:
       # Stock session 15:00-23:00: one session per arrow click (default step = 1 day, not 8h), weekends and a
       # session that hasn't started yet skipped (a Saturday or before 15:00 shows the last session). Week and
       # Month still move a week and a month.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Session, show_states: true }
         series:
           - entity: sensor.temperature
@@ -38,7 +38,7 @@ cards:
       # Built-in presets, buttons on top. The generator makes hourly values over the window (up to now) that
       # change from day to day (a factor of the date). this_year: orange, months,
       # title "Energy this year", range "2026"; last_7d: hourly buckets (its own all_series_config).
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: Energy, show_states: true }
         now: { show: true }
         all_series_config:
@@ -77,7 +77,7 @@ cards:
               config:
                 all_series_config: { group_by: { duration: 1h } }
       # Dropdown in the header, real long-term statistics.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Statistics, dropdown in header', show_states: true }
         series:
           - entity: sensor.outside_temperature
@@ -89,7 +89,7 @@ cards:
           presets: [last_24h, yesterday, last_7d, this_month]
       # Bottom, centred, no labels between the arrows; one step into the future allowed. Custom presets keep
       # the card's span; `adapt_period: false`.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Bottom, centred, custom presets, max: 1', show_states: true }
         graph_span: 12h
         now: { show: true }
@@ -109,7 +109,7 @@ cards:
               config: { graph_span: 2h }
             - last_1h
       # Raw history (no grouping) with a label on the arrows: last_12h / today; series entry by index.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Raw, align start', show_states: true }
         series:
           - entity: sensor.random0_100

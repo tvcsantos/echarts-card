@@ -12,7 +12,7 @@ The prices come from the `raw_today` and `raw_tomorrow` attributes of the [Nord 
 
 <!-- example: prices -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1d
 span:
   start: day
@@ -62,7 +62,7 @@ The same prices, with the N cheapest hours of the day in green. N is the state o
 
 <!-- example: cheapest-hours -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 1d
 span:
   start: day
@@ -99,7 +99,7 @@ The card asks Home Assistant for the forecast with a [`data_action`](../advanced
 
 <!-- example: forecast -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 span:
   start: day
@@ -163,7 +163,7 @@ The temperature of a room against its thermostat's target, with when the heater 
 ```yaml
 type: vertical-stack
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header:
       title: Living room
@@ -178,7 +178,7 @@ cards:
         unit: °C
         curve: stepline
         stroke_dash: 4
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     chart_type: timeline
     graph_span: 24h
     header:
@@ -204,7 +204,7 @@ The energy used per hour, day or month, from Home Assistant's long-term statisti
 
 <!-- example: energy -->
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   title: Energy
   icon: mdi:lightning-bolt

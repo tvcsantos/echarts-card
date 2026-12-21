@@ -146,7 +146,7 @@ describe('computeName', () => {
 describe('config validation', () => {
   const check = (name: unknown) =>
     createCheckers(exportedTypeSuite).ChartCardExternalConfig.strictCheck({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       series: [{ entity: 'sensor.a', name }],
     });
 

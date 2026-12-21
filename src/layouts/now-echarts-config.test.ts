@@ -23,7 +23,7 @@ function makeConfig(count: number, extra: Partial<ChartCardConfig> = {}): ChartC
       }) as ChartCardSeriesConfig,
   );
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '2h',
     series: all,
     series_in_graph: all,

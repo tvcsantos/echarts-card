@@ -13,7 +13,7 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 const HOUR = 3600000;
@@ -36,7 +36,7 @@ const drawn = async (serie: Record<string, unknown>) => {
     const data_generator = `const now = ${NOW}; const h = ${HOUR};
       return [[now - 2 * h, 'cheap'], [now + 2 * h, 'expensive'], [now + 6 * h, 'cheap']];`;
     c.setConfig({
-      type: 'custom:echarts-card',
+      type: 'custom:echarts-ha-card',
       chart_type: 'timeline',
       graph_span: '1d',
       span: { start: 'day' },

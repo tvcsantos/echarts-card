@@ -2,7 +2,7 @@ title: Docs screenshots
 path: docs
 cards:
   # aggregate_func.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 1h
     header: { show: false }
     series:
@@ -12,7 +12,7 @@ cards:
       - { entity: sensor.random0_100, name: LAST, curve: smooth, type: line, group_by: { duration: 10min, func: last } }
       - { entity: sensor.random0_100, name: FIRST, curve: smooth, type: line, group_by: { duration: 10min, func: first } }
   # candlestick.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 12h
     header: { show: true, title: Electricity price, show_states: true }
     series:
@@ -34,7 +34,7 @@ cards:
           }
           return candles;
   # minimal.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     layout: minimal
     graph_span: 24h
     header: { show: true, title: Outside, show_states: true }
@@ -47,7 +47,7 @@ cards:
         name: Humidity
         data_generator: !include shared/humidity.yaml
   # multi-graph.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 6h
     header: { show: false }
     series:
@@ -61,7 +61,7 @@ cards:
         name: Office Humidity
         group_by: { func: avg, duration: 30min }
   # multi_y_axis.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 20min
     yaxis:
       - { id: first, decimals: 0, echarts_config: { splitNumber: 4 } }
@@ -73,7 +73,7 @@ cards:
       - { entity: sensor.random0_100, yaxis_id: first, transform: 'return Number(x) + 30;' }
       - { entity: sensor.random0_100, yaxis_id: first, transform: 'return Number(x) - 30;' }
   # now-marker.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 1d
     span: { start: day }
     now: { show: true, label: Now }
@@ -91,7 +91,7 @@ cards:
           }
           return pts;
   # range_area.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 3d
     header: { show: true, title: Outside temperature, show_states: true }
     series:
@@ -105,7 +105,7 @@ cards:
         name: Mean
         data_generator: !include shared/mean.yaml
   # range_selector.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true }
     all_series_config: { type: column }
     series:
@@ -132,7 +132,7 @@ cards:
         - { name: this_month, icon: mdi:calendar-month }
         - { name: this_year, config: { header: { title: Energy this year } } }
   # range_layout.png: the arrows beside the total, the presets and compare under the chart
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Washing machine, show_states: true }
     series:
       - entity: sensor.temperature
@@ -175,7 +175,7 @@ cards:
         bottom: { center: [presets, compare] }
       presets: [this_week, this_month, this_year]
   # range_layout_side.png: states on the left, the arrows above them and compare at the bottom of their column
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true, position: left }
     all_series_config: { type: column, unit: kWh, float_precision: 1 }
     series:
@@ -212,14 +212,14 @@ cards:
         top: { end: [presets] }
       presets: [this_week, this_month]
   # range_bar.png (this card and the next)
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     sync: { group: docs-bar }
     range_selector:
       navigation: true
       layout: { top: { center: [navigation, presets] } }
       default: this_month
       presets: [today, this_week, this_month, calendar]
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true }
     sync: { group: docs-bar, follow: true }
     all_series_config: { type: column }
@@ -239,7 +239,7 @@ cards:
           }
           return points;
   # compare.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy this week, show_states: true }
     graph_span: 1w
     span: { start: isoWeek }
@@ -251,7 +251,7 @@ cards:
         compare: 2
         statistics: { type: change, period: day }
   # range_compare.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true }
     series:
       - entity: sensor.energy_consumption
@@ -264,7 +264,7 @@ cards:
       compare: { choices: [1, 2, -1y], default: [1, -1y] }
       presets: [this_week, this_month]
   # compare_yoy.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy this month, show_states: true }
     graph_span: 1month
     span: { start: month }
@@ -277,7 +277,7 @@ cards:
         statistics: { type: change, period: day }
   # energy_date.png (this card and the next)
   - type: energy-date-selection
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true }
     energy_date_selection: true
     all_series_config: { type: column }
@@ -287,7 +287,7 @@ cards:
         float_precision: 1
         statistics: { type: change }
   # range_calendar.png, range_calendar_popup.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header: { show: true, title: Energy, show_states: true }
     all_series_config: { type: column }
     series:
@@ -314,7 +314,7 @@ cards:
         - name: calendar
           ranges: [yesterday, last_week, last_month, last_7d, last_30d]
   # timeline.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     chart_type: timeline
     graph_span: 8min
     header: { show: true, title: House, show_states: true, colorize_states: true }
@@ -329,7 +329,7 @@ cards:
       - { entity: lock.front_door, name: Front door }
       - { entity: climate.hvac, attribute: hvac_action, name: HVAC }
   # timeline_generator.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     chart_type: timeline
     graph_span: 24h
     span: { start: day }
@@ -364,7 +364,7 @@ cards:
           ]);
         state_map: { watering: { color: '#3498db', label: Watering } }
   # area_fade_zero.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { show: true, title: Outside, show_states: true }
     yaxis: [{ min: -8, max: 8, decimals: 0, echarts_config: { interval: 4 } }]
@@ -377,7 +377,7 @@ cards:
           const temps = [-2, -3, -4, -5, -6, -6, -7, -6, -4, -1, 2, 4, 5, 6, 6, 5, 3, 1, 0, -1, -2, -2, -3, -4, -4];
           return temps.map((temp, i) => [start.getTime() + i * 3600 * 1000, temp]);
   # area_fade.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { show: true, title: Outside, show_states: true }
     yaxis:
@@ -409,7 +409,7 @@ cards:
           return points;
 
   # states.png: a binary_sensor without a transform
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 12h
     header: { show: true, title: Living room, show_states: true }
     yaxis:
@@ -458,7 +458,7 @@ cards:
           return pts;
 
   # range_area_series.png: test/docs-data.py, then test/docs-data.js
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { show: true, title: Living room, show_states: true }
     series:
@@ -480,7 +480,7 @@ cards:
           idle: { value: 0, label: 'Off' }
         range: { low: room, high: setpoint }
   # range_area_sides.png: test/docs-data.py, then test/docs-data.js
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header: { show: true, title: Living room, show_states: true }
     series:

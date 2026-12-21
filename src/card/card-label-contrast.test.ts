@@ -14,7 +14,7 @@ beforeAll(async () => {
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
   await import('../echarts-card');
-  Card = g.customElements.get('echarts-card');
+  Card = g.customElements.get('echarts-ha-card');
 });
 
 const hass = {
@@ -29,7 +29,7 @@ const GREY = '#9e9e9e';
 const cardWith = (config: Record<string, unknown>) => {
   const c = new Card();
   c._initialLoad = vi.fn();
-  c.setConfig({ type: 'custom:echarts-card', ...config });
+  c.setConfig({ type: 'custom:echarts-ha-card', ...config });
   c.hass = hass;
   return c;
 };

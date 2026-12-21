@@ -1,5 +1,5 @@
 import { LitElement, css, html, TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { HomeAssistant } from 'custom-card-helpers';
 import { CardKey, localize } from '../i18n/localize';
@@ -10,10 +10,10 @@ import { dateStyle, formatDateField, formatTimeField, isDateField, isTimeField, 
 import { firstWeekday } from '../data/first-weekday';
 import { calendarChoice, CalendarDraft, calendarFields, CalendarFields, CalendarPick, presetWindow } from './range-calendar';
 import { presetConfig, RangePreset } from './range-selector';
+import { CARD_ELEMENT, defineElement } from '../card/define-element';
 
 // The pop-up of the range_selector's calendar: a period, or a range of its list, with the sampling. Apply sends what it
 // holds in a `calendar-pick` event (see CalendarPick)
-@customElement('echarts-card-calendar')
 export class EChartsCardCalendar extends LitElement {
   // The `calendar` preset
   @property({ attribute: false }) public calendar!: RangePreset;
@@ -397,3 +397,5 @@ export class EChartsCardCalendar extends LitElement {
     `;
   }
 }
+
+defineElement(`${CARD_ELEMENT}-calendar`, EChartsCardCalendar);

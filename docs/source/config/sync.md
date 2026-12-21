@@ -15,13 +15,13 @@ Cards in the same `sync` group work together:
 ```yaml
 type: vertical-stack
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     sync:
       group: energy
     series:
       - entity: sensor.power
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     sync:
       group: energy
@@ -40,7 +40,7 @@ To drive every chart from one card, give the `range_selector` to that card only,
 ```yaml
 type: vertical-stack
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     sync:
       group: energy
     range_selector:
@@ -48,7 +48,7 @@ cards:
       presets: [today, this_week, this_month]
     series:
       - entity: sensor.power
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     sync:
       group: energy
       follow: true
@@ -67,7 +67,7 @@ The main card doesn't need a chart: a card with a `range_selector` and no `serie
 ```yaml
 type: vertical-stack
 cards:
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     sync:
       group: energy
     range_selector:
@@ -76,7 +76,7 @@ cards:
         top:
           center: [navigation, presets]
       presets: [today, this_week, this_month, calendar]
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     sync:
       group: energy
       follow: true

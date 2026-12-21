@@ -23,7 +23,7 @@ function makeConfig(series: Partial<ChartCardSeriesConfig>[]): ChartCardConfig {
       }) as ChartCardSeriesConfig,
   );
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     chart_type: 'timeline',
     graph_span: '24h',
     series: all,

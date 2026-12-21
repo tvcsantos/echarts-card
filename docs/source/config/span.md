@@ -29,7 +29,7 @@ Eg:
 * Display 24h from the start of the current day (00:00 -> 23:59)
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 24h
     span:
       start: day
@@ -37,7 +37,7 @@ Eg:
 * Display 24 hours from the start of the previous day (00:00 -> 23:59, -1 day)
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 24h
     span:
       start: day
@@ -46,7 +46,7 @@ Eg:
 * Display 12h between 06:00 and 18:00 of the current day
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 12h
     span:
       start: day
@@ -55,7 +55,7 @@ Eg:
 * Display the last 7 days, the end of the graph is the end of the current day
 
     ```yaml
-    type: custom:echarts-card
+    type: custom:echarts-ha-card
     graph_span: 7d
     span:
       end: day

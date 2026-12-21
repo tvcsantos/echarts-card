@@ -3,7 +3,7 @@ title: Docs examples
 path: docs-examples
 cards:
   # multi-graph.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     series:
       - entity: sensor.living_room_temperature
@@ -19,7 +19,7 @@ cards:
           func: avg
           duration: 1h
   # aggregate-func.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 1h
     series:
       - entity: sensor.random0_100
@@ -48,7 +48,7 @@ cards:
           duration: 10min
           func: first
   # header-stats.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 24h
     header:
       title: Living room
@@ -59,7 +59,7 @@ cards:
           header_stats: [min, avg, max]
           chart_stats: [avg]
   # toggle-series.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 2d
     header:
       title: Temperatures
@@ -121,7 +121,7 @@ cards:
               echarts_card:
                 action: show-series
                 chart_id: temperatures
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_id: temperatures
         graph_span: 2d
         header:
@@ -138,7 +138,7 @@ cards:
           - entity: sensor.office_temperature
             name: Office
   # color-gradient.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 2d
     header:
       title: Living room
@@ -156,7 +156,7 @@ cards:
           - value: 21
             color: '#e53935'
   # color-breaks.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 2d
     header:
       title: Living room
@@ -177,7 +177,7 @@ cards:
           - value: 20.5
             color: '#fb8c00'
   # brush.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 7d
     header:
       title: Living room
@@ -189,7 +189,7 @@ cards:
         show:
           in_brush: true
   # brush_now.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 2d
     span:
       start: day
@@ -212,7 +212,7 @@ cards:
           return [...entity.attributes.raw_today, ...entity.attributes.raw_tomorrow]
             .map((price) => [new Date(price.start).getTime(), price.value]);
   # prices.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 1d
     span:
       start: day
@@ -253,7 +253,7 @@ cards:
               start: day
               offset: +1d
   # cheapest-hours.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 1d
     span:
       start: day
@@ -279,7 +279,7 @@ cards:
             fillColor: cheapest.includes(price) ? '#43a047' : '#90a4ae',
           }));
   # forecast.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     graph_span: 7d
     span:
       start: day
@@ -334,7 +334,7 @@ cards:
   # heating.png
   - type: vertical-stack
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         graph_span: 24h
         header:
           title: Living room
@@ -349,7 +349,7 @@ cards:
             unit: °C
             curve: stepline
             stroke_dash: 4
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         chart_type: timeline
         graph_span: 24h
         header:
@@ -366,7 +366,7 @@ cards:
                 color: '#cfd8dc'
                 label: Idle
   # energy.png
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     header:
       title: Energy
       icon: mdi:lightning-bolt

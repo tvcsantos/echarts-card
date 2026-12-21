@@ -4,13 +4,13 @@ type: sections
 sections:
   - type: grid
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         sync: { group: bar-sections }
         range_selector:
           navigation: true
           align: center
           presets: [today, this_week, this_month, calendar]
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: follower }
         sync: { group: bar-sections, follow: true }
         series:

@@ -8,7 +8,7 @@ With `energy_date_selection: true`, the chart shows the period picked in Home As
 type: vertical-stack
 cards:
   - type: energy-date-selection
-  - type: custom:echarts-card
+  - type: custom:echarts-ha-card
     energy_date_selection: true
     all_series_config:
       type: column

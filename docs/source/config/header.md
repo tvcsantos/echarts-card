@@ -30,7 +30,7 @@ How the states of the series are placed in the header, with `show_states: true`.
 | `axis` | The states of the series on an `opposite: true` y-axis on the right, the others on the left: each state is on the side of its axis |
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   title: 'states_align: axis'
   states_align: axis
@@ -83,7 +83,7 @@ Where the states of the series are, with `show_states: true`. The title stays on
 On a card too narrow for states beside the chart, they go on top, and come back beside the chart when the card is wider again.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   title: 'position: right'
   position: right
@@ -117,7 +117,7 @@ How the state of each series looks.
 Tapping or hovering a row of the table does what tapping or hovering the state does in the other modes.
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   title: 'mode: table'
   mode: table

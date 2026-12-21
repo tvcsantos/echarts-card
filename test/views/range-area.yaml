@@ -5,7 +5,7 @@ cards:
     cards:
       # apexcharts:outside_temperature: test statistics with a min, mean and max, imported with
       # recorder/import_statistics. A band from the min to the max of each hour, with the mean drawn through it
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Band + mean, hourly', show_states: true }
         graph_span: 2d
         series:
@@ -17,7 +17,7 @@ cards:
             name: Mean
             statistics: { type: mean, period: hour }
       # One series only: the header shows statistics.type (max), the band min..max. Extremas on the max.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Band alone, header = max, extremas', show_states: true }
         graph_span: 2d
         series:
@@ -28,7 +28,7 @@ cards:
             show: { extremas: true }
             statistics: { type: max, period: hour }
       # group_by: each 6h bucket spans from its lowest min to its highest max
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'group_by 6h, align middle' }
         graph_span: 3d
         series:
@@ -42,7 +42,7 @@ cards:
   - type: vertical-stack
     cards:
       # invert + color_threshold on the band
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'invert + color_threshold' }
         graph_span: 2d
         experimental: { color_threshold: true }
@@ -55,7 +55,7 @@ cards:
               - { value: -10, color: red }
               - { value: 0, color: blue }
       # brush
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Brush' }
         graph_span: 2d
         experimental: { brush: true }
@@ -69,7 +69,7 @@ cards:
             statistics: { period: hour }
             show: { in_brush: true }
       # Not supported: no statistics and no data_generator
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: no statistics or data_generator' }
         series:
           - entity: sensor.outside_temperature
@@ -79,7 +79,7 @@ cards:
     cards:
       # A forecast into the future: band + value (third element) in the header (after_now) and the legend,
       # extremas on the band
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Generator: forecast, value in header', show_states: true }
         graph_span: 1d
         span: { start: hour }
@@ -98,7 +98,7 @@ cards:
                 return [first + i * 3600000, [value - 1 - i / 6, value + 1 + i / 6], value];
               });
       # No value: the header and legend have nothing to show. A null edge leaves a gap. Line through the middle.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Generator: no value, gap at -6h', show_states: true }
         graph_span: 12h
         series:
@@ -117,7 +117,7 @@ cards:
               const last = moment().startOf('hour').valueOf();
               return [...Array(13).keys()].map((i) => [last - (12 - i) * 3600000, 15 + Math.cos(i / 3) * 3]);
       # group_by 3h: each bucket from its lowest low to its highest high, inverted
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Generator: group_by 3h max, invert', show_states: true }
         graph_span: 12h
         series:
@@ -129,7 +129,7 @@ cards:
               const last = moment().startOf('hour').valueOf();
               return [...Array(13).keys()].map((i) => [last - (12 - i) * 3600000, [i, i + 5], i + 2]);
       # Error (in the browser console, like any data_generator error): plain [timestamp, value] points
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: generator without a band' }
         series:
           - entity: sun.sun
@@ -140,7 +140,7 @@ cards:
     cards:
       # range: two entities that change at different times, no entity of its own (name, unit, actions from
       # the low edge, nothing in the header, name only in the legend). The line shows the low edge alone.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'range: 2 entities, no value', show_states: true }
         graph_span: 1h
         series:
@@ -153,7 +153,7 @@ cards:
           - entity: sensor.random0_100
             stroke_width: 1
       # range: two attributes of the series' entity (a thermostat's targets), the value is a third one.
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'range: attributes, value = current_temperature, group_by 30m', show_states: true }
         graph_span: 12h
         series:
@@ -165,7 +165,7 @@ cards:
               low: { attribute: target_temp_low }
               high: { attribute: target_temp_high }
       # range with statistics: the series' ones, the low edge takes their mean instead of the min
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'range: statistics mean..max, value = mean', show_states: true }
         graph_span: 3d
         series:
@@ -177,7 +177,7 @@ cards:
               low: { statistics: { type: mean, period: hour } }
               high: {}
       # range mixing statistics (daily max) and the raw history of a sensor
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'range: daily max stats .. raw temperature' }
         graph_span: 3d
         series:
@@ -186,7 +186,7 @@ cards:
             range:
               low: { entity: sensor.temperature }
               high: { entity: apexcharts:outside_temperature, statistics: { period: day } }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: attribute with statistics' }
         series:
           - entity: climate.ecobee
@@ -195,7 +195,7 @@ cards:
             range:
               low: { attribute: temperature }
               high: {}
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'Error: no entity, an edge without one' }
         series:
           - type: rangeArea

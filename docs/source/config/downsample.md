@@ -12,7 +12,7 @@ It changes what's drawn, not the data: the header, the legend, [`chart_stats`](s
 | `points` | number | `500` | How many candles or band points are drawn for each of those series, in the visible window. Line, area and column series don't use it: ECharts draws about one point per pixel of the chart |
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 graph_span: 7d
 downsample: true
 series:

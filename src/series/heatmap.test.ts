@@ -19,7 +19,7 @@ const H = 3600e3;
 const DAY = new Date(2026, 11, 7).getTime();
 
 const config = (options: Partial<ChartCardExternalConfig> = {}, series: object[] = [{ entity: 'sensor.a' }]) =>
-  ({ type: 'custom:echarts-card', chart_type: 'heatmap', series, ...options }) as ChartCardExternalConfig;
+  ({ type: 'custom:echarts-ha-card', chart_type: 'heatmap', series, ...options }) as ChartCardExternalConfig;
 
 describe('heatmapConfigError', () => {
   it('takes a heatmap of series, grouped as they like', () => {

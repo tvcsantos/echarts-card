@@ -25,7 +25,7 @@ function makeConfig(series: Serie[], extra: object = {}): ChartCardConfig {
     show: seriesShowWithDefaults(serie.show as ChartCardSeriesConfig['show']),
   }));
   return {
-    type: 'custom:echarts-card',
+    type: 'custom:echarts-ha-card',
     graph_span: '4h',
     series: all,
     series_in_graph: all,

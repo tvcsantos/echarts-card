@@ -10,7 +10,7 @@ sections:
       - type: heading
         heading: Lines & areas
       # What the card picker adds: a line and columns, header states
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Line + columns (the card picker one)', icon: mdi:chart-bar, show_states: true, colorize_states: true }
         series:
@@ -19,7 +19,7 @@ sections:
             type: column
             group_by: { func: avg, duration: 1h }
       # show.header_stats: min/avg/max under each value, over what the chart shows; Δ and Σ on the second
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Header stats', icon: mdi:sigma, show_states: true, colorize_states: true }
         graph_span: 6h
@@ -35,7 +35,7 @@ sections:
             group_by: { func: avg, duration: 30min }
             show: { header_stats: [diff, sum] }
       # Areas fade out from 0.5 at their top; opacity: 0.9 fades from 0.9
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Areas: default fade, opacity 0.9', icon: mdi:chart-areaspline }
         graph_span: 6h
@@ -50,7 +50,7 @@ sections:
             transform: 'return x / 20;'
             group_by: { func: avg, duration: 10min }
       # Areas fade towards zero: strongest furthest from it, as strong at the same distance on both sides
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: below zero (-9 to -1)' }
         graph_span: 24h
@@ -63,7 +63,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -9 + wave * 8];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: small dip (-2 to 20)' }
         graph_span: 24h
@@ -76,7 +76,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -2 + wave * 22];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: both sides (-8 to 10)' }
         graph_span: 24h
@@ -89,7 +89,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: zero off the chart (-60 to -50)' }
         graph_span: 24h
@@ -103,7 +103,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -60 + wave * 10];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: inverted (8 to -10)' }
         graph_span: 24h
@@ -117,7 +117,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: reversed axis (-8 to 10)' }
         graph_span: 24h
@@ -131,7 +131,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         stacked: true
         header: { show: true, title: 'Fade: stacked, below zero' }
@@ -153,7 +153,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -3 - wave * 2];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         stacked: true
         header: { show: true, title: 'Fade: stacked, both sides' }
@@ -175,7 +175,7 @@ sections:
                 const wave = (Math.sin(i / 5) + 1) / 2;
                 return [start.getTime() + i * 30 * 60 * 1000, -3 + wave * 5];
               });
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Fade: brush (-8 to 10)' }
         experimental: { brush: true }
@@ -192,7 +192,7 @@ sections:
               });
             show: { in_brush: true }
       # stroke_width and curve of the series still apply
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'stroke_width 4, stepline, dashed', icon: mdi:chart-line-variant }
         graph_span: 2h
@@ -206,7 +206,7 @@ sections:
             transform: 'return x / 10;'
             group_by: { func: avg, duration: 5min }
       # The labels of both axes are styled, not only the chart's single y axis
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Two y axes', icon: mdi:axis-arrow, show_states: true }
         graph_span: 6h
@@ -229,7 +229,7 @@ sections:
       - type: heading
         heading: Columns & statistics
       # Only the top of each stack is rounded
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Stacked columns', icon: mdi:chart-bar-stacked }
         graph_span: 12h
@@ -242,7 +242,7 @@ sections:
           - entity: sensor.random_0_1000
             transform: 'return x / 10;'
       # Columns going down: rounded at their bottom end
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Inverted columns', icon: mdi:swap-vertical }
         graph_span: 12h
@@ -256,7 +256,7 @@ sections:
             transform: 'return x / 10;'
             group_by: { func: avg, duration: 1h }
       # Statistics band + mean, with range_selector
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Statistics band + mean, range_selector', icon: mdi:chart-bell-curve, show_states: true }
         graph_span: 2d
@@ -271,7 +271,7 @@ sections:
           - entity: apexcharts:outside_temperature
             name: Mean
             statistics: { type: mean, period: hour }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Candlestick, daily', icon: mdi:finance, show_states: true }
         graph_span: 14d
@@ -285,7 +285,7 @@ sections:
       - type: heading
         heading: Others
       # Timeline bars stay square
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         chart_type: timeline
         graph_span: 6h
@@ -295,7 +295,7 @@ sections:
           - entity: binary_sensor.movement_backyard
           - entity: sun.sun
       # color_threshold keeps its gradient on a modern area
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'color_threshold, extremas, now', icon: mdi:thermometer }
         graph_span: 3h
@@ -311,7 +311,7 @@ sections:
               - { value: 50, color: '#ff9800' }
               - { value: 80, color: '#f44336' }
       # The brush under the chart gets the thin lines too
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Brush', icon: mdi:brush }
         graph_span: 6h
@@ -322,7 +322,7 @@ sections:
             show: { in_brush: true }
             group_by: { func: avg, duration: 5min }
       # z_index: the area in front of the columns, the line behind both (without z_index: in the order of series)
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'z_index: area > columns > line', icon: mdi:layers }
         graph_span: 6h
@@ -345,7 +345,7 @@ sections:
             transform: 'return parseFloat(x) + 10;'
             group_by: { func: avg, duration: 15min }
       # Gaps in the tooltip: the line has no value 155 to 220 min ago, the columns have no point 150 to 210 min ago
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'Gaps: empty line, hole in columns', icon: mdi:chart-timeline-variant-shimmer }
         graph_span: 6h
@@ -368,7 +368,7 @@ sections:
               }
               return out;
       # modern_tooltip.enabled: false, ECharts' own tooltip: only the series having a point at the time under the mouse
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         header: { show: true, title: 'modern_tooltip: off', icon: mdi:tooltip-outline }
         graph_span: 6h
@@ -382,7 +382,7 @@ sections:
             transform: 'return x / 10;'
             group_by: { func: avg, duration: 30min }
       # toggle-series on the classic layout: a tap on a header state hides/shows the series, the legend stays
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: classic
         header: { show: true, title: 'toggle-series, classic layout', icon: mdi:toggle-switch, show_states: true, colorize_states: true }
         graph_span: 3h
@@ -394,7 +394,7 @@ sections:
           - entity: sensor.random_0_1000
             transform: 'return x / 10;'
       # isolate-series: a tap shows only that series, a second tap shows them all again
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'isolate-series', icon: mdi:filter, show_states: true, colorize_states: true }
         graph_span: 3h
         all_series_config:
@@ -410,7 +410,7 @@ sections:
           - entity: sensor.random0_100
             name: Same name twice
             transform: 'return x / 4;'
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         layout: modern
         chart_type: donut
         header: { show: true, title: 'Donut', icon: mdi:chart-donut }

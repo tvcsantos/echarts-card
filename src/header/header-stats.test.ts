@@ -127,7 +127,7 @@ describe('statSymbol and statName', () => {
 
 describe('statsConfigError', () => {
   const config = (show: object, extra: object = {}) =>
-    ({ type: 'custom:echarts-card', series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', show }], ...extra }) as ChartCardExternalConfig;
+    ({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', show }], ...extra }) as ChartCardExternalConfig;
 
   it('accepts the known stats and percentiles from 0 to 100', () => {
     expect(

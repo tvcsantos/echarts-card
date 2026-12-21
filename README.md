@@ -1,5 +1,5 @@
 > [!NOTE]
-> ## `echarts-card`: `apexcharts-card` drawn with Apache ECharts
+> ## `echarts-ha-card`: `apexcharts-card` drawn with Apache ECharts
 >
 > This card is a fork of [`apexcharts-card`](https://github.com/RomRider/apexcharts-card) that renders its charts with [Apache ECharts](https://github.com/apache/echarts) (Apache License 2.0) instead of ApexCharts.js. It keeps all of its options, **except `apex_config`**, which is replaced by [`echarts_config`](https://tvcsantos.github.io/echarts-card/stable/advanced/echarts-config/). See [Migrating from apexcharts-card](https://tvcsantos.github.io/echarts-card/stable/advanced/migrating/).
 >
@@ -47,10 +47,13 @@ For a manual install, see the [installation guide](https://tvcsantos.github.io/e
 ## Quick start
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 series:
   - entity: sensor.temperature
 ```
+
+> [!IMPORTANT]
+> The card's type is now `custom:echarts-ha-card`. `custom:echarts-card` still works but is deprecated: another card uses the same name, so with both installed it may load the other card. Replace it in your dashboards. See [Renamed from `custom:echarts-card`](https://tvcsantos.github.io/echarts-card/stable/installation/#renamed-from-customecharts-card).
 
 Every option is described in the [documentation](https://tvcsantos.github.io/echarts-card/).
 

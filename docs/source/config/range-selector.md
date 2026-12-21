@@ -5,7 +5,7 @@ Adds buttons (or a dropdown) to the card to switch the chart between presets, li
 ![range_selector](../images/range_selector.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   show: true
   title: Energy
@@ -231,7 +231,7 @@ With `compare`, the range_selector gets a control that draws the series again ov
 ![range_compare](../images/range_compare.png)
 
 ```yaml
-type: custom:echarts-card
+type: custom:echarts-ha-card
 header:
   show: true
   title: Energy

@@ -6,7 +6,7 @@ cards:
   - type: grid
     columns: 2
     cards:
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'in_tooltip: modern tooltip', show_states: true }
         graph_span: 6h
         series:
@@ -24,7 +24,7 @@ cards:
             transform: 'return x / 10;'
             group_by: { func: avg, duration: 30min }
             show: { in_tooltip: false }
-      - type: custom:echarts-card
+      - type: custom:echarts-ha-card
         header: { show: true, title: 'in_tooltip: ECharts tooltip' }
         graph_span: 6h
         modern_tooltip: { enabled: false }
