@@ -55,7 +55,7 @@ describe('resolveCode', () => {
           color_threshold: [{ value: '[[[ return min; ]]]', color: 'red' }],
         },
       ],
-      now: { label: '[[[ return 1; ]]]', color: '[[[ return 1; ]]]' },
+      now: { label: '[[[ return 1; ]]]', color: '[[[ return 1; ]]]', echarts_config: { z: '[[[ return 1; ]]]' } },
       modern_tooltip: { time_format: '[[[ return 1; ]]]', custom: '[[[ return 1; ]]]' },
       range_selector: {
         presets: [{ name: 'a', skip: '[[[ return 1; ]]]', range_label: '[[[ return 1; ]]]', config: { yaxis: [{ max: '[[[ return value; ]]]' }] } }],

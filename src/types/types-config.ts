@@ -17,6 +17,9 @@ export interface ChartCardOptionsExternalConfig {
     show?: boolean;
     color?: string;
     label?: string;
+    // Merged into the ECharts series of the marker, eg. `markLine.label.position`
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    echarts_config?: any;
   };
   show?: {
     loading?: boolean;

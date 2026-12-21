@@ -101,6 +101,17 @@ describe('timeline chart', () => {
     expect(render(makeConfig([{ show: { datalabels: true } as ChartCardSeriesConfig['show'] }]))).toMatch(/>off</);
   });
 
+  it('merges now.echarts_config into the now marker', () => {
+    const config = {
+      ...makeConfig([{}]),
+      now: { show: true, echarts_config: { markLine: { label: { position: 'insideEndBottom' } } } },
+    };
+    const option = buildChartOption(config, makeHass(config), undefined, renderData(config));
+    const marker = option.series.find((s: { id: string }) => s.id === 'annotations');
+    expect(marker.markLine.label.position).toBe('insideEndBottom');
+    expect(marker.markLine.data).toEqual([{ xAxis: START + 22 * H }]);
+  });
+
   describe('barWidth in echarts_config', () => {
     /** The first bar of the chart, in a row 40px high */
     const bar = (echarts_config?: object) => {

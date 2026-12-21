@@ -293,6 +293,7 @@ class ChartsCard extends LitElement {
     brush?: unknown;
     axes?: unknown[];
     series?: unknown[];
+    now?: unknown;
   } = {};
   // The entities the `echarts_config` code read when it ran, and the hass of the functions it gave
   private _echartsRead = new Set<string>();
@@ -1500,6 +1501,7 @@ class ChartsCard extends LitElement {
         brush: config.brush?.echarts_config,
         axes: config.yaxis?.map((yaxis) => yaxis.echarts_config),
         series: config.series.map((serie) => serie.echarts_config),
+        now: config.now?.echarts_config,
       };
       this._echartsRead = new Set();
       this._echartsTracked = [];
@@ -1526,6 +1528,7 @@ class ChartsCard extends LitElement {
       const brush = run(this._echartsSource.brush);
       const axes = (this._echartsSource.axes ?? []).map(run);
       const series = (this._echartsSource.series ?? []).map(run);
+      const now = run(this._echartsSource.now);
       if (main.value) config.echarts_config = main.value;
       if (brush.value && config.brush) config.brush.echarts_config = brush.value;
       axes.forEach((axis, index) => {
@@ -1535,7 +1538,8 @@ class ChartsCard extends LitElement {
       series.forEach((serie, index) => {
         if (serie.value) config.series[index].echarts_config = serie.value;
       });
-      const runs = [main, brush, ...axes, ...series];
+      if (now.value && config.now) config.now.echarts_config = now.value;
+      const runs = [main, brush, ...axes, ...series, now];
       this._echartsRead = new Set(runs.flatMap((r) => [...r.read]));
       this._echartsTracked = runs.map((r) => r.tracked);
     } catch (e) {

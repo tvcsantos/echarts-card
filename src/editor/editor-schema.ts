@@ -327,6 +327,7 @@ export const configForm = {
       { name: 'show', selector: boolean },
       { name: 'color', selector: color },
       { name: 'label', selector: text },
+      { name: 'echarts_config', selector: yaml },
     ]),
     section('brush', [
       { name: 'selection_span', selector: text },

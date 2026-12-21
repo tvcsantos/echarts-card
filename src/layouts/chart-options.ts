@@ -238,6 +238,26 @@ function turnFadesOver(option: any) {
 }
 
 /**
+ * The series of the `now` marker, with `now.echarts_config` merged into it. The card keeps what places the marker: its
+ * id (the card's `echarts_config.series` finds it by it, see seriesConfigList), the time of its line, which moves on
+ * each update, and the text of its label, from `now.label`.
+ */
+function nowSeries(config: ChartCardConfig, now: NowMarker, background: string): any {
+  const s = nowAnnotation(now.x, now.label, now.color, background);
+  const own = config.now?.echarts_config;
+  if (!own) return s;
+  // the merge changes `s` itself, down to its line's data
+  const { id } = s;
+  const { formatter } = s.markLine.label;
+  const merged = mergeEChartsConfig(s, own);
+  merged.id = id;
+  if (!isPlainObject(merged.markLine)) merged.markLine = {};
+  merged.markLine.data = [{ xAxis: now.x }];
+  merged.markLine.label = { ...(isPlainObject(merged.markLine.label) ? merged.markLine.label : {}), formatter };
+  return merged;
+}
+
+/**
  * The card's `echarts_config.series` when it's a list, laid out as the ECharts `series` of a chart over time. The list
  * has one item for each series in the chart, in the order of the config, then one for each series of the brush, then
  * one for the `now` marker. The card's series don't come in that order: a compared copy (`compare`) right after its
@@ -858,7 +878,7 @@ function buildTimeseriesOption(
   }
 
   // Annotations (now marker)
-  if (data.now) series.push(nowAnnotation(data.now.x, data.now.label, data.now.color, data.theme.background));
+  if (data.now) series.push(nowSeries(config, data.now, data.theme.background));
 
   // The day shows when the chart covers more than one day; `modern_tooltip.time_format` replaces the card's format
   const xFormatter =
@@ -1986,7 +2006,7 @@ function buildTimelineOption(config: ChartCardConfig, hass: HomeAssistant | unde
       },
     },
   ];
-  if (data.now) series.push(nowAnnotation(data.now.x, data.now.label, data.now.color, data.theme.background));
+  if (data.now) series.push(nowSeries(config, data.now, data.theme.background));
   option.series = series;
   option.tooltip = {
     ...tooltipBase(data),

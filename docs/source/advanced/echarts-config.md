@@ -10,7 +10,7 @@ Hundreds of options are available and it is not possible to describe them all he
 * an object given where the card generates an array applies to every item: `yAxis: { splitNumber: 3 }` changes all the y-axis, `series: { symbol: 'diamond' }` changes all the series
 * when the [brush](../config/brush.md) is enabled, the `dataZoom` given in `echarts_config` are added after the one of the brush (change the brush with `brush.echarts_config`). The same with [`zoom`](../config/main.md): they are added after the card's own
 
-For the line, area, column and scatter charts, a list in `series` has one item for each series displayed in the chart (in the order of your configuration, without the ones with `in_chart: false`), then one for each series of the brush, then one for the `now` marker. Items past those add series of their own. The previous periods of [`compare`](../config/series.md#with-echarts_config) take the item of their series, and a [`rangeArea`](../charts/range-area.md) band counts as one series. A `pie` or a `donut` is a single series with one item per entity, and a `radialBar` starts with the grey track, followed by one series per entity. It is usually simpler to use the `echarts_config` of the series, the `yaxis` or the `brush` instead.
+For the line, area, column and scatter charts, a list in `series` has one item for each series displayed in the chart (in the order of your configuration, without the ones with `in_chart: false`), then one for each series of the brush, then one for the `now` marker. Items past those add series of their own. The previous periods of [`compare`](../config/series.md#with-echarts_config) take the item of their series, and a [`rangeArea`](../charts/range-area.md) band counts as one series. A `pie` or a `donut` is a single series with one item per entity, and a `radialBar` starts with the grey track, followed by one series per entity. It is usually simpler to use the `echarts_config` of the series, the `yaxis`, the `brush` or `now` instead.
 
 * :warning: Some options might not work in the context of this card.
 * :warning: Everything which is available through the default config of this card shouldn't be defined in `echarts_config`. If you do, it might break.
@@ -39,6 +39,7 @@ Other options take an `echarts_config` of their own, written the same way:
 * [a series](../config/series.md): for that series only
 * [`brush`](../config/brush.md): for the brush only
 * [`yaxis`](../config/yaxis.md): for each y-axis
+* [`now`](../config/now.md#with-echarts_config): for the marker of the current time only
 * the `config` of a [`range_selector` preset](../config/range-selector.md): an `echarts_config` there applies while the preset is picked
 
 ## JavaScript code: `[[[ ]]]`
