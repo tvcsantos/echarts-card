@@ -25,6 +25,7 @@ export function extremaAnnotations(
   o: {
     color: string;
     cardBackground: string;
+    haContrast?: boolean;
     plot?: ExtremaPlot;
     // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
     drawnAt: (ts: number) => number | undefined;
@@ -63,7 +64,7 @@ export function extremaAnnotations(
           position,
           distance: 6,
           formatter: o.formatValue(value) || '',
-          color: computeTextColor(o.color),
+          color: computeTextColor(o.color, o.haContrast),
           backgroundColor: o.color,
           borderColor: o.cardBackground,
           borderWidth: 2,
@@ -85,7 +86,7 @@ export function extremaAnnotations(
           position,
           distance: 26,
           formatter: o.formatTime(ts),
-          color: computeTextColor(background),
+          color: computeTextColor(background, o.haContrast),
           backgroundColor: background,
           borderRadius: 2,
           padding: [2, 4],
@@ -99,8 +100,14 @@ export function extremaAnnotations(
 }
 
 /** The line of `now`, with its label: a series of its own. `color` is a plain one (see computeColor) */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function nowAnnotation(x: number, text: string | undefined, color: string, cardBackground: string): any {
+export function nowAnnotation(
+  x: number,
+  text: string | undefined,
+  color: string,
+  cardBackground: string,
+  haContrast?: boolean,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
   return {
     id: 'annotations',
     name: 'annotations',
@@ -120,7 +127,7 @@ export function nowAnnotation(x: number, text: string | undefined, color: string
         // a function so that the label is displayed as it is written (no `{a}` templates)
         formatter: () => text || '',
         position: 'insideEndTop',
-        color: computeTextColor(color),
+        color: computeTextColor(color, haContrast),
         backgroundColor: color,
         borderColor: cardBackground,
         borderWidth: 2,

@@ -259,3 +259,29 @@ describe('values of a series with states', () => {
     expect(tooltipAt(unknown, START)).toBe('');
   });
 });
+
+// The labels drawn on a color, in black or white (RomRider/apexcharts-card#1410)
+describe('ha_label_contrast', () => {
+  // A grey where both rules differ
+  const GREY = '#9e9e9e';
+  const colors = (ha_label_contrast?: boolean) => {
+    const config = makeConfig([{ show: { datalabels: true } }], { ha_label_contrast, now: { show: true } });
+    const data = {
+      ...renderData([[[START, 1]]]),
+      colors: [GREY],
+      statLines: [[{ y: 1, text: '⌀ 1' }]],
+      now: { x: START + H, color: GREY, label: 'Now' },
+    } as ChartRenderData;
+    const { series } = buildChartOption(config, hass, undefined, data);
+    const main = series.find((serie: any) => serie.id === 'main-0');
+    const now = series.find((serie: any) => serie.id === 'annotations');
+    return { datalabels: main.label.color, chart_stats: main.markLine.label.color, now: now.markLine.label.color };
+  };
+
+  it('picks the text color of the data labels, chart_stats and now', () => {
+    const black = { datalabels: '#000', chart_stats: '#000', now: '#000' };
+    expect(colors()).toEqual(black);
+    expect(colors(false)).toEqual(black);
+    expect(colors(true)).toEqual({ datalabels: '#fff', chart_stats: '#fff', now: '#fff' });
+  });
+});

@@ -33,6 +33,26 @@ describe('extremaAnnotations', () => {
     expect(texts(serie(false))).toEqual([]);
   });
 
+  it('follows ha_label_contrast, on the value and on the time', () => {
+    const colors = (haContrast?: boolean) =>
+      extremaAnnotations(
+        serie('max+time'),
+        { min: [100, 2], max: [200, 9] },
+        {
+          color: '#9e9e9e',
+          // The time is written on a darker shade of it, #a8a8a8
+          cardBackground: '#dbdbdb',
+          haContrast,
+          drawnAt: (ts) => ts,
+          formatValue: String,
+          formatTime: String,
+        },
+      ).map((point) => point.label.color);
+    expect(colors()).toEqual(['#000', '#000']);
+    expect(colors(false)).toEqual(['#000', '#000']);
+    expect(colors(true)).toEqual(['#fff', '#fff']);
+  });
+
   it('shows one label when both are the same point', () => {
     const point: { min: HistoryPoint; max: HistoryPoint } = { min: [100, 5], max: [100, 5] };
     expect(texts(serie(true), point)).toEqual(['5 W']);
@@ -70,5 +90,10 @@ describe('nowAnnotation', () => {
       label: { show: true, backgroundColor: '#ffffff', color: '#000' },
     });
     expect(now.label.formatter()).toBe('Now');
+  });
+
+  it('follows ha_label_contrast', () => {
+    expect(nowAnnotation(1000, 'Now', '#9e9e9e', '#ffffff').markLine.label.color).toBe('#000');
+    expect(nowAnnotation(1000, 'Now', '#9e9e9e', '#ffffff', true).markLine.label.color).toBe('#fff');
   });
 });

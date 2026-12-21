@@ -3780,6 +3780,7 @@ class ChartsCard extends LitElement {
           {
             color: computeColor(this._colors[index], this),
             cardBackground: theme.background,
+            haContrast: this._config?.ha_label_contrast,
             plot: this._extremaPlots[index],
             drawnAt: this._drawnAt(serie.index, true, false),
             formatValue: (value) => myFormatNumber(value, this._hass?.locale, serie.float_precision) ?? undefined,
@@ -3955,6 +3956,7 @@ class ChartsCard extends LitElement {
       colors,
       (color) => computeColor(color, this),
       computeColor('var(--primary-text-color)', this),
+      config.ha_label_contrast,
     );
   }
 

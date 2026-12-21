@@ -243,7 +243,7 @@ function turnFadesOver(option: any) {
  * each update, and the text of its label, from `now.label`.
  */
 function nowSeries(config: ChartCardConfig, now: NowMarker, background: string): any {
-  const s = nowAnnotation(now.x, now.label, now.color, background);
+  const s = nowAnnotation(now.x, now.label, now.color, background, config.ha_label_contrast);
   const own = config.now?.echarts_config;
   if (!own) return s;
   // the merge changes `s` itself, down to its line's data
@@ -756,6 +756,7 @@ function buildTimeseriesOption(
       statLines: data.statLines?.[index],
       theme,
       resolveColor: data.resolveColor,
+      haContrast: config.ha_label_contrast,
     });
     const visualMap = buildColorThresholdVisualMap(
       config,
@@ -1073,7 +1074,7 @@ function statMarkLine(s: any, opts: SerieBuildOptions): void {
     lineStyle: { color, type: 'dashed', width: 1 },
     label: {
       position: 'insideEndTop',
-      color: computeTextColor(color),
+      color: computeTextColor(color, opts.haContrast),
       backgroundColor: color,
       // outlined in the card's background, to stand out from the bars behind it
       borderColor: opts.theme.background,
@@ -1133,6 +1134,8 @@ interface SerieBuildOptions {
   statLines?: StatLine[];
   theme: ChartTheme;
   resolveColor?: (color: string) => string;
+  /** `ha_label_contrast`: black or white on a color as Home Assistant's history graph picks it (see computeTextColor) */
+  haContrast?: boolean;
 }
 
 /*
@@ -1280,7 +1283,7 @@ function buildTimeseriesSerie(
       s.label = {
         show: true,
         position: type === 'bar' ? 'inside' : 'top',
-        color: computeTextColor(opts.color),
+        color: computeTextColor(opts.color, opts.haContrast),
         backgroundColor: opts.color,
         padding: [2, 4],
         borderRadius: 2,
