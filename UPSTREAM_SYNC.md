@@ -110,7 +110,7 @@ Newest first.
 ### 2026-12-21: upstream dev after 3.3.0-dev.2
 
 - Upstream range: `bdbfe66` (3.3.0-dev.2) to `8851141` (not released yet), on upstream's dev: #1413.
-- Fork: `1304f46` (#1413), and the merge record.
+- Fork: `1949700` (#1413), and the merge record.
 
 #### Ported
 
@@ -141,7 +141,7 @@ Newest first.
 ### 2026-12-21: 3.3.0-dev.2
 
 - Upstream range: `29687bc` (3.3.0-dev.1) to `bdbfe66` (3.3.0-dev.2), on upstream's dev: #1410 and #1411.
-- Fork: `20d90ed` (#1410), `67270da` (#1411), and the merge record.
+- Fork: `e51e6af` (#1410), `c71d5a1` (#1411), and the merge record.
 
 #### Ported
 
@@ -180,7 +180,7 @@ Newest first.
 ### 2026-12-20: 3.3.0-dev.1
 
 - Upstream range: `42d0de7` (3.2.0) to `29687bc` (3.3.0-dev.1), on upstream's dev: #1404, #1405 and #1407.
-- Fork: `c63e872` (#1404), `2d2cf11` (#1405), `996fee0` (#1407), and the merge record.
+- Fork: `3a2e279` (#1404), `891e554` (#1405), `1d870d0` (#1407), and the merge record.
 
 #### Ported
 
@@ -220,7 +220,7 @@ Newest first.
 ### 2026-12-19: 3.2.0-dev.4 and 3.2.0
 
 - Upstream range: `21c9a8f` (3.2.0-dev.3) to `42d0de7` (3.2.0), on upstream's dev and master: #1400 and #1401.
-- Fork: `d04fbe4` (#1400), `cb419e3` (#1401), the merge record, then `49dcf8f` (the brush of #1400).
+- Fork: `d155f00` (#1400), `ad3aa26` (#1401), the merge record, then `1d6fe51` (the brush of #1400).
 
 #### Ported
 
@@ -243,7 +243,7 @@ Newest first.
 - **The height (#1400):** the fork's `height`, in place of `apex_config.chart.height`. It takes any CSS length (`20vh`,
   `calc(...)`), so each of them works, not only pixels. Percentages still fill the cell, as upstream.
 - **The height of the brush (#1400):** upstream takes it from the brush's `apex_config.chart.height`. The fork's brush
-  always had 120px: it got an option of its own for it, `brush.height` (`49dcf8f`).
+  always had 120px: it got an option of its own for it, `brush.height` (`1d6fe51`).
 - **The docs on header states that wrap (#1400):** upstream counts one line of states. The fork counts more on a narrow
   card, so its note is about states that take more lines than that.
 
@@ -256,7 +256,7 @@ Newest first.
 ### 2026-12-18: 3.2.0-dev.3
 
 - Upstream range: `e5b225b` to `21c9a8f` (3.2.0-dev.3), on upstream's dev: #1396 and #1397.
-- Fork: `b1794bd` (#1396), `2705318` (#1397), and the merge record.
+- Fork: `aec76d3` (#1396), `0674ff5` (#1397), and the merge record.
 
 #### Ported
 
@@ -283,7 +283,7 @@ Newest first.
 ### 2026-12-18: the docs after 3.2.0-dev.2
 
 - Upstream range: `a528b68` (3.2.0-dev.2) to `e5b225b`, on upstream's dev: #1392 and #1393. No release yet.
-- Fork: `670392d` (#1392), `43d2dc1` (#1393), and the merge record.
+- Fork: `61fbc33` (#1392), `8cfb91e` (#1393), and the merge record.
 
 #### Ported
 
@@ -300,7 +300,7 @@ Newest first.
   tooltip, `force_nice_scale`, the order of the series and the rows a card needs in a section.
 - **Versions (#1392, #1393):** upstream's v2 to v3 is the fork's v3 to v4.
 - **The bar thickness of a timeline (#1393):** upstream's docs set it with ApexCharts' `plotOptions.bar.barHeight`. The
-  fork draws these bars itself, and takes ECharts' `barWidth` from `echarts_config.series` (`9074514`).
+  fork draws these bars itself, and takes ECharts' `barWidth` from `echarts_config.series` (`92d7ab1`).
 - **The weeks in the migration page (#1393):** upstream's text names the `this_week` preset, but the fork's v3 had no
   range selector. The page says that a `week` of `span` always started on Sunday in v3.
 - **The pictures of the basic examples (#1393):** drawn by the fork in the browser tests' page, from simulated data.
@@ -313,7 +313,7 @@ Newest first.
 #### Fixed along the way
 
 - `hidden_by_default` said that a hidden series still counts for the bounds the card computes itself. It doesn't
-  (`43d2dc1`).
+  (`8cfb91e`).
 
 ---
 
@@ -322,7 +322,7 @@ Newest first.
 - Upstream range: `1446b5b` (3.1.0) to `a528b68`, on upstream's dev: two docs commits (`bc683db`, `3ce89e5`, also on
   master), 3.1.1-dev.1 (`ed9af72`) with #1379 and #1380, 3.1.1-dev.2 (`b521b81`) with #1382, #1384 and #1385,
   3.2.0-dev.1 (`71d1d80`) with #1387, then 3.2.0-dev.2 (`a528b68`) with #1390.
-- Fork: `3679e1f` (`3ce89e5`), `c15b0ae` (#1379), `3ae09c6` (#1385), `1494586` (#1387), `fe34459` (#1390), and the
+- Fork: `aae4e3b` (`3ce89e5`), `990d6fd` (#1379), `351188e` (#1385), `d7f2661` (#1387), `764aaa2` (#1390), and the
   merge record.
 
 #### Ported
@@ -378,11 +378,11 @@ Newest first.
 - Upstream range: `0815385` to `1446b5b`, on upstream's dev: 3.1.0-dev.4 (`104a596`), with #1341, #1343, #1345, #1346
   and #1347, then 3.1.0-dev.5 (`6864676`), with #1349 to #1352, then 3.1.0-dev.6 (`e159830`), with #1353, #1358 to
   #1371, #1373 and #1374, then 3.1.0 (`1446b5b`, also on master).
-- Fork: `b0da348` (#1341), `e726a40` (#1343), `420daf8` (#1345), `c772c9c` (#1347), `3632819` (#1346),
-  `175a5e7` (#1349), `842c2b0` (#1350), `607a9b7` (#1351), `01b6562` (#1352), `e11944d` (#1353), `ccfb3f8` (#1358),
-  `e4aabe6` (#1359), `e9d8d17` (#1360), `953b3f5` (#1361), `bbe778f` (#1362), `acaaecf` (#1363), `b46c059` (#1366),
-  `abf7d98` (#1364), `f798741` (#1365), `8bb168f` (#1367), `5906de0` (#1368), `dc2739a` (#1369), `26be935` (#1370),
-  `e0743d6` (#1371), `c797f71` (#1373), `141b701` (#1374), and the merge record.
+- Fork: `4efb8b1` (#1341), `62d8081` (#1343), `a6a02af` (#1345), `ce1892e` (#1347), `b6405c4` (#1346),
+  `d5a5d60` (#1349), `64f49ed` (#1350), `9b5e86b` (#1351), `3e9de08` (#1352), `0814c7a` (#1353), `cf1fd6e` (#1358),
+  `d90170f` (#1359), `653512a` (#1360), `bdb3364` (#1361), `f5fb122` (#1362), `62769e3` (#1363), `fad8dab` (#1366),
+  `1a26e1b` (#1364), `b294a61` (#1365), `332e38c` (#1367), `6268229` (#1368), `248e1f6` (#1369), `a39b34e` (#1370),
+  `e708f5a` (#1371), `3692a36` (#1373), `fc3d857` (#1374), and the merge record.
 
 #### Ported
 
@@ -450,7 +450,7 @@ Newest first.
   the legend has a hidden placeholder: it is an element of the card, not a part of the chart.
 - **The height in a section (#1366):** the legend and the states are rendered first, then the chart is resized and drawn
   (`_fitChart`).
-- **Statistics (#1369):** replaces the fork's own way to keep them for 5 minutes (`4d398b6`,
+- **Statistics (#1369):** replaces the fork's own way to keep them for 5 minutes (`6827740`,
   `src/data/statistics-slot.ts`, removed), which would give the old rows right after Home Assistant tells of new ones.
   The fork's shared requests stay (`src/data/shared-request.ts`), for the statistics and for the history of the periods
   that ended. A chart up to now has a live feed per series, as upstream: the series of one entity don't share it.
@@ -477,7 +477,7 @@ Newest first.
 
 - Upstream range: `3961073` to `0815385`, on upstream's dev: 3.1.0-dev.2 (`ed41088`), with #1330, #1331, #1332,
   #1334, #1335 and #1336, then 3.1.0-dev.3 (`0815385`), with #1338.
-- Fork: `b778109` (#1331), `cd0ea66` (#1332), `ebf279a` (#1334), `90f00f2` (#1335), `9fe82a7` (#1336), `2b40085`
+- Fork: `425b70f` (#1331), `6b4b576` (#1332), `91a47d0` (#1334), `6fe7624` (#1335), `d4b537d` (#1336), `a441fc8`
   (#1338), and the merge record.
 
 #### Ported
@@ -555,8 +555,8 @@ Newest first.
 
 - Upstream range: `14b7080` to `3961073`, on upstream's dev: 3.1.0-dev.1 (`364ab93`), with #1319 to #1326, then
   #1327, not released yet.
-- Fork: `5041215` (#1319), `3c5ca19` (#1320), `6f2b27d` (#1321), `410da06` (#1322), `fc9d277` (#1324), `15e90fb`
-  (#1325) and `8cadc49` (#1326), and the merge record.
+- Fork: `a00532a` (#1319), `2a6a045` (#1320), `5c6c892` (#1321), `bfcdc09` (#1322), `0da6d93` (#1324), `a63a350`
+  (#1325) and `7c0a4a5` (#1326), and the merge record.
 
 #### Ported
 
@@ -668,8 +668,8 @@ Newest first.
 
 - Upstream range: `9834ed0` (3.0.0-dev.10) to `d90f800`, on upstream's dev: 3.0.0 (`60032b8`, also on master),
   then #1310 and #1311, not released yet.
-- Fork: one commit per upstream change, `f87a579` to `0da8f45`, then `c82e4f2` (the test views) and `3603818` (the
-  pictures), and the merge record `0006f91`. `716d698` (#1285) was ported in the 3.0.0-dev.10 sync, ahead.
+- Fork: one commit per upstream change, `a77042f` to `2a401c0`, then `c6adada` (the test views) and `985e6fb` (the
+  pictures), and the merge record `2a57f40`. `716d698` (#1285) was ported in the 3.0.0-dev.10 sync, ahead.
 
 #### Ported
 
@@ -778,7 +778,7 @@ Newest first.
 
 #### Fixed along the way
 
-- The docs pictures with a range selector or an icon (`3603818`): the page that draws them put its icons' paths
+- The docs pictures with a range selector or an icon (`985e6fb`): the page that draws them put its icons' paths
   among the card's elements while Lit cloned the card's template, which moved the card's bindings. The text between
   the arrows was missing and the next arrow wasn't greyed out at now. Home Assistant's own icon draws in a shadow
   root, so dashboards weren't affected.
@@ -788,16 +788,16 @@ Newest first.
 ### 2026-12-12: 3.0.0-dev.10
 
 - Upstream range: `d56ebe7` (3.0.0-dev.9) to `9834ed0` (3.0.0-dev.10), on upstream's dev.
-- Fork: one commit per upstream change, the merge record `47430d4`, then `ffcdc5b` (the reorganisation) and
-  `6253b9d` (the main picture). The merge record's message still lists those two as not taken: they were ported after
+- Fork: one commit per upstream change, the merge record `5ccf072`, then `52f4f1d` (the reorganisation) and
+  `d5e1344` (the main picture). The merge record's message still lists those two as not taken: they were ported after
   it. The reorganisation is upstream's `716d698` (#1285), which came after this range, in 3.0.0-dev.11: it was taken
-  ahead, so that the files line up with upstream's for the next sync. Later `cc948f8`, which downsamples candlesticks
-  and bands (#1274), first left out here, and `484f492`, which fixed the fork's zoom (see Fixed along the way).
+  ahead, so that the files line up with upstream's for the next sync. Later `0923d12`, which downsamples candlesticks
+  and bands (#1274), first left out here, and `cca3b2b`, which fixed the fork's zoom (see Fixed along the way).
 
 #### Ported
 
 - Candlestick header stats: the change starts from the first open, min and max come from the lows and highs (#1273).
-- `downsample` (#1274). Candlesticks and bands too, in `cc948f8`: they were first left as they were.
+- `downsample` (#1274). Candlesticks and bands too, in `0923d12`: they were first left as they were.
 - `show.background: false` (#1275).
 - The `calendar` range_selector preset: a pop-up with dates, sampling and ranges, which synced cards follow (#1276).
 - Range bar: a card with a `range_selector`, a `sync` group and no series drives its group (#1277).
@@ -806,7 +806,7 @@ Newest first.
   that pads statistics columns in Home Assistant's calendar.
 - Series `compare` (#1279).
 - The card's own texts in 60 languages, and offsets written in the language (#1281). The `locale` row in the docs,
-  which still said dates only, now says so too (`b1ad795`).
+  which still said dates only, now says so too (`6d5e9be`).
 - The header title styled like Home Assistant's Heading card title (#1282).
 - CI: the docs build in its own workflow, and the card build skipped for docs-only changes (#1284).
 - From 3.0.0-dev.11, ahead of the rest of it: the source grouped into folders by feature: `src/card`, `data`,
@@ -850,7 +850,7 @@ Newest first.
 
 #### Fixed along the way
 
-- A zoom lost when the chart is drawn again (`484f492`). Hiding a series from the header or the legend, or an entity
+- A zoom lost when the chart is drawn again (`cca3b2b`). Hiding a series from the header or the legend, or an entity
   an `EVAL:` reads changing, draws the chart again from the last update, with that update's zoom: a chart zoomed in
   since then went back out, while the card still showed it as zoomed.
 
@@ -859,8 +859,8 @@ Newest first.
 ### 2026-12-12: the documentation website
 
 - Upstream range: the docs of 3.0.0-dev.5 to 3.0.0-dev.9 (`docs/source`, Zensical), which those syncs had left out.
-- Fork: `11892a3`. Then `cb4ac50`, which ported the screenshot tooling and the "Docs screenshots" views first left
-  out here, and `522ab37`, which retook the 13 older pictures. Later `ace024c`, which ported the removal of
+- Fork: `b6e41b5`. Then `c6436f2`, which ported the screenshot tooling and the "Docs screenshots" views first left
+  out here, and `fe11877`, which retook the 13 older pictures. Later `5c0245b`, which ported the removal of
   NEXT_VERSION (#1265, dev.8), first missed here.
 
 #### Ported
@@ -868,16 +868,16 @@ Newest first.
 - Upstream's site and pages, with the fork's text where the card differs from ApexCharts. Plus the fork's own pages:
   ECharts options, migrating from apexcharts-card, `tooltip_date_format`, development.
 - The CI build with `--strict`, and publishing with mike from the release workflow.
-- Upstream's screenshot tooling, in `cb4ac50`: `test/docs-data.py` and `test/docs-data.js` fill the dev container's
+- Upstream's screenshot tooling, in `c6436f2`: `test/docs-data.py` and `test/docs-data.js` fill the dev container's
   Home Assistant with the data of the pictures. `test/docs-examples.py` builds the "Docs examples" view of the test
   dashboard from `docs/source/examples`.
 - The "Docs screenshots", "Docs screenshots (wide)" and "Docs screenshots (sections)" views of the test dashboard, in
-  `cb4ac50`.
+  `c6436f2`.
 - Upstream's pictures, every one of them, retaken with echarts-card from the cards of upstream's "Docs screenshots"
-  views (upstream's are ApexCharts screenshots). The new pages got theirs in `11892a3`. The 13 older ones carried over
+  views (upstream's are ApexCharts screenshots). The new pages got theirs in `b6e41b5`. The 13 older ones carried over
   from the README (aggregate_func, candlestick, charts_type, color_threshold, minimal, modern, multi-graph,
-  multi_y_axis, now-marker, range_area, range_selector, sections, timeline) in `522ab37`.
-- No NEXT_VERSION in the docs (#1265), in `ace024c`: the dev docs, published with each pre-release, showed it as is,
+  multi_y_axis, now-marker, range_area, range_selector, sections, timeline) in `fe11877`.
+- No NEXT_VERSION in the docs (#1265), in `5c0245b`: the dev docs, published with each pre-release, showed it as is,
   because the release script fills in the version for stable releases only.
 
 #### Left out
@@ -897,7 +897,7 @@ Newest first.
 
 #### Fixed along the way
 
-- A rangeArea band whose lower edge goes below 0 was filled from 0 (`b83badc`).
+- A rangeArea band whose lower edge goes below 0 was filled from 0 (`e5de431`).
 
 ---
 
@@ -905,40 +905,40 @@ Newest first.
 
 - Upstream range: `08a6eb0` (2.5.1) to `d56ebe7` (3.0.0-dev.9), on upstream's dev. Upstream's breaking defaults are
   taken (the modern layout and the header shown by default), so the fork's next release is a major one.
-- Fork: `23c4615` (dev.1), `3991136` (dev.2 to dev.4), `d16529c` (dev.5 and dev.6), `c73e96e` (dev.7 to dev.9). Then
-  `cb4ac50`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
-  also left out here at first, has its own entry above. Later `fc787bf` (the tooltip's placement, #1270), `1b710d1`
-  (Esc to reset the zoom), `de39833` (the tooltip's points, #1229) and `606fef1` (fading the other series, #1230),
-  also first left out here, and `366dea2` (`dataPointIndex` for `modern_tooltip.custom`, #1254), first missed here.
-  Then `fb29a8a` and `a276b2c` (the rest of #1229), `55fa429` (the y axes of #1230) and `914d012` (their docs), also
-  first missed here. Also `e991c4b` and `db21e8a`, which fixed the fork's zoom and sync (see Fixed along the way).
+- Fork: `d0bcbfb` (dev.1), `4b3c3f8` (dev.2 to dev.4), `109b5f8` (dev.5 and dev.6), `f230843` (dev.7 to dev.9). Then
+  `c6436f2`, which ported `scripts/test-worktree.sh`, first left out here. The documentation website of dev.5 to dev.9,
+  also left out here at first, has its own entry above. Later `5fc8e56` (the tooltip's placement, #1270), `9b634d5`
+  (Esc to reset the zoom), `aa13fba` (the tooltip's points, #1229) and `341004f` (fading the other series, #1230),
+  also first left out here, and `9bfd5fe` (`dataPointIndex` for `modern_tooltip.custom`, #1254), first missed here.
+  Then `9381f54` and `5542691` (the rest of #1229), `9ced1e5` (the y axes of #1230) and `ca110f9` (their docs), also
+  first missed here. Also `f7f88fd` and `5b31907`, which fixed the fork's zoom and sync (see Fixed along the way).
 
 #### Ported
 
 - dev.1: the modern layout as the default, the header as the legend, `toggle-series`, `show.header_stats`, `z_index`,
   `header.icon`, `modern_tooltip`. color_threshold, brush and hidden_by_default leave experimental.
-- dev.1: which points the tooltip lists, in `de39833` (#1229): a column or a candle only when the time is in its slot,
-  not across a gap in its data, and every listed point marked on the chart. Then, in `fb29a8a` and `a276b2c`, the
+- dev.1: which points the tooltip lists, in `aa13fba` (#1229): a column or a candle only when the time is in its slot,
+  not across a gap in its data, and every listed point marked on the chart. Then, in `9381f54` and `5542691`, the
   series' names without a colon after them, and `modern_tooltip.custom` not called when no series has a value. The
-  docs of it all in `914d012`.
-- dev.1: hovering a series in the header or the legend fades the others, in `606fef1` (#1230). The docs already said
-  so, but nothing faded. With several y axes, the axes the series isn't drawn on fade too, in `55fa429`.
+  docs of it all in `ca110f9`.
+- dev.1: hovering a series in the header or the legend fades the others, in `341004f` (#1230). The docs already said
+  so, but nothing faded. With several y axes, the axes the series isn't drawn on fade too, in `9ced1e5`.
 - dev.2 to dev.4: the span starting exactly graph_span before its end, the history cache module, data_generator points
   with `fillColor`, the chart end from statistics buckets, and the card's height kept while a preset rebuilds the chart
-  (#1240). Also `scripts/test-worktree.sh`, with its `--serve` option (#1247), in `cb4ac50`: it makes the dev
+  (#1240). Also `scripts/test-worktree.sh`, with its `--serve` option (#1247), in `c6436f2`: it makes the dev
   container's Home Assistant load the build of the main checkout or of any worktree (see the 2.3.0 to 2.5.1 entry).
 - dev.5 and dev.6: `show.in_tooltip`, `show.chart_stats`, the new header stats, `modern_tooltip.custom`,
   `header.states_align`.
 - dev.6: the point's index in its series (`dataPointIndex`) in each row `modern_tooltip.custom` gets (#1254), in
-  `366dea2`. The first port of `custom` left it out.
-- dev.5 to dev.9: the documentation website, in `11892a3` (see the entry above). It was left out at first, to keep
+  `9bfd5fe`. The first port of `custom` left it out.
+- dev.5 to dev.9: the documentation website, in `b6e41b5` (see the entry above). It was left out at first, to keep
   the README as the docs.
 - dev.7 to dev.9: range_selector `step`, `skip` and `max` per preset (breaking), header `position`, `mode` and `size`,
   `diff_pct` and `header_stats_color`, `isolate-series`, `zoom`, `sync`.
-- dev.7: Esc to reset the zoom, in `1b710d1`. Upstream gets it from ApexCharts' own zoom, so the port of `zoom` didn't
+- dev.7: Esc to reset the zoom, in `9b634d5`. Upstream gets it from ApexCharts' own zoom, so the port of `zoom` didn't
   bring it at first.
 - dev.9: the tooltip beside the pointer, 12px from a mouse and 40px from a finger, so that a finger doesn't hide it on
-  a phone (#1270), in `fc787bf`.
+  a phone (#1270), in `5fc8e56`.
 
 #### Left out
 
@@ -949,7 +949,7 @@ Newest first.
 - **Hiding, fading and reordering series through ApexCharts' internals (dev.1).** ApexCharts has no API to hide a
   series from the header, fade the others on hover, or draw a series in front (`z_index`), so upstream edits the SVG
   that ApexCharts draws. ECharts has an API for each, which the ported features use: legend selection, the highlight
-  action with each series' `emphasis.focus` (the fading, in `606fef1`, and the y axes' opacity, in `55fa429`), and
+  action with each series' `emphasis.focus` (the fading, in `341004f`, and the y axes' opacity, in `9ced1e5`), and
   each series' `z`.
 - **The brush fix for sections views (a778aec, #1223).** In upstream the brush is a second ApexCharts chart, in its
   own box under the main chart. In a sections view the main chart filled the whole card, which pushed that box out of
@@ -996,10 +996,10 @@ Newest first.
 
 #### Fixed along the way
 
-- Zoom on charts that can't zoom (`e991c4b`). A drag on a timeline, or a zoom of the sync group on a timeline, a pie
+- Zoom on charts that can't zoom (`f7f88fd`). A drag on a timeline, or a zoom of the sync group on a timeline, a pie
   or a chart with a brush, left a zoom-out button that did nothing. Upstream doesn't zoom timelines either. A chart over
   time without `zoom` now follows its group's zoom, as upstream's docs say every chart does.
-- `sync.tooltip: false` (`db21e8a`). The card still showed its tooltip when another card of its group was hovered: it
+- `sync.tooltip: false` (`5b31907`). The card still showed its tooltip when another card of its group was hovered: it
   hid the tooltip, then moved its axis pointer, which shows it again.
 
 ---
@@ -1007,10 +1007,10 @@ Newest first.
 ### 2026-12-11: 2.3.0 to 2.5.1
 
 - Upstream range: `83c226f` (2.2.4, where the fork last met upstream) to `08a6eb0` (2.5.1), on upstream's master.
-- Fork: `b989b2b` (2.3.0), `3155af0` (2.4.0-dev.1 and dev.2), `839f9ee` (dev.3), `ed307c3` (dev.4), `966abfc` (2.4.0),
-  `5563790` (2.5.0-dev.1), `7ecbe84` (2.5.0), `e973301` (2.5.1). Then `40621cc` (test dashboard) and `cb52a15`
-  (release workflow). Later `cb4ac50`, which ported the development environment first left out here, and `f2534c2`
-  and `fc7361b`, which ported upstream's CI fixes (#1154), first missed here. Also `forceNiceScale`'s rounding
+- Fork: `834456a` (2.3.0), `09ea77e` (2.4.0-dev.1 and dev.2), `51f3e23` (dev.3), `c0b4852` (dev.4), `09c960e` (2.4.0),
+  `e58faea` (2.5.0-dev.1), `8a46cdc` (2.5.0), `7737867` (2.5.1). Then `3498a45` (test dashboard) and `6fe57bc`
+  (release workflow). Later `c6436f2`, which ported the development environment first left out here, and `cabb1ed`
+  and `608af5e`, which ported upstream's CI fixes (#1154), first missed here. Also `forceNiceScale`'s rounding
   (#1165), as `force_nice_scale`, and `color_threshold` on a band, both first left out here, in the 2026-12-13 sync
   (see Adapted).
 
@@ -1022,8 +1022,8 @@ Newest first.
   faster handling of very large histories, the `1'234'567.89` number format, N/A instead of NaN in the header, the
   extra config keys Home Assistant and other cards add (`disabled`, `uix`, `ll_*`) accepted, and upstream's tooling
   (ESLint 10, Rollup 4, TypeScript 6, Vitest).
-- 2.3.0: upstream's CI fixes (#1154): the stale bot's message says 60 days, as the bot waits (`f2534c2`), and pushes
-  are built on main and dev only, other branches by their pull request (`fc7361b`, the docs build too). The release
+- 2.3.0: upstream's CI fixes (#1154): the stale bot's message says 60 days, as the bot waits (`cabb1ed`), and pushes
+  are built on main and dev only, other branches by their pull request (`608af5e`, the docs build too). The release
   job already had the permissions #1154 gives it.
 - 2.4.0: calendar durations, `group_by.align`, y-axis bounds from an entity or `EVAL:`, `EVAL:` reading hass,
   `chart_type: timeline`, `range_selector`, more `legend_value` options, thresholds from an entity or `EVAL:`,
@@ -1032,7 +1032,7 @@ Newest first.
 - 2.5.0: the visual editor, sections views, the card picker's suggestions, month and year offsets keeping each point's
   date, Home Assistant performing the header and title actions.
 - 2.5.1: every missing statistics period is its own gap.
-- Upstream's development environment, in `cb4ac50` (#1134, #1138, #1247, fdc5a69):
+- Upstream's development environment, in `c6436f2` (#1134, #1138, #1247, fdc5a69):
   - the dev container on upstream's Home Assistant image, with `test/configuration.yaml` linked instead of mounted, and
     the GitHub CLI login and the Playwright browsers kept across rebuilds;
   - `scripts/test-worktree.sh` and `test/dev-loader.js`, which make Home Assistant load the build of the main checkout
@@ -1042,7 +1042,7 @@ Newest first.
   - the Playwright MCP package (`@playwright/mcp`), and `.mcp.json`, which registers its headless browser for Claude
     Code. First left out to avoid clashing with a maintainer's own untracked `.mcp.json`; taken once that one was
     removed.
-- Upstream's test dashboard (`test/ui-lovelace.yaml`), up to 2.5.1 in `40621cc`. The later syncs bring it up to
+- Upstream's test dashboard (`test/ui-lovelace.yaml`), up to 2.5.1 in `3498a45`. The later syncs bring it up to
   3.0.0, one file per view since then. All of it but the #738 card of `apex_config.yaxis` (see Not needed with
   ECharts).
 
@@ -1081,7 +1081,7 @@ Newest first.
   cards were added to it afterwards. They use `custom:echarts-card`, and each `apex_config` is replaced by its
   echarts-card counterpart (`echarts_config`, `height` and so on). The fork also has its own "Custom tooltip" view. The
   "Docs examples" view is at the end of the file: `test/docs-examples.py` builds it there from the fork's docs.
-- **Release workflow (#1209), in `cb52a15`.** It fast-forwards `main` to dev before a stable release, and dev to the
+- **Release workflow (#1209), in `6fe57bc`.** It fast-forwards `main` to dev before a stable release, and dev to the
   release after. Upstream's does the same with `master`; the fork's release branch is `main`.
 - **Candle colours:** set per series with `echarts_config`, where upstream sets them for the whole chart with
   `apex_config`.
