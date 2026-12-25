@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { TinyColor } from '@ctrl/tinycolor';
 import { HomeAssistant } from 'custom-card-helpers';
+import { NO_VALUE } from '../card/const';
 import { computeTextColor, computeUom, getLang, myFormatNumber } from '../utils/utils';
 import { barGroup, isOneRow, oneRowName, POLAR_OPACITY, TreemapGroup, valueSeries } from '../series/category';
 import { LABEL_GAP, RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFit } from '../series/radar';
@@ -59,7 +60,7 @@ export interface CategoryRenderData {
 }
 
 // The color of a slot of `categories` that has no value
-const EMPTY_COLOR = 'rgba(128, 128, 128, 0.5)';
+export const EMPTY_COLOR = 'rgba(128, 128, 128, 0.5)';
 const LABEL_FONT_SIZE = 12;
 
 /**
@@ -650,7 +651,7 @@ function funnelOption(context: Context): any {
               color: computeTextColor(color, config.ha_label_contrast),
               backgroundColor: color,
               formatter: () =>
-                `${label.replace(/\u200b/g, '')}: ${serie && typeof value === 'number' ? labelText(context, serie, value) : ''}`,
+                `${label.replace(/\u200b/g, '')}: ${serie && typeof value === 'number' ? labelText(context, serie, value) : NO_VALUE}`,
             },
           };
           return serie?.echarts_config ? mergeEChartsConfig(item, serie.echarts_config) : item;

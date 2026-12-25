@@ -185,7 +185,7 @@ export interface ChartRenderData {
 }
 
 export type { CategoryRenderData } from './category-options';
-export { chartNames } from './category-options';
+export { chartNames, EMPTY_COLOR } from './category-options';
 
 /** A row of a timeline: its name in the chart, and its bars */
 export interface TimelineRowData {

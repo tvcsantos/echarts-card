@@ -93,6 +93,10 @@ class ActionHandler extends HTMLElement implements ActionHandler {
         ev.preventDefault();
         ev.stopPropagation();
       });
+      // Space acts on a focused element, as on a button: it doesn't scroll the page too
+      element.addEventListener('keydown', (ev: Event) => {
+        if ((ev as KeyboardEvent).key === ' ') ev.preventDefault();
+      });
     }
 
     element.actionHandler = { options };
@@ -153,9 +157,11 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     };
 
     element.actionHandler.handleEnter = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Enter' || options.ownKeys) {
+      if ((ev.key !== 'Enter' && ev.key !== ' ') || options.ownKeys) {
         return;
       }
+      // Not the hold of the mouse before
+      this.held = false;
       (ev.currentTarget as ActionHandlerElement).actionHandler?.end?.(ev);
     };
 

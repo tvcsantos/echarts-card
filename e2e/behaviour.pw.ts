@@ -2498,13 +2498,13 @@ test.describe('category charts', () => {
     page.evaluate(() => {
       const card = document.querySelector('echarts-ha-card') as any;
       const svg = card.shadowRoot.querySelector('#graph svg').getBoundingClientRect();
-      const boxes: { slot: string; x: number; y: number; width: number; height: number }[] = [];
+      const boxes: { slot: string; x: number; y: number; width: number; height: number; opacity: number }[] = [];
       card._chart.getModel().eachSeries((series: any) => {
         const data = series.getData();
         const labels = card._categoryData().slots.labels;
         if (series.subType === 'radar') {
           (data.getItemLayout(0) ?? []).slice(0, labels.length).forEach(([x, y]: number[], slot: number) =>
-            boxes.push({ slot: labels[slot], x: svg.x + x, y: svg.y + y, width: 0, height: 0 }),
+            boxes.push({ slot: labels[slot], x: svg.x + x, y: svg.y + y, width: 0, height: 0, opacity: 1 }),
           );
           return;
         }
@@ -2514,7 +2514,14 @@ test.describe('category charts', () => {
           if (transform) rect.applyTransform(transform);
           if (!(rect.width > 1 && rect.height > 1)) return;
           const name = data.getName(index);
-          boxes.push({ slot: series.subType === 'treemap' ? name : labels[index], x: svg.x + rect.x, y: svg.y + rect.y, width: rect.width, height: rect.height });
+          boxes.push({
+            slot: ['treemap', 'funnel'].includes(series.subType) ? name : labels[index],
+            x: svg.x + rect.x,
+            y: svg.y + rect.y,
+            width: rect.width,
+            height: rect.height,
+            opacity: el.style?.opacity ?? 1,
+          });
         });
       });
       return boxes;
@@ -2552,12 +2559,101 @@ test.describe('category charts', () => {
     // Panel's column only
     await expect.poll(columns).toBe(1);
 
-    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [{ ...levels, show: { in_header: true } }] }, MASONRY);
+    // Its slices are in the header by default, with their dots, in place of the legend
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [levels] }, MASONRY);
+    await expect(states).toHaveCount(3);
+    await expect(states.nth(1)).toHaveText(/21\.4/);
+    await expect(states.nth(1)).not.toHaveText(/Levels/);
+    await expect(page.locator('.legend-dot')).toHaveCount(3);
+    await expect(page.locator('#legend')).toHaveCount(0);
     const slices = async () => (await shapes(page)).map((shape) => shape.slot);
     await expect.poll(slices).toEqual(['Kitchen', 'Bedroom', 'Office']);
     await states.nth(1).click();
     // The others keep their place
     await expect.poll(slices).toEqual(['Kitchen', 'Office']);
+    // Those a data_generator names too
+    const named = { entity: 'sensor.temperature', unit: 'h', data_generator: "return [['TV', 2], ['Computer', 5], ['Oven', 1]];" };
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    // Each in the colour of its slice
+    const dots = await page.locator('.legend-dot').evaluateAll((all) => all.map((dot) => getComputedStyle(dot).backgroundColor));
+    expect(new Set(dots).size).toBe(3);
+    await expect(page.locator('#legend')).toHaveCount(0);
+    await expect.poll(slices).toEqual(['TV', 'Computer', 'Oven']);
+    await states.nth(1).click();
+    await expect.poll(slices).toEqual(['TV', 'Oven']);
+    await expect(states.nth(1)).toHaveClass(/hidden/);
+    await states.nth(1).click();
+    await expect.poll(slices).toEqual(['TV', 'Computer', 'Oven']);
+    // Hovering one fades the others
+    await states.nth(1).hover();
+    const faded = async () => {
+      const opacities = (await shapes(page)).map((shape) => shape.opacity);
+      return opacities.map((opacity) => opacity < Math.max(...opacities));
+    };
+    await expect.poll(faded).toEqual([true, false, true]);
+    await page.mouse.move(0, 0);
+    await expect.poll(faded).toEqual([false, false, false]);
+    // An empty slot of `categories`: its name, no unit
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, categories: ['TV', 'Fridge'], series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /^\s*N\/A\s*Fridge\s*$/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    // With the keyboard, as in the legend
+    await expect(states.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await states.nth(1).focus();
+    for (const [key, left, pressed] of [['Enter', ['TV', 'Oven'], 'false'], ['Space', ['TV', 'Computer', 'Oven'], 'true']] as const) {
+      await page.keyboard.press(key);
+      await expect.poll(slices).toEqual(left);
+      await expect(states.nth(1)).toHaveAttribute('aria-pressed', pressed);
+    }
+    // The stages of a funnel too
+    await mountCard(page, { ...FAST, chart_type: 'funnel', header, series: [named] }, MASONRY);
+    await expect(states).toHaveCount(3);
+    await expect.poll(slices).toEqual(['TV', 'Computer', 'Oven']);
+    await states.nth(1).click();
+    await expect.poll(slices).toEqual(['TV', 'Oven']);
+    await expect(states.nth(1)).toHaveClass(/hidden/);
+  });
+
+  test('the slices stay in the header when the card comes back to the page, and when a picked period loads', async ({ page }) => {
+    const data_generator = "if (window.slow) await new Promise((done) => setTimeout(done, 700)); return [['TV', 2], ['Computer', 5], ['Oven', 1]];";
+    const header = { show: true, show_states: true, position: 'bottom' };
+    const range_selector = { presets: ['last_24h', 'last_7d'], default: 'last_24h' };
+    await open(page, { chart_type: 'polarArea', header, range_selector, series: [{ entity: 'sensor.temperature', unit: 'h', data_generator }] });
+    await expect(page.locator('#states__state')).toHaveCount(3);
+    // What the header lists and where, on every frame until the data is there
+    const seen = (action: 'back' | 'pick') =>
+      page.evaluate(async (action) => {
+        const w = window as any;
+        const card = document.querySelector('echarts-ha-card') as any;
+        const count = () => card.shadowRoot.querySelectorAll('#states__state').length;
+        const top = () => card.shadowRoot.querySelector('#states-box').getBoundingClientRect().top;
+        const before = top();
+        w.slow = true;
+        if (action === 'pick') card.shadowRoot.querySelectorAll('.range-preset')[1].click();
+        else {
+          const cell = card.parentElement;
+          card.remove();
+          await new Promise((done) => setTimeout(done, 400));
+          cell.append(card);
+        }
+        const counts = new Set<number>();
+        let moved = 0;
+        const until = performance.now() + 1500;
+        while (performance.now() < until) {
+          await new Promise(requestAnimationFrame);
+          counts.add(count());
+          moved = Math.max(moved, Math.abs(top() - before));
+        }
+        w.slow = false;
+        return { counts: [...counts], moved };
+      }, action);
+    for (const action of ['pick', 'back'] as const) {
+      const { counts, moved } = await seen(action);
+      expect(counts, action).toEqual([3]);
+      // A redraw of the chart may take a pixel for a frame
+      expect(moved, action).toBeLessThan(2);
+    }
   });
 
   test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {
@@ -2576,6 +2672,17 @@ test.describe('category charts', () => {
     await states.first().click();
     await expect(states.first()).toHaveClass(/hidden/);
     await expect.poll(drawn).toBe(2);
+    // Without dots, the names stay
+    await mountCard(page, { ...FAST, chart_type: 'bar', header: { ...header, show_dots: false }, series: [levels, target] }, MASONRY);
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/]);
+    await expect(page.locator('.legend-dot')).toHaveCount(0);
+    // No legend without a header either, unless echarts_config asks for it
+    const bare = { ...FAST, chart_type: 'bar', header: { show: false }, series: [levels, target] };
+    await mountCard(page, bare, MASONRY);
+    await expect.poll(drawn).toBe(4);
+    await expect(page.locator('#legend')).toHaveCount(0);
+    await mountCard(page, { ...bare, echarts_config: { legend: { show: true } } }, MASONRY);
+    await expect(page.locator('#graph svg text', { hasText: /^(Levels|Target)$/ })).toHaveText(['Levels', 'Target']);
   });
 
   // Every hour of the last two days, its value the hour it is in the time zone of Home Assistant
