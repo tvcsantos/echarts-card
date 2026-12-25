@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.3.0-dev.3 | `327193d` |
+| dev | 3.3.0-dev.4 | `17d6956` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 327193d..upstream/dev
+git log --oneline 17d6956..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,76 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-25: 3.3.0-dev.4
+
+- Upstream range: `327193d` (3.3.0-dev.3) to `17d6956` (3.3.0-dev.4), on upstream's dev: #1416 to #1421. Nothing new on
+  its master.
+- Fork: `94a6946` (#1416), `192f808` (#1417), `329365e` (#1418), `bd6978f` (#1419), `24e4e06` (#1420), `63de5ac`
+  (#1421), and the merge record.
+
+#### Ported
+
+- `chart_type: bar`, `radar`, `polarArea`, `funnel` and `treemap`, with `entities` on a series, `categories`,
+  `horizontal` and `show.points` (#1416).
+- A `data_generator` names the slots of these charts with `[name, value]` pairs (#1417).
+- `cycle`: a usual day, week, month or year (#1418).
+- `chart_type: heatmap`, with `rows` (#1419).
+- `chart_type: xy`, with `x`, `trend` and `compare` (#1420).
+- In the modern layout, the header is the legend of polar areas and funnels too, and no chart shows another legend by
+  itself (#1421).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The build patches that close up the columns of a slot and size a radar (`scripts/slot-lanes.mjs`,
+  `scripts/radar-fit.mjs`, #1416).** They change ApexCharts' code in the bundle, which has no option for either. The
+  fork's `close-up.ts` moves the columns in a layout step registered with ECharts, and it gives the radar its radius
+  and center in pixels.
+- **The order of a radar with a `z_index` (`z-index.ts`, #1417).** ApexCharts drew the wrong shape on top. ECharts
+  orders its series by their `z`.
+- **The size of the points of a line with a single value (`barPoints`, #1417, #1418).** ApexCharts draws nothing for
+  one value without markers. In the fork, the lines of a bar chart always have their points, unless `show.points: false`.
+- **The same axis formatter on each update (#1418).** ApexCharts redraws everything when the function changes.
+  ECharts merges the options.
+- **The color ranges of a heatmap (#1419).** ApexCharts colors its cells by ranges, so upstream makes many small ones
+  and a legend that looks like a scale. ECharts' `visualMap` is a continuous scale.
+- **The place of the tooltip (`chart-listeners.ts`, #1420), and the slot names in ApexCharts' own tooltip (#1417,
+  #1418).** The fork's tooltip is ECharts', placed by it and written by the card.
+- **The redraw of the trend lines when their series is hidden (#1420).** See the trend line under Adapted.
+- **The offset of the legend and the row left empty under it (#1419, #1421), and the ApexCharts parts of
+  `compare-apex.ts` (#1420).** They work around the layout and the updates of ApexCharts.
+
+#### Adapted
+
+- **`chart_type: heatmap` (#1419):** the fork had a heatmap of its own in 4.5.0, removed in `9a2c8f7`. This is
+  upstream's, with upstream's options: the fork's former `heatmap` option stays unsupported. Its cells are an ECharts
+  custom series, and `echarts_config.visualMap` hides or changes its scale.
+- **Funnel (#1416, #1421):** ECharts' own, with sides that slope from a stage to the next. Its stages can be hidden, by
+  the header, the legend and buttons, where a tap opens the more-info dialog upstream.
+- **Polar area (#1416):** bars in polar coordinates. A hidden slice leaves its place empty instead of giving it to the
+  others, and the values are inside the slices.
+- **Treemap (#1416):** ECharts' own. It places the tiles itself, and the names of the groups are in the tooltip.
+- **The names under the axis (#1418):** upstream picks them in the options of the axis, the fork in the formatter of
+  ECharts' axis labels, as many as fit.
+- **xy (#1420):** series on two value axes. A trend line has the name of its series in ECharts, so that both hide,
+  show and fade together. The bounds and names of the axes are those of `echarts_config` (`xAxis.min`, `xAxis.max`,
+  `xAxis.interval`, `xAxis.name`), and long names are cut in `xy-options.ts` instead of `fit-titles.ts`.
+- **The legend (#1421):** `echarts_config: {legend: {show: true}}` brings ECharts' in the modern layout, placed by the
+  user. The classic and minimal layouts keep the card's own.
+- **The rows asked in a section (#1420, #1421):** counted in pixels, as for the fork's other charts.
+- **The pictures of the docs:** drawn again with the fork.
+
+#### Kept as the fork's own
+
+- **The tests of ApexCharts' options (`apex-layouts.test.ts`, `fit-titles.test.ts`).** The fork's read the options it
+  gives ECharts, and its browser tests what ECharts draws.
+- **The changelog and the version of upstream's release commit (`17d6956`).**
 
 ---
 
