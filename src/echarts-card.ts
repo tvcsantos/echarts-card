@@ -169,6 +169,7 @@ import {
   headerName,
   headerOrder,
   hasSlots,
+  hasTimeAxis,
   isCategoryChart,
   isOneRow,
   oneRow,
@@ -176,6 +177,8 @@ import {
   valueSeries,
 } from './series/category';
 import { heatmapRows, Scale, scaleColors, solidBackground } from './series/heatmap';
+import { givesPairs, trendLine, XYPoint, xyPoints, xySeries } from './series/xy';
+import { XYRenderData } from './layouts/xy-options';
 import {
   checkEnergyDate,
   energyCollectionKey,
@@ -461,6 +464,8 @@ class ChartsCard extends LitElement {
   private _category?: CategoryRenderData;
   // Category charts: the series of each value of the chart, by series and slot (see _slotSerie)
   private _slotSources?: (number | undefined)[][];
+  // The points of an xy chart's series
+  private _xyPoints: XYPoint[][] = [];
   // The pointer in the chart, last seen over it: which axis of a radar it is by
   private _pointer?: [number, number];
   // A chart of one row of values: the color of each slot, none for one without a value (see _categoryData)
@@ -870,7 +875,8 @@ class ChartsCard extends LitElement {
         this._entities[index] = entityState;
         newStates = true;
         // A new state gives no new statistics: see _followStatistics. The legend may still show it
-        if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
+        // A trend line follows its series
+        if (serie.trend_of === undefined && (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded)) updated = true;
         if (serie.show.in_header === 'raw') {
           this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision, serie.state_map);
           rawHeaderStatesUpdated = true;
@@ -1338,7 +1344,7 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       // The names of the slots of a cycle are made with its data
       const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && sameNames ? previous : graph;
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && previous.givesPairs === graph.givesPairs && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1419,10 +1425,11 @@ class ChartsCard extends LitElement {
     if (error) throw new Error(error);
     // After the checks, which name the entries by their series
     configDup = { ...configDup, series: entrySeries(configDup) };
+    configDup = { ...configDup, series: xySeries(configDup) };
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
-    const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || configDup.chart_type === 'timeline';
+    const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || ['timeline', 'xy'].includes(configDup.chart_type ?? '');
     // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
     // Home-Assistant, see `getLang()`)
     if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
@@ -1448,6 +1455,7 @@ class ChartsCard extends LitElement {
     this._slotSources = undefined;
     this._category = undefined;
     this._slotColors = undefined;
+    this._xyPoints = [];
     this._toDateValues = [];
     this._toDateAsked = [];
     this._legendNow = [];
@@ -1491,7 +1499,8 @@ class ChartsCard extends LitElement {
         this._headerColors[index] = haColor(serie.color || defColors[own % defColors.length]);
 
         // A series with entities draws their values: it loads none of its own
-        if (serie.entity && !serie.entities) {
+        // A trend line and the x of pairs have none either
+        if (serie.entity && !serie.entities && serie.trend_of === undefined && !serie.pairs) {
           const editMode = getLovelace()?.editMode;
           // disable caching for editor
           const caching = editMode === true ? false : config.cache;
@@ -1505,6 +1514,7 @@ class ChartsCard extends LitElement {
           );
           // Not an entry, which is one slot
           graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+          graphEntry.givesPairs = config.chart_type === 'xy' && givesPairs(serie) && serie.show.in_chart;
           graphEntry.givesRows = config.chart_type === 'heatmap' && serie.entry_of === undefined && serie.show.in_chart;
           graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
           graphEntry.onNewStates = () => this._dataChanged();
@@ -2067,7 +2077,8 @@ class ChartsCard extends LitElement {
     }
     return {
       chartId: config.chart_id,
-      series: isCategoryChart(config.chart_type) && !this._swap ? places : config.series_in_graph,
+      // Without the trend lines, the last ones: each goes with its series
+      series: isCategoryChart(config.chart_type) && !this._swap ? places : config.series_in_graph.filter((serie) => serie.trend_of === undefined),
       chart: {
         hidden: (index) => this._legendSelected[names[index]] === false,
         setHidden: (indices, hidden) => this._setSeriesHidden(indices.map((index) => names[index]), hidden),
@@ -2130,11 +2141,12 @@ class ChartsCard extends LitElement {
       <ha-card class="warning">
         <hui-warning>
           <div style="font-weight: bold;">echarts-card</div>
-          ${this._config?.series.map((_, index) =>
-            !this._entities[index]
-              ? html` <div>Entity not available: ${this._config?.series[index].entity}</div> `
-              : html``,
-          )}
+          ${
+            // Once each: the lines the card adds to a series have its entity
+            [...new Set(this._config?.series.filter((_, index) => !this._entities[index]).map((serie) => serie.entity))].map(
+              (entity) => html` <div>Entity not available: ${entity}</div> `,
+            )
+          }
         </hui-warning>
       </ha-card>
     `;
@@ -3197,8 +3209,8 @@ class ChartsCard extends LitElement {
   // `sync.tooltip: false`, the tooltip at that time on this card
   private _syncHover(time: number | undefined) {
     const chart = this._chart;
-    // The slots of a category chart have no time
-    if (!chart || this._pointerOver || isCategoryChart(this._config?.chart_type)) return;
+    // The slots of a category chart have no time, nor the values under an xy chart
+    if (!chart || this._pointerOver || !hasTimeAxis(this._config?.chart_type)) return;
     const x = time === undefined ? undefined : (chart.convertToPixel({ xAxisIndex: 0 }, time) as unknown as number);
     const graph = this.shadowRoot?.querySelector<HTMLElement>('#graph');
     if (x === undefined || !isFinite(x) || !graph) {
@@ -3218,7 +3230,7 @@ class ChartsCard extends LitElement {
 
   // Tells the `sync` group the time under the pointer on this card, as the crosshair shows it
   private _syncHoverEvents(chart: echarts.ECharts, graph: HTMLElement) {
-    if (!this._config?.sync || isCategoryChart(this._config.chart_type)) return;
+    if (!this._config?.sync || !hasTimeAxis(this._config.chart_type)) return;
     // The chart is built again in the same element: its listeners are already there
     if (!this._hoverBound.has(graph)) {
       this._hoverBound.add(graph);
@@ -3325,8 +3337,8 @@ class ChartsCard extends LitElement {
     this._applyHeight(graph);
     if (graph.clientWidth !== this._chart.getWidth() || graph.clientHeight !== this._chart.getHeight()) {
       this._chart.resize();
-      // It fits its plot in px
-      if (this._config?.chart_type === 'radar' && this._lastRenderData && this._drawn && !this._swap) this._draw(this._lastRenderData);
+      // A radar fits its plot in px, an xy chart the numbers and the titles of its axes
+      if (['radar', 'xy'].includes(this._config?.chart_type ?? '') && this._lastRenderData && this._drawn && !this._swap) this._draw(this._lastRenderData);
     }
   }
 
@@ -3580,6 +3592,12 @@ class ChartsCard extends LitElement {
           if (this._yAxisConfig) renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
         }
         renderData.values = this._config.series_in_graph.map((serie) => this._graphs?.[serie.index]?.lastState as number);
+      } else if (this._config.chart_type === 'xy') {
+        renderData.xy = this._xyData();
+        // As points, for the axes
+        renderData.series = renderData.xy.points.map((points) => points.map(([x, y]) => [x, y]));
+        this._xyPoints = renderData.xy.points;
+        if (this._yAxisConfig) renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
       } else {
         // No timeline charts
         renderData.values = this._graphs.flatMap((graph, index) => {
@@ -3608,8 +3626,8 @@ class ChartsCard extends LitElement {
         });
       }
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      // A category chart has no moment to compare at: see _categoryData
-      if (!isCategoryChart(this._config.chart_type)) {
+      // A category chart has no moment to compare at (see _categoryData), an xy chart compares its last points (_xyData)
+      if (hasTimeAxis(this._config.chart_type)) {
         this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       }
       this._headerState = [...this._headerState];
@@ -3959,6 +3977,42 @@ class ChartsCard extends LitElement {
     return scaleColors(min, max, color, background, thresholds, this);
   }
 
+  // The points of the series of an xy chart, `[x, y]` and their time, an inverted y drawn as its opposite, then those of
+  // the trend lines; and the header's values: those of the last points
+  private _xyData(): XYRenderData {
+    const config = this._config as ChartCardConfig;
+    const drawn = config.series_in_graph;
+    const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
+      const history = this._graphs?.[serie.index]?.history ?? [];
+      const x = config.series.findIndex((other) => other.x_of === serie.index && !other.pairs);
+      return x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history, serie.type !== 'scatter');
+    };
+    const values = drawn.map((serie) => (serie.trend_of === undefined ? pointsOf(serie) : []));
+    const compared: (number | null)[] = [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = config.series[index];
+      if (!graph) return;
+      const last = serie.show.in_chart ? (values[drawn.indexOf(serie)]?.slice(-1)[0]?.[1] ?? null) : graph.lastState;
+      if (serie.show.in_header !== 'raw') this._headerState[index] = last;
+      this._legendNow[index] = last;
+      if (serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = last;
+    });
+    this._comparedValues = compared;
+    const own = drawn.map((serie, i) =>
+      serie.invert ? values[i].map(([x, y, ts]): XYPoint => [x, y === null ? null : -y, ts]) : values[i],
+    );
+    const points = drawn.map((serie, i) =>
+      serie.trend_of === undefined ? own[i] : trendLine(own[drawn.findIndex(({ index }) => index === serie.trend_of)] ?? []),
+    );
+    // Days and months are Home Assistant's: the browser's date at their start may be the day before
+    const serverTime = serverTimeToChartTime(this._hass?.config?.time_zone);
+    const times = drawn.map((serie, i) => {
+      const days = typeof serie.point_slot === 'string';
+      return points[i].map(([, , ts]) => (ts === undefined ? undefined : ((days && serverTime?.(ts)) || this._chartTime(ts))));
+    });
+    return { points, times };
+  }
+
   // A series whose data_generator names slots, on a category chart (see GraphEntry.slots)
   private _namesSlots(serie: ChartCardSeriesConfig): boolean {
     return !!this._graphs?.[serie.index]?.slots;
@@ -4105,8 +4159,12 @@ class ChartsCard extends LitElement {
     if (!this._config || !this._yAxisConfig) return undefined;
     this._rangeHiddenSeries = hidden;
     const config = this._config;
-    // A bar chart or a radar: the values in its slots
-    const slots = hasSlotAxis(config.chart_type) ? this._category : undefined;
+    // A bar chart or a radar: the values in its slots. An xy chart: those of its points
+    const slots = hasSlotAxis(config.chart_type)
+      ? this._category
+      : config.chart_type === 'xy'
+        ? { data: this._xyPoints.map((points) => points.map(([, y]) => y)) }
+        : undefined;
     const valuesOf = (id: number) => slots?.data[config.series_in_graph.findIndex((serie) => serie.index === id)] ?? [];
     const shown: boolean[] = [];
     const ranges = this._yAxisConfig.map((yaxis, yaxisIndex) => {
@@ -4378,7 +4436,7 @@ class ChartsCard extends LitElement {
     const raw = this._rawConfig;
     const config = raw && withCardDefaults(raw);
     // The entries of a series, in the header in its place, and the names of series
-    const series = raw?.series ? entrySeries(raw) : [];
+    const series = raw?.series ? xySeries({ ...raw, series: entrySeries(raw) }) : [];
     const named = config ? namedInHeader({ ...config, series: series as ChartCardSeriesConfig[] } as ChartCardConfig) : [];
     const inHeader = series.filter(
       (serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)),
@@ -4406,6 +4464,7 @@ class ChartsCard extends LitElement {
             legend: inLegend.length,
             brush: raw.series?.some((serie) => serie.show?.in_brush) ? brushPixels(raw.brush) : 0,
             colors: config.chart_type === 'heatmap' && config.layout !== 'minimal' && [config.echarts_config?.visualMap].flat()[0]?.show !== false,
+            title: config.chart_type === 'xy' && config.layout !== 'minimal',
           },
         ),
       raw && cardRows(raw, isRangeBar(raw)),

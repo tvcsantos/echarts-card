@@ -69,6 +69,7 @@ const RANGE_LINE = 41;
 // At the bottom, the range selector has as much room under its buttons as above them
 const RANGE_BOTTOM_LINE = 46;
 const COLOR_SCALE = 32;
+const AXIS_TITLE = 18;
 export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
@@ -76,7 +77,7 @@ export function contentMinRows(
   range: RangeLayout = {},
   // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; layout: the card's;
   // legend: the names in the legend of the classic and minimal layouts; brush: the height of the brush under the chart
-  // (brushPixels), 0 without; colors: with a heatmap's scale there
+  // (brushPixels), 0 without; colors: with a heatmap's scale there; title: with the title of an axis there
   {
     stats = false,
     narrow = false,
@@ -84,7 +85,8 @@ export function contentMinRows(
     legend = 0,
     brush = 0,
     colors = false,
-  }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number; brush?: number; colors?: boolean } = {},
+    title = false,
+  }: { stats?: boolean; narrow?: boolean; layout?: string; legend?: number; brush?: number; colors?: boolean; title?: boolean } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
@@ -130,7 +132,7 @@ export function contentMinRows(
   if (range.bottom) height += RANGE_BOTTOM_LINE + RANGE_LINE * (rangeLines(range.bottom) - 1);
   if (range.title && !rangeInHeader) height += RANGE_LINE * rangeLines(range.title);
   if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
-  height += brush + (colors ? COLOR_SCALE : 0);
+  height += brush + (colors ? COLOR_SCALE : 0) + (title ? AXIS_TITLE : 0);
   const minimal = layout === 'minimal';
   // A name a line on a narrow card
   if (legend > 0 && layout !== 'modern') height += LEGEND_LINE + LEGEND_NEXT_LINE * (Math.ceil(legend / (narrow ? 1 : 2)) - 1);

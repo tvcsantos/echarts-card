@@ -35,6 +35,7 @@ import { zoomOn } from '../interaction/zoom';
 import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
+import { buildXYOption, XYRenderData } from './xy-options';
 import { hasSlotAxis, isCategoryChart, isOneRow, valueSeries } from '../series/category';
 import { buildCategoryOption, CategoryRenderData, slotColorOf } from './category-options';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
@@ -173,6 +174,8 @@ export interface ChartRenderData {
   outsideChart?: (index: number, time: number) => boolean;
   /** category charts: the values of their slots */
   category?: CategoryRenderData;
+  /** chart_type: xy: its points and their times */
+  xy?: XYRenderData;
   /** category charts: the resolved colors of the series and their entries, indexed like `config.series` */
   entryColors?: string[];
   /** the pointer in the chart, last seen over it */
@@ -195,10 +198,14 @@ export interface TimelineRowData {
  * They need to be unique, so duplicates are suffixed with zero-width spaces.
  */
 export function getSeriesNames(config: ChartCardConfig, hass: HomeAssistant | undefined): string[] {
-  return uniqueSeriesNames(
+  const names = uniqueSeriesNames(
     config.series_in_graph.map((serie, index) =>
       computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
     ),
+  );
+  // The trend line of an xy chart has the name of its series: ECharts hides, shows and highlights them together
+  return config.series_in_graph.map(({ trend_of: of }, index) =>
+    of === undefined ? names[index] : (names[config.series_in_graph.findIndex((serie) => serie.index === of)] ?? names[index]),
   );
 }
 
@@ -217,6 +224,8 @@ export function buildChartOption(
     option = buildTimelineOption(config, hass, data);
   } else if (isCategoryChart(config.chart_type)) {
     option = buildCategoryOption(config, hass, data, card);
+  } else if (config.chart_type === 'xy') {
+    option = buildXYOption(config, hass, data, card);
   } else if (config.chart_type === 'radialBar') {
     option = buildRadialBarOption(config, hass, data);
   } else {
@@ -224,7 +233,7 @@ export function buildChartOption(
   }
   if (config.echarts_config) {
     const { dataZoom, ...rest } = config.echarts_config;
-    const inOrder = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type);
+    const inOrder = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type) || config.chart_type === 'xy';
     if (inOrder && Array.isArray(rest.series)) {
       rest.series = seriesConfigList(rest.series, config, option.series);
     }
@@ -239,7 +248,7 @@ export function buildChartOption(
       }
     }
   }
-  if (TIMESERIES_TYPES.includes(config.chart_type)) turnFadesOver(option);
+  if (TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'xy') turnFadesOver(option);
   return option;
 }
 
@@ -289,12 +298,12 @@ function nowSeries(config: ChartCardConfig, now: NowMarker, background: string):
 export function seriesConfigList(list: unknown[], config: ChartCardConfig, series: { id?: unknown }[]): unknown[] {
   // The position of each series of the list among those of the card's config: a copy has its series'
   const positions = (list: ChartCardSeriesConfig[]) => {
-    const own = list.filter((serie) => serie.compare_of === undefined);
+    const own = list.filter((serie) => serie.compare_of === undefined && serie.trend_of === undefined);
     return list.map((serie) => own.findIndex((o) => o.index === (serie.compare_of ?? serie.index)));
   };
   const inGraph = positions(config.series_in_graph);
   const inBrush = positions(config.series_in_brush);
-  const graphCount = config.series_in_graph.filter((serie) => serie.compare_of === undefined).length;
+  const graphCount = config.series_in_graph.filter((serie) => serie.compare_of === undefined && serie.trend_of === undefined).length;
   const brushCount = config.series_in_brush.filter((serie) => serie.compare_of === undefined).length;
   const item = (position: number | undefined) => (position === undefined || position < 0 ? undefined : list[position]);
   const laidOut = series.map(({ id }) => {
@@ -486,10 +495,12 @@ function legendValue(
     if (serie.show.as_duration) return prettyPrintTime(state, serie.show.as_duration);
     return withUnit(serie, myFormatNumber(state, hass?.locale, serie.float_precision) || '', uom);
   }
-  let value: number | string | null | undefined = TIMESERIES_TYPES.includes(config.chart_type)
+  // The last point
+  const points = TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'xy';
+  let value: number | string | null | undefined = points
     ? data.series[index]?.slice(-1)[0]?.[1]
     : data.values[index];
-  if (serie.invert && TIMESERIES_TYPES.includes(config.chart_type) && value) {
+  if (serie.invert && points && value) {
     value = -value;
   }
   if (value === undefined || value === null) {
@@ -599,11 +610,15 @@ export interface TooltipRow {
   html: string;
 }
 
-/** What `modern_tooltip.custom` gets. `time` over time, `category` (the label of the slot) on a category chart */
+/**
+ * What `modern_tooltip.custom` gets. `time` over time, `category` (the label of the slot) on a category chart, `x` on an
+ * xy chart: what the point is drawn against, `html` its row
+ */
 export interface TooltipContext {
   title: string;
   time?: Date;
   category?: string;
+  x?: { name: string; value: number; text: string; html: string };
   rows: TooltipRow[];
   points: TooltipRow[];
 }
@@ -625,7 +640,9 @@ export function customTooltip(
   try {
     // The card's `variables`, and the card as `this`
     const codeHass = liveHass(() => hass, { card, variables: config.variables }).hass;
-    fn = evalString(code, codeHass, '{ time, category, title, rows, points }') as (context: unknown) => unknown;
+    // Named only on the charts that have them: code can have variables of its own with these names on the others
+    const more = isCategoryChart(config.chart_type) ? 'category, ' : config.chart_type === 'xy' ? 'x, ' : '';
+    fn = evalString(code, codeHass, `{ time, ${more}title, rows, points }`) as (context: unknown) => unknown;
   } catch (e) {
     console.error('echarts-card: modern_tooltip.custom failed', e);
     return undefined;
@@ -740,7 +757,7 @@ export function tooltipHtml(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   points: TooltipRow[],
-  context: Pick<TooltipContext, 'title' | 'time' | 'category'>,
+  context: Pick<TooltipContext, 'title' | 'time' | 'category' | 'x'>,
   custom?: CustomTooltip,
   compared: (ComparedSeries | undefined)[] = [],
   serieOf: (index: number) => ChartCardSeriesConfig = (index) => config.series_in_graph[index],
@@ -772,7 +789,8 @@ export function tooltipHtml(
         : undefined;
     return compareTooltipRow(sub, text, change);
   };
-  return `<div style="font-weight:500;margin-bottom:4px;">${context.title}</div>${rows.map(rowHtml).join('')}`;
+  const title = context.title && `<div style="font-weight:500;margin-bottom:4px;">${context.title}</div>`;
+  return `${title}${rows.map(rowHtml).join('')}${context.x?.html ?? ''}`;
 }
 
 /* ------------------------------------------------------------------------- */

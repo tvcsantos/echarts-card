@@ -1,4 +1,5 @@
 import type { ColorThreshold } from '../series/color-threshold';
+import type { Cycle } from '../data/cycle';
 import {
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
@@ -25,6 +26,14 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   band_only?: boolean;
   // A copy `compare` draws over a previous period: the index of its series
   compare_of?: number;
+  // xy charts: the series whose x this one is, or whose trend line (see xySeries), and how long a point is (see Cycle.slot)
+  x_of?: number;
+  trend_of?: number;
+  // The x of the pairs of a data_generator: only their name and unit
+  pairs?: true;
+  // Those of a series: no value of its own, the header shows its name (see hasSlots)
+  only_name?: true;
+  point_slot?: Cycle['slot'];
   // An entry of a series with `entities` (category charts): the index of its series, and its own in `entities`
   entry_of?: number;
   slot?: number;

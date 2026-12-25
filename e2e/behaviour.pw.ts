@@ -2657,6 +2657,151 @@ test.describe('category charts', () => {
     expect((await cells(page)).length, 'the period before still shows').toBe(7);
   });
 
+  // What an xy chart draws: where its points are on the page, the texts of its axes, and each series, `faded` or not
+  const xy = (page: Page) =>
+    page.evaluate(() => {
+      const chart = (document.querySelector('echarts-ha-card') as any)._chart;
+      const model = chart.getModel();
+      const box = chart.getDom().getBoundingClientRect();
+      const plot = model.getComponent('grid', 0).coordinateSystem.getRect();
+      const shown: any[] = [];
+      model.eachSeries((serie: any) => shown.push(serie));
+      const series = shown.map((serie: any) => {
+        const data = serie.getData();
+        const points = data.mapArray((index: number) => {
+          const [x, y] = data.getItemLayout(index) ?? serie.coordinateSystem.dataToPoint([data.get('x', index), data.get('y', index)]);
+          return { x: box.x + x, y: box.y + y };
+        });
+        const states = new Set<string>();
+        chart.getViewOfSeriesModel(serie).group.traverse((el: any) => el.currentStates?.forEach((state: string) => states.add(state)));
+        return { name: serie.name, points, faded: states.has('blur') };
+      });
+      return { series, plot: { width: plot.width, height: plot.height } };
+    });
+  const point = async (page: Page, serie: number, index: number) => {
+    const { x, y } = (await xy(page)).series[serie].points[index];
+    await page.mouse.move(x - 3, y);
+    await page.mouse.move(x, y);
+  };
+  const drawnSeries = async (page: Page) => (await xy(page)).series.length;
+  const texts = (page: Page) => page.locator('#graph svg text').evaluateAll((all) => all.map((text) => text.textContent ?? ''));
+
+  test('an xy chart draws its pairs, their trend line and a curve, and names both values of a point', async ({ page }) => {
+    // y = 30 - 2x from 0 to 10
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    const days = { entity: 'sensor.temperature', name: 'Days', unit: 'kWh', data_generator: pairs, x: { name: 'Outside', unit: '°C' }, trend: true };
+    await open(page, { chart_type: 'xy', series: [days, { ...days, name: 'Curve', type: 'line', trend: false }] });
+    await expect.poll(async () => (await xy(page)).series.map(({ points }: { points: unknown[] }) => points.length)).toEqual([11, 11, 2]);
+    const written = await texts(page);
+    for (const text of ['0', '2', '4', '6', '8', '10', 'Outside (°C)', 'kWh']) expect(written).toContain(text);
+    // The trend line goes through its points, from the first to the last
+    const [{ points }, , { points: ends }] = (await xy(page)).series;
+    for (const [end, mark] of [[ends[0], points[0]], [ends[1], points[10]]]) {
+      expect(Math.abs(end.x - mark.x)).toBeLessThan(2);
+      expect(Math.abs(end.y - mark.y)).toBeLessThan(2);
+    }
+    await point(page, 0, 3);
+    await expect(tooltip(page)).toHaveText(/(Days|Curve)\s*24 kWh\s*Outside\s*3 °C/);
+    // Under the mouse, the points of a series don't fade its trend line
+    expect((await xy(page)).series.map(({ faded }: { faded: boolean }) => faded)).toEqual([false, false, false]);
+  });
+
+  test('the header of an xy chart is its legend: the names of its own points, which a tap hides', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];' };
+    const config = { chart_type: 'xy', series: [{ ...pairs, name: 'Days', trend: true }, { ...pairs, name: 'Curve', type: 'line' }] };
+    await open(page, config);
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Days\s*$/, /^\s*Curve\s*$/]);
+    await expect(page.locator('#legend')).toHaveCount(0);
+    await expect.poll(() => drawnSeries(page)).toBe(3);
+    // The points and their trend line
+    await states.first().click();
+    await expect.poll(() => drawnSeries(page)).toBe(1);
+    await states.first().click();
+    await expect.poll(() => drawnSeries(page)).toBe(3);
+    // The legend of the other layouts, without the trend line
+    await mountCard(page, { ...FAST, ...config, layout: 'classic' }, MASONRY);
+    await expect(page.locator('#legend .legend__name')).toHaveText(['Days', 'Curve']);
+  });
+
+  test('an xy chart keeps the trend lines of the series it shows, isolated or shown again', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];', trend: true, show: { in_header: true } };
+    const isolate = { header_actions: { tap_action: { action: 'isolate-series' } } };
+    await open(page, { chart_type: 'xy', series: [{ ...pairs, ...isolate, name: 'A' }, { ...pairs, name: 'B' }] });
+    await expect.poll(() => drawnSeries(page)).toBe(4);
+    await page.locator('#states__state').first().click();
+    await expect.poll(() => drawnSeries(page)).toBe(2);
+    await page.locator('#states__state').last().click();
+    await expect.poll(() => drawnSeries(page)).toBe(4);
+    // Under the mouse in the header, only the other series and its line fade
+    await page.locator('#states__state').first().hover();
+    const faded = async () => (await xy(page)).series.map((serie: { name: string; faded: boolean }) => [serie.name, serie.faded]);
+    await expect.poll(faded).toEqual([['A', false], ['B', true], ['A', false], ['B', true]]);
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => (await xy(page)).series.some((serie: { faded: boolean }) => serie.faded)).toBe(false);
+  });
+
+  test('an xy chart cuts the names of its axes that are longer than its plot, and has none with an empty one', async ({ page }) => {
+    const long = { name: 'Weather station in the garden, average temperature', unit: 'kWh' };
+    const serie = { entity: 'sensor.temperature', ...long, data_generator: 'return [[0, 1], [5, 9], [10, 12]];', x: { ...long, unit: '°C' } };
+    const small = { kind: 'section', rows: 4, columns: 6, width: 242 } as const;
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, small);
+    const titles = page.locator('#graph svg text').filter({ hasText: /^Weather/ });
+    await expect(titles).toHaveCount(2);
+    await expect(titles.filter({ hasText: /… \(°C\)$/ })).toHaveCount(1);
+    await expect(titles.filter({ hasText: /… \(kWh\)$/ })).toHaveCount(1);
+    const card = (await page.locator('ha-card').boundingBox())!;
+    for (const box of [(await titles.first().boundingBox())!, (await titles.last().boundingBox())!]) {
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+      expect(box.y).toBeGreaterThanOrEqual(card.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height);
+    }
+    // Wide enough again
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, MASONRY);
+    await expect(titles.filter({ hasText: 'Weather station in the garden, average temperature (°C)' })).toHaveCount(1);
+    // Without them, more room for the plot
+    const { plot: before } = await xy(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', echarts_config: { xAxis: { name: '' }, yAxis: { name: '' } }, series: [serie] }, MASONRY);
+    await expect.poll(async () => (await xy(page)).plot.width).toBeGreaterThan(before.width + 5);
+    expect((await xy(page)).plot.height).toBeGreaterThan(before.height + 5);
+  });
+
+  test('an xy chart keeps its tooltip inside a narrow card', async ({ page }) => {
+    const names = { name: 'Living Room Sensor Temperature', unit: '°C' };
+    const serie = { entity: 'sensor.temperature', ...names, data_generator: 'return Array.from({ length: 9 }, (_, i) => [i, i * 3]);', x: { ...names, name: 'Outdoor Sensor Temperature' } };
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, { kind: 'masonry', width: 300 });
+    await expect.poll(async () => (await xy(page)).series[0].points.length).toBe(9);
+    const card = (await page.locator('ha-card').boundingBox())!;
+    for (const index of [0, 4, 8]) {
+      await point(page, 0, index);
+      await expect(tooltip(page)).toHaveText(new RegExp(`Outdoor Sensor Temperature\\s*${index} °C`));
+      await expect
+        .poll(async () => {
+          const box = (await tooltip(page).boundingBox())!;
+          return box.x >= card.x - 1 && box.x + box.width <= card.x + card.width + 1;
+        })
+        .toBe(true);
+    }
+  });
+
+  test('an xy chart does not send the value under the mouse to its sync group as a time', async ({ page }) => {
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    await open(page, { chart_type: 'xy', sync: { group: 'xy' }, series: [{ entity: 'sensor.temperature', data_generator: pairs }] });
+    await expect.poll(async () => (await xy(page)).series[0].points.length).toBe(11);
+    await page.evaluate(() => {
+      const card = document.querySelector('echarts-ha-card') as any;
+      (window as any).sent = [];
+      card._syncSend = (kind: string, value: unknown) => (window as any).sent.push([kind, value]);
+    });
+    await point(page, 0, 3);
+    await expect(tooltip(page)).toHaveText(/24/);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).sent.filter(([, value]: [string, unknown]) => value !== undefined))).toEqual([]);
+  });
+
   test('a time chart in place of a bar chart has the tooltip of its own series', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'Rooms', entities: ROOMS.slice(0, 2) }] });
     await expect.poll(async () => (await shapes(page)).length).toBe(2);
