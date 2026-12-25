@@ -1,7 +1,5 @@
 {
-  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter, pie, donut, radialBar, timeline or heatmap" },
-  "heatmap": { "label": "Heatmap" },
-  "heatmap.rows": { "label": "Rows", "helper": "series: a row per series, time across. hours: one series, a column per day and a row per hour (its group_by duration)" },
+  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter, pie, donut, radialBar or timeline" },
   "graph_span": { "label": "Time span", "helper": "How much time the chart shows, eg. 24h, 7d, 1month" },
   "span": { "label": "Start and end of the period" },
   "span.start": { "label": "Start at the beginning of the", "helper": "The chart starts at the beginning of the current minute, hour, day, week, month or year" },

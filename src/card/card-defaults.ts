@@ -19,7 +19,6 @@ import { withSeriesName } from '../series/entity-name';
 import { rangeAreaConfigError } from '../series/range-area';
 import { entityEdge } from '../series/band-edges';
 import { timelineConfigError } from '../series/timeline';
-import { heatmapBucket, heatmapConfigError } from '../series/heatmap';
 
 // The card's options a config leaves out. `layout: classic` (or any other name) keeps the look of the card before 3.0.0
 export function withCardDefaults(config: Partial<ChartCardExternalConfig>): ChartCardConfig {
@@ -48,7 +47,6 @@ export function applyAllSeriesConfig(config: ChartCardExternalConfig): void {
 export function configError(config: ChartCardExternalConfig): string | undefined {
   return (
     timelineConfigError(config) ||
-    heatmapConfigError(config) ||
     rangeAreaConfigError(config) ||
     candlestickConfigError(config) ||
     statsConfigError(config) ||
@@ -86,19 +84,14 @@ export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartTyp
     !serie.offset;
   serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
   serie.timeline = chartType === 'timeline';
-  const heatmap = chartType === 'heatmap';
-  // A timeline shows the current state until now, like Home Assistant's history graph. A heatmap draws its buckets:
-  // a copy of the last one would be a cell of its own
-  serie.extend_to = heatmap ? false : serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
+  // A timeline shows the current state until now, like Home Assistant's history graph
+  serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
   serie.type = chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
   serie.group_by = {
     ...serie.group_by,
-    // A cell of a heatmap from statistics lasts their period, unless group_by says otherwise
-    duration: heatmap ? heatmapBucket(serie) : serie.group_by?.duration || DEFAULT_DURATION,
-    // The close of a candle is the last value of its bucket. A cell of a heatmap is the mean of its bucket
-    func:
-      serie.group_by?.func ||
-      (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : heatmap ? 'avg' : DEFAULT_FUNC),
+    duration: serie.group_by?.duration || DEFAULT_DURATION,
+    // The close of a candle is the last value of its bucket
+    func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
     fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
   };
   const low = entityEdge(serie.range?.low);

@@ -9,8 +9,6 @@ export interface ChartCardOptionsExternalConfig {
   // configuration (see `removeNullTooltipDateFormat()`), so it is not part of the type
   tooltip_date_format?: ChartCardDateTimeFormat;
   chart_type?: ChartCardChartType;
-  // chart_type: heatmap: what its rows are
-  heatmap?: ChartCardHeatmapExtConfig;
   update_interval?: string;
   // Does nothing any more, accepted for the configs that have it
   update_delay?: string;
@@ -208,12 +206,7 @@ export interface ChartCardDateTimeFormat {
   hourCycle?: 'h11' | 'h12' | 'h23' | 'h24';
 }
 
-export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline' | 'heatmap';
-
-export interface ChartCardHeatmapExtConfig {
-  // series (the default): a row per series, time across. hours: one series, a column per day, a row per time of day
-  rows?: 'series' | 'hours';
-}
+export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';
 
 export interface ChartCardBrushExtConfig {
   height?: number | string;

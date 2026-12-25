@@ -1,29 +1,21 @@
 import { brushPixels, DEFAULT_ASPECT_RATIO, timelineHeight } from '../layouts/chart-options';
 import { ChartCardConfig } from '../types/types';
-import { heatmapHeight, heatmapRows } from '../series/heatmap';
 
 type Config = Pick<
   ChartCardConfig,
-  'brush' | 'chart_type' | 'heatmap' | 'height' | 'section_mode' | 'series_in_graph' | 'series_in_brush'
+  'brush' | 'chart_type' | 'height' | 'section_mode' | 'series_in_graph' | 'series_in_brush'
 >;
 
 const withBrush = (config: Config, height: string) =>
   config.series_in_brush.length ? `calc(${height} + ${brushPixels(config.brush)}px)` : height;
 
-/**
- * The height of the chart, brush included, when it doesn't follow its width: the `height` option, or the rows of a
- * timeline or of a heatmap with a row per series
- */
+/** The height of the chart, brush included, when it doesn't follow its width: the `height` option, or a timeline's rows */
 export function fixedHeight(config: Config): string | undefined {
   if (config.height !== undefined) {
     const pixels = typeof config.height === 'number' || /^\d+(\.\d+)?$/.test(config.height);
     return withBrush(config, pixels ? `${config.height}px` : String(config.height));
   }
-  if (config.chart_type === 'timeline') return `${timelineHeight(config)}px`;
-  if (config.chart_type === 'heatmap' && heatmapRows(config) === 'series') {
-    return `${heatmapHeight(config.series_in_graph.length)}px`;
-  }
-  return undefined;
+  return config.chart_type === 'timeline' ? `${timelineHeight(config)}px` : undefined;
 }
 
 /**

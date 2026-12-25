@@ -1382,10 +1382,7 @@ class ChartsCard extends LitElement {
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
-    const timeseries =
-      TIMESERIES_TYPES.includes(configDup.chart_type) ||
-      configDup.chart_type === 'timeline' ||
-      configDup.chart_type === 'heatmap';
+    const timeseries = TIMESERIES_TYPES.includes(configDup.chart_type) || configDup.chart_type === 'timeline';
     // writes the dates of the timeseries charts and of `show.last_updated` (an empty locale is the language of
     // Home-Assistant, see `getLang()`)
     if (configDup.locale && (timeseries || configDup.show?.last_updated)) {
@@ -3360,21 +3357,6 @@ class ChartsCard extends LitElement {
         renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
         renderData.xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
         renderData.xMax = this._chartTime(end.getTime());
-      } else if (this._config.chart_type === 'heatmap') {
-        // A cell per bucket of each series, over the window of the chart, like a timeline
-        const pointsOf = this._pointsOf(start, end, now, undefined);
-        this._graphs.forEach((graph, index) => {
-          const serie = this._config?.series[index];
-          if (!graph || !serie) return;
-          const seriesNow = viewNow + (this._seriesOffset[index] || 0);
-          const headerState = historyState(serie.show.in_header, graph, seriesNow);
-          if (headerState !== undefined) this._headerState[index] = headerState;
-          this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
-          if (serie.show.in_chart) renderData.series.push(pointsOf(index) as EntityCachePoints);
-        });
-        renderData.now = this._computeNowAnnotation(start, end, new Date(this._chartTime(now.getTime())));
-        renderData.xMin = timeAxisMin(this._chartTime(end.getTime()), this._graphSpanDuration);
-        renderData.xMax = this._chartTime(end.getTime());
       } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
         // Before the points: the `top` and `bottom` edges of bands are the ends of their y-axis
         if (this._yAxisConfig) renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
@@ -4104,9 +4086,9 @@ class ChartsCard extends LitElement {
     const raw = this._rawConfig;
     const config = raw && withCardDefaults(raw);
     const inHeader = raw?.series?.filter((serie) => serie.show?.in_header !== false) ?? [];
-    // The legend of the classic and minimal layouts: a timeline and a heatmap name their series beside their rows
+    // The legend of the classic and minimal layouts: a timeline names its series beside their rows
     const inLegend =
-      raw?.chart_type === 'timeline' || raw?.chart_type === 'heatmap'
+      raw?.chart_type === 'timeline'
         ? []
         : (raw?.series?.filter((serie) => serie.show?.in_chart !== false && serie.show?.in_legend !== false) ?? []);
     return sectionGridOptions(

@@ -8,7 +8,7 @@ import { periodStart } from './to-date';
 // Above this many buckets in the chart, the columns are thin anyway and padding would only cost time.
 export const MAX_PADDED_BUCKETS = 10000;
 
-export const STATISTICS_PERIOD_DURATION: Record<StatisticsPeriod, string> = {
+const STATISTICS_PERIOD_DURATION: Record<StatisticsPeriod, string> = {
   '5minute': '5min',
   hour: '1h',
   day: '1d',
