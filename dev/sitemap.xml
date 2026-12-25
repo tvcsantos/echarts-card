@@ -31,7 +31,13 @@
         <loc>https://tvcsantos.github.io/echarts-card/dev/charts/candlestick/</loc>
       </url>
       <url>
+        <loc>https://tvcsantos.github.io/echarts-card/dev/charts/category/</loc>
+      </url>
+      <url>
         <loc>https://tvcsantos.github.io/echarts-card/dev/charts/chart-type/</loc>
+      </url>
+      <url>
+        <loc>https://tvcsantos.github.io/echarts-card/dev/charts/cycle/</loc>
       </url>
       <url>
         <loc>https://tvcsantos.github.io/echarts-card/dev/charts/heatmap/</loc>
@@ -41,6 +47,9 @@
       </url>
       <url>
         <loc>https://tvcsantos.github.io/echarts-card/dev/charts/timeline/</loc>
+      </url>
+      <url>
+        <loc>https://tvcsantos.github.io/echarts-card/dev/charts/xy/</loc>
       </url>
       <url>
         <loc>https://tvcsantos.github.io/echarts-card/dev/config/actions/</loc>
