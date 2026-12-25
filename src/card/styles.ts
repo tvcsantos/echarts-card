@@ -112,6 +112,7 @@ export const stylesCard: CSSResultGroup = css`
   .states-left div#header__states,
   .states-right div#header__states {
     flex-flow: column nowrap;
+    align-items: stretch;
     height: calc(100% + 10px);
   }
   #header__states.valign-start {
@@ -751,7 +752,10 @@ export const stylesCard: CSSResultGroup = css`
     font-weight: 500;
   }
 
-  /* header.mode: compact: the name, value and stats of a series on one line */
+  /* header.mode: compact: the name, value and stats of a series on one line. A name alone on the line of the others */
+  #header__states.mode-compact {
+    align-items: baseline;
+  }
   #header__states.mode-compact #states__state {
     display: flex;
     align-items: baseline;
@@ -762,6 +766,10 @@ export const stylesCard: CSSResultGroup = css`
     padding-top: 2px;
     padding-bottom: 2px;
     line-height: 1.4;
+  }
+  /* The states' box only takes back the padding under them, or the header cuts the tails of their letters */
+  #header #header__states.mode-compact {
+    margin-bottom: -2px;
   }
   #header__states.mode-compact #state__name {
     order: -1;

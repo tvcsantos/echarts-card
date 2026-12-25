@@ -96,6 +96,8 @@ cards:
             chart_type: bar
             horizontal: true
             header: { show: true, title: 'bar, horizontal' }
+            # As tall as the others of its row, which have the names of their series in the header
+            height: 225
             yaxis: [{ min: 0, max: 100 }]
             series:
               - name: Battery

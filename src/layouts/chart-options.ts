@@ -36,7 +36,7 @@ import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
 import { hasSlotAxis, isCategoryChart, isOneRow, valueSeries } from '../series/category';
-import { buildCategoryOption, CategoryRenderData } from './category-options';
+import { buildCategoryOption, CategoryRenderData, slotColorOf } from './category-options';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
 import {
   axisStateLabel,
@@ -415,7 +415,8 @@ export function getLegendItems(
             name: names[index],
             displayName: names[index].replace(/\u200b/g, ''),
             color: data.colors[index],
-            value: serie.show.legend_value ? legendValue(config, hass, data, index) : undefined,
+            // A series of several slots has no value of its own
+            value: serie.show.legend_value && data.category?.generated?.[index] === undefined ? legendValue(config, hass, data, index) : undefined,
           },
         ]
       : [],
@@ -432,7 +433,7 @@ function slotLegendItems(config: ChartCardConfig, hass: HomeAssistant | undefine
     const item = {
       name: label,
       displayName: label.replace(/\u200b/g, ''),
-      color: (source === undefined ? undefined : data.entryColors?.[source]) ?? 'rgba(128, 128, 128, 0.5)',
+      color: data.category ? slotColorOf(data.category, data.entryColors, slot) : '',
     };
     if (!serie?.show.legend_value) return [item];
     const drawn = values[0]?.[slot];

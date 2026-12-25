@@ -2307,6 +2307,33 @@ test.describe('arrows of the range selector', () => {
   }
 });
 
+// The states' box takes back the margin around them: without states, there is none to take back
+for (const mode of ['stacked', 'compact', 'table'])
+  test(`the title is whole above no state: ${mode}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', show: { in_header: false } }];
+    await open(page, { header: { show: true, show_states: true, title: 'Energy', mode }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('echarts-ha-card')!.shadowRoot!;
+      const bottom = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().bottom;
+      return bottom('#header__title') - bottom('#header');
+    });
+    expect(cut).toBeLessThanOrEqual(0.1);
+  });
+
+// The states' box takes back the margin around them, which compact ones don't have above and below
+for (const [name, header] of Object.entries({ normal: {}, small: { size: 'small' }, large: { size: 'large' }, 'with a title': { title: 'Power' } }))
+  test(`a compact header shows its names whole, down to the tail of a g: ${name}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', name: 'Energy', data_generator: 'return [[Date.now(), 1]];' }];
+    await open(page, { header: { show: true, show_states: true, mode: 'compact', ...header }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('echarts-ha-card')!.shadowRoot!;
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      return { bottom: box('#state__name').bottom - box('#header').bottom, top: box('#header').top - box('#state__name').top };
+    });
+    expect(cut.bottom).toBeLessThanOrEqual(0.1);
+    expect(cut.top).toBeLessThanOrEqual(0.1);
+  });
+
 // In a section, the chart takes the height the states leave. They take more once their values and stats are loaded: a line
 // for the stats, another for a state that doesn't fit beside the others, or they move from the side to the top.
 test.describe('the chart is drawn once, at the height its states leave', () => {
@@ -2531,6 +2558,24 @@ test.describe('category charts', () => {
     await states.nth(1).click();
     // The others keep their place
     await expect.poll(slices).toEqual(['Kitchen', 'Office']);
+  });
+
+  test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {
+    const header = { show: true, show_states: true };
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom' }] };
+    await open(page, { chart_type: 'bar', header, series: [levels, target, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/, /Panel/]);
+    await expect(states.nth(2)).toHaveText(/58/);
+    await expect(page.locator('#legend')).toHaveCount(0);
+    const lines = await page.locator('#state__name').evaluateAll((all) => all.map((name) => Math.round(name.getBoundingClientRect().bottom)));
+    expect(new Set(lines).size, 'one line').toBe(1);
+    // As a tap on the legend: its columns are hidden, not Target's point nor Panel's column
+    const drawn = async () => (await shapes(page)).length;
+    await expect.poll(drawn).toBe(5);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    await expect.poll(drawn).toBe(2);
   });
 
   // ECharts keeps a place for every series in every slot

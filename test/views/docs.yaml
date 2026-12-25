@@ -503,3 +503,16 @@ cards:
         color: light-blue
         opacity: 0.4
         range: { low: room, high: top }
+  # category-todo.png: the to-do lists of docs/source/charts/category.md, their answer made up (no todo entities here)
+  - type: custom:echarts-ha-card
+    chart_type: bar
+    header:
+      title: To-do lists
+      icon: mdi:clipboard-list
+    series:
+      - entity: sensor.outside_temperature
+        name: To do
+        data_generator: "return [['Shopping list', 7], ['Chores', 4], ['Garden', 2]];"
+      - entity: sensor.outside_temperature
+        name: Done
+        data_generator: "return [['Shopping list', 12], ['Chores', 9], ['Garden', 5]];"

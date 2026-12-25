@@ -46,6 +46,10 @@ export interface CategoryRenderData {
   groups?: TreemapGroup[];
   /** the names of the series in the chart */
   names: string[];
+  /** a chart of one row of values: the color of each slot, none for one without a value */
+  colors?: (string | undefined)[];
+  /** the number of slots the data_generator of each series in the chart names, if it does */
+  generated?: (number | undefined)[];
 }
 
 // The color of a slot of `categories` that has no value
@@ -64,6 +68,15 @@ export function chartNames(
   if (isOneRow(config.chart_type)) return category?.labels ?? [];
   if (config.chart_type === 'treemap') return category?.groups?.map((group) => group.name) ?? [];
   return getSeriesNames(config, hass);
+}
+
+// The series whose data_generator names slots, by their index in the config (see hasSlots)
+function slotsBySeries({ config, category }: Context): ({ slots?: [] } | undefined)[] {
+  const graphs: ({ slots?: [] } | undefined)[] = [];
+  config.series_in_graph.forEach((serie, row) => {
+    if (category.generated?.[row] !== undefined) graphs[serie.index] = { slots: [] };
+  });
+  return graphs;
 }
 
 /** The option of a category chart: bar, radar, polarArea, funnel or treemap */
@@ -136,6 +149,12 @@ function tooltipText({ config, hass, data }: Context, serie: ChartCardSeriesConf
 
 const uomOf = (hass: HomeAssistant | undefined, serie: ChartCardSeriesConfig) =>
   computeUom(0, [serie], undefined, hass?.states[serie.entity]);
+
+/** The color of a slot of a chart of one row of values */
+export const slotColorOf = (category: CategoryRenderData, entryColors: string[] | undefined, slot: number): string => {
+  const source = category.sources[0]?.[slot];
+  return category.colors?.[slot] ?? (source === undefined ? undefined : entryColors?.[source]) ?? EMPTY_COLOR;
+};
 
 const colorOf = (data: ChartRenderData, index: number | undefined) =>
   (index === undefined ? undefined : data.entryColors?.[index]) ?? EMPTY_COLOR;
@@ -210,8 +229,9 @@ function oneSlotTooltip(
 /* ------------------------------------------------------------------------- */
 
 // A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
-const pointed = (serie: ChartCardSeriesConfig) =>
-  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
+// `named`: the number of slots its data_generator names
+const pointed = (serie: ChartCardSeriesConfig, named = 0) =>
+  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities && named < 2);
 
 // The points of a bar chart, larger than those of a chart over time: a target among the columns
 const POINT_SIZE = 12;
@@ -255,9 +275,10 @@ function barOption(context: Context): any {
   const headroom = config.series_in_graph.some((serie) => serie.show.datalabels && serie.type !== 'column') ? 16 : 0;
   const series = drawOrder(config.series_in_graph).flatMap((row) => {
     const serie = config.series_in_graph[row];
-    const points = pointed(serie);
+    const named = category.generated?.[row];
+    const points = pointed(serie, named);
     const drawn = points && serie.type !== 'scatter' ? { ...serie, type: 'scatter' as const } : serie;
-    const group = barGroup(config, serie);
+    const group = barGroup(config, serie, !!serie.entities || named !== undefined);
     return buildTimeseriesSerie(config, hass, drawn, {
       id: `main-${row}`,
       name: category.names[row],
@@ -457,7 +478,7 @@ export function radarSlot(count: number, x: number, y: number): number {
 
 // The color of a slot of a chart of one row of values
 function slotColor({ data, category }: Context, slot: number): string {
-  return colorOf(data, category.sources[0]?.[slot]);
+  return slotColorOf(category, data.entryColors, slot);
 }
 
 function oneRowTooltip(context: Context, slot: number): string {
@@ -466,7 +487,7 @@ function oneRowTooltip(context: Context, slot: number): string {
     context,
     {
       label: category.labels[slot] ?? '',
-      name: oneRowName(config.series_in_graph, category.names),
+      name: oneRowName(config.series_in_graph, category.names, slotsBySeries(context)),
       value: category.data[0]?.[slot] ?? null,
       color: slotColor(context, slot),
       serie: context.slotSerie(0, slot),
@@ -629,13 +650,14 @@ function treemapOption(context: Context): any {
   const minimal = config.layout === 'minimal';
   const colors = groups.map((group) =>
     group.sources.map((source, k) =>
-      config.series[source].entry_of === undefined
+      group.name === ''
         ? colorOf(data, source)
         : tileColor(colorOf(data, source), group.values[k], group.values),
     ),
   );
   const nodes = groups.map((group, g) => {
-    const drawn = config.series[config.series[group.sources[0]]?.entry_of ?? -1];
+    const first = config.series[group.sources[0]];
+    const drawn = group.name === '' ? undefined : (config.series[first?.entry_of ?? -1] ?? first);
     const node: any = {
       name: group.name.replace(/\u200b/g, ''),
       children: group.labels.map((label, k) => {
@@ -656,7 +678,7 @@ function treemapOption(context: Context): any {
           },
         };
         // A series of its own has its tile, one with entities its group
-        return serie.entry_of === undefined && serie.echarts_config
+        return group.name === '' && serie.echarts_config
           ? mergeEChartsConfig(tile, serie.echarts_config)
           : tile;
       }),

@@ -100,6 +100,14 @@ describe('bar charts', () => {
     expect(data.map((point: any) => point.label.backgroundColor)).toEqual(['#ff0000', '#00ff00']);
   });
 
+  it('keep the columns of the slots a data_generator names apart, and draw its line without points', () => {
+    const generated = [2, undefined];
+    const columns = option('bar', [{}, {}], { ...two, generated }).series;
+    expect(columns[0].stack).not.toBe(columns[1].stack);
+    const [line, point] = option('bar', [{ type: 'line' }, { type: 'line' }], { ...two, generated }).series;
+    expect([line.type, point.type]).toEqual(['line', 'scatter']);
+  });
+
   it("leave the tooltip to ECharts with modern_tooltip.enabled: false", () => {
     expect(option('bar', [{}], two, { modern_tooltip: { enabled: false } }).tooltip.formatter).toBeUndefined();
   });
@@ -121,6 +129,11 @@ describe('radar charts', () => {
   it('draw no points on a series with show.points false, nor on a previous period', () => {
     const { series } = option('radar', [{}, { show: { points: false } as any }, { compare_of: 0 } as any], { labels: ['A'], data: [[1], [2], [3]] });
     expect(series.map((serie: any) => serie.symbol)).toEqual(['circle', 'none', 'none']);
+  });
+
+  it('draw the series of a lower z_index behind', () => {
+    const { series } = option('radar', [{}, { z_index: -1 }], two);
+    expect(series[1].z).toBeLessThan(series[0].z);
   });
 
   it('hide the numbers of their scale in the modern layout, unless yaxis shows them', () => {
