@@ -248,3 +248,44 @@ The rows are in the order of the code. A `data_generator` can also return `[colu
 * The header shows no value for a row. For the current state of a sensor, add a series of the same entity without a `cycle`, with `show: {in_chart: false, in_header: raw}`. If `cycle` is in `all_series_config`, as in the rooms above, set it on each of the other series instead.
 * One series with `rows` makes the whole chart: for two sensors, use two cards. Each has its own scale: to compare their colors, give both the same `color_threshold`, in numbers, not percentages.
 * `compare`, `stacked`, `yaxis` and `invert` don't apply: the card refuses them.
+
+## From the heatmap of 4.5.0 to 5.0.0
+
+The heatmap of the versions 4.5.0 to 5.0.0 was another one, with other options. A card made for it shows an error until you change it.
+
+**With `heatmap: {rows: hours}`**, remove the `heatmap` option, and set `cycle: day` and `rows: day` on the series. The days are now the rows and the hours the columns:
+
+```yaml
+type: custom:echarts-ha-card
+chart_type: heatmap
+graph_span: 28d
+span:
+  end: day
+series:
+  - entity: sensor.house_energy
+    name: Energy used
+    # In place of `heatmap: {rows: hours}`
+    cycle: day
+    rows: day
+    # For a meter. `group_by: {func: sum}` is no longer needed with it
+    statistics:
+      type: change
+```
+
+A `group_by.duration` stays as it is, eg. `2h` for cells of two hours.
+
+**With a row per series** (no `heatmap` option, or `rows: series`), remove the `heatmap` option if there is one, and choose the columns with a `cycle` on every series, eg. in `all_series_config`. Several days in a row, hour by hour, no longer fit in one row. Choose between:
+
+| To see | Set |
+| ------ | --- |
+| Today, hour by hour | `cycle: day`, with `graph_span: 1d` and `span: {start: day}` |
+| The last 7 days, a cell per day | `cycle: week`, with `graph_span: 7d` and `span: {end: day}` |
+| This month, a cell per day | `cycle: month`, with `graph_span: 1month` and `span: {start: month}` |
+| Several days, hour by hour | A card per sensor, with `cycle: day` and `rows: day` |
+
+These no longer work either:
+
+* `min` and `max` on a series: all the rows share one scale. To set its ends, use a `color_threshold` in numbers, eg. at `0` and `100`.
+* A `color_threshold` that isn't the same on every series: set it in `all_series_config`.
+* `now`: remove it.
+* The state of each series in the header, and a tap there to hide its row: see [Good to know](#good-to-know).
