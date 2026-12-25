@@ -5,7 +5,7 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `enabled` | boolean | `true` | `false` shows ECharts' own tooltip instead, which only lists the series having a point at the time under the mouse. A `tooltip.formatter` in `echarts_config` always wins |
-| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, with the names of days and months in the card's language (the `locale` option, else Home Assistant's), or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](main.md#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format` |
+| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, with the names of days and months in the card's language (the `locale` option, else Home Assistant's), or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale`, `hours_12` and [`tooltip_date_format`](main.md#main-options), with the date when the chart covers more than one day. `time_format` replaces `tooltip_date_format`. Not used on [category charts](../charts/category.md), whose tooltip shows the slot's name |
 | `custom` | string | | [`[[[ ]]]` code](../advanced/javascript.md) that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
 ## Which series show
@@ -32,8 +32,9 @@ The code gets these values, by name:
 
 | Name | Description |
 | ---- | ----------- |
-| `title` | The time at the top of the tooltip, formatted (see `time_format`) |
-| `time` | That time, a `Date` |
+| `title` | The time at the top of the tooltip, formatted (see `time_format`). On a [category chart](../charts/category.md), the slot's name |
+| `time` | That time, a `Date`. Not set on a category chart |
+| `category` | On a category chart, the name of the slot under the mouse |
 | `rows` | The series the tooltip lists, in their order |
 | `points` | Every visible series at that time, those with `show.in_tooltip: false` too: use it to show a series inside another one's row, or to compute something from several series |
 | `hass` | Home Assistant's `hass`, eg. `hass.states['sensor.voltage'].state` (its state now, not at that time) |
@@ -42,7 +43,7 @@ Each entry of `rows` and `points` has:
 
 | Name | Description |
 | ---- | ----------- |
-| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count) |
+| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count). `0` on a polar area, a funnel and a treemap |
 | `dataPointIndex` | The point's index in the series |
 | `name`, `color` | The series' name and color |
 | `value` | The value, a number. `[low, high]` for a range band, `[open, high, low, close]` for a candle |

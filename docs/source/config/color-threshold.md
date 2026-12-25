@@ -13,13 +13,14 @@ When a series of the card has a `color_threshold`, it might override the colors 
 
 It works with:
 
-* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
+* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`, and `bar` for its columns only: the other [category charts](../charts/category.md) refuse it
 * `series`'s `type`: `column`, `area`, `line`, `rangeArea`
 
 Some notes:
 
 * For `series`'s `type: column`, the full bar will be of the color defined. A gradient is not possible
 * For `series`'s `type: line` and `type: area`, both the line and the filled area are displayed with the gradient
+* In a `bar` chart, the percentages and `min`/`max` are of the values of the series' [entries](../charts/category.md#series-with-entities), one per slot
 * For `chart_type: radialBar`, the values are compared with the state of the entity, not with the percentage that its `min` and `max` give
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 

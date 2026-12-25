@@ -1,7 +1,18 @@
 // Tree-shaken Apache ECharts build: only what the card (and the most common
 // `echarts_config` customisations) need.
 import * as echarts from 'echarts/core';
-import { BarChart, CandlestickChart, CustomChart, GaugeChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
+import {
+  BarChart,
+  CandlestickChart,
+  CustomChart,
+  FunnelChart,
+  GaugeChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+  ScatterChart,
+  TreemapChart,
+} from 'echarts/charts';
 import {
   DataZoomComponent,
   GraphicComponent,
@@ -11,6 +22,7 @@ import {
   MarkLineComponent,
   MarkPointComponent,
   PolarComponent,
+  RadarComponent,
   TitleComponent,
   ToolboxComponent,
   TooltipComponent,
@@ -18,6 +30,7 @@ import {
 } from 'echarts/components';
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
+import { registerCloseUp } from '../layouts/close-up';
 
 echarts.use([
   BarChart,
@@ -25,10 +38,14 @@ echarts.use([
   CandlestickChart,
   // chart_type: timeline
   CustomChart,
+  // chart_type: funnel, radar and treemap
+  FunnelChart,
   GaugeChart,
   LineChart,
   PieChart,
+  RadarChart,
   ScatterChart,
+  TreemapChart,
   DataZoomComponent,
   GraphicComponent,
   GridComponent,
@@ -37,6 +54,7 @@ echarts.use([
   MarkLineComponent,
   MarkPointComponent,
   PolarComponent,
+  RadarComponent,
   TitleComponent,
   ToolboxComponent,
   TooltipComponent,
@@ -44,6 +62,7 @@ echarts.use([
   LabelLayout,
   SVGRenderer,
 ]);
+registerCloseUp();
 
 export type ECharts = echarts.ECharts;
 export default echarts;

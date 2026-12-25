@@ -3,6 +3,8 @@ import { defaultLineWidth } from '../layouts/modern';
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
 import { parseOffset } from './duration';
+import { COMPARE_TYPES } from '../series/category';
+import { RADAR_OPACITY, RADAR_STROKE_WIDTH } from '../series/radar';
 
 // The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.5;
@@ -80,12 +82,15 @@ export function resolveSpanOffset(offset: string, graphSpan: string): string {
 
 /** The series, their `offset` in graph_spans (`-1span`) turned into a duration: the same list when none has one */
 export function spanOffsets(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
-  if (!config.series.some((serie) => spanTimes(serie.offset))) return config.series;
-  return config.series.map((serie) =>
-    spanTimes(serie.offset)
-      ? { ...serie, offset: resolveSpanOffset(serie.offset as string, config.graph_span || DEFAULT_GRAPH_SPAN) }
-      : serie,
-  );
+  // A category chart's entries too
+  const spans = (serie: { offset?: string }) => spanTimes(serie.offset);
+  if (!config.series.some((serie) => spans(serie) || serie.entities?.some(spans))) return config.series;
+  const resolved = <T extends { offset?: string }>(serie: T): T =>
+    spans(serie) ? { ...serie, offset: resolveSpanOffset(serie.offset as string, config.graph_span || DEFAULT_GRAPH_SPAN) } : serie;
+  return config.series.map((serie) => {
+    const own = resolved(serie);
+    return serie.entities ? { ...own, entities: serie.entities.map(resolved) } : own;
+  });
 }
 
 /**
@@ -120,8 +125,9 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
- * those out of the chart, or charts without a time axis. In a stacked chart, each period has its own
- * stacks, like those of the series (see stackName).
+ * those out of the chart, or charts without a time axis but bar and radar. In a stacked chart, each period has its own
+ * stacks, like those of the series (see stackName). A series with entities is copied with them (entrySeries makes their
+ * copies), out of the header; those with an offset of their own aren't compared.
  */
 export function compareSeries(
   config: ChartCardExternalConfig,
@@ -131,10 +137,15 @@ export function compareSeries(
   const offsets = (serie: ChartCardSeriesExternalConfig): string[] => {
     const compare = serie.compare;
     if (serie.offset || serie.show?.in_chart === false || !compare) return [];
+    if (serie.entities && serie.entities.every((entry) => entry.offset)) return [];
     if (typeof compare === 'number' || compare === true) return compareOffsets(span, compare === true ? 1 : compare);
     return (Array.isArray(compare) ? compare : [compare]).map((offset) => resolveSpanOffset(offset, span));
   };
-  if (config.chart_type || !config.series.some((serie) => offsets(serie).length)) return config.series;
+  // A bar's columns by default
+  const typeOf = (serie: ChartCardSeriesExternalConfig) =>
+    serie.type || (config.chart_type === 'bar' ? 'column' : DEFAULT_SERIE_TYPE);
+  const compared = !config.chart_type || COMPARE_TYPES.includes(config.chart_type);
+  if (!compared || !config.series.some((serie) => offsets(serie).length)) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
   const copies: ChartCardSeriesExternalConfig[] = [];
   const series = config.series.map((serie, index) => {
@@ -148,19 +159,23 @@ export function compareSeries(
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
       delete copy.compare;
+      // `in_header` is an entry's only show option
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      if (copy.entities) copy.entities = copy.entities.map(({ show, ...entry }) => entry);
+      const type = typeOf(serie);
       // Lines and areas have no groups of their own
-      if (config.stacked) copy.stack_group = `${(serie.type === 'column' && serie.stack_group) || ''} ${offset}`;
-      const type = serie.type || DEFAULT_SERIE_TYPE;
+      if (config.stacked) copy.stack_group = `${(type === 'column' && serie.stack_group) || ''} ${offset}`;
       if (type === 'line' || type === 'area') {
         // Each period back fainter, thinner, and dashed, then dotted
         copy.stroke_dash = LINE_DASHES[period % LINE_DASHES.length];
         // The card's config, before its defaults: the modern layout without one
-        const width = serie.stroke_width ?? defaultLineWidth(config.layout ?? 'modern');
+        const width = serie.stroke_width ?? (config.chart_type === 'radar' ? RADAR_STROKE_WIDTH : defaultLineWidth(config.layout ?? 'modern'));
         copy.stroke_width = Math.max(1, width * (0.75 - 0.25 * period));
       }
       const fade = (type === 'line' ? LINE_OPACITY : COMPARE_OPACITY) * COMPARE_FADE ** period;
       if (type !== 'area' || serie.opacity !== undefined) {
-        copy.opacity = (serie.opacity ?? 1) * fade;
+        // A radar's opacity is its fill's
+        copy.opacity = (serie.opacity ?? (config.chart_type === 'radar' ? RADAR_OPACITY : 1)) * fade;
         copy.echarts_config = fadedEChartsConfig(copy.echarts_config, fade);
       }
       copies.push(copy);

@@ -52,6 +52,8 @@ import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   brushPixels,
   buildChartOption,
+  CategoryRenderData,
+  chartNames,
   ChartRenderData,
   DEFAULT_ASPECT_RATIO,
   evalConfig,
@@ -155,6 +157,21 @@ import {
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { toDateKind } from './data/to-date';
 import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './header/header-compare';
+import {
+  barGroup,
+  categoryRange,
+  categoryRows,
+  categorySlots,
+  entrySeries,
+  hasSlotAxis,
+  headerName,
+  headerOrder,
+  isCategoryChart,
+  isOneRow,
+  oneRow,
+  treemapGroups,
+  valueSeries,
+} from './series/category';
 import {
   checkEnergyDate,
   energyCollectionKey,
@@ -436,6 +453,12 @@ class ChartsCard extends LitElement {
   private _drawnData?: ChartRenderData;
   // `downsample`: merges the candles and bands again once the brush's selection stops moving (see _onBrushZoom)
   private _brushMergeTimer?: number;
+  // Category charts: what the last update drew in their slots
+  private _category?: CategoryRenderData;
+  // Category charts: the series of each value of the chart, by series and slot (see _slotSerie)
+  private _slotSources?: (number | undefined)[][];
+  // The pointer in the chart, last seen over it: which axis of a radar it is by
+  private _pointer?: [number, number];
 
   private _lastSpan?: { start: Date; end: Date };
 
@@ -822,8 +845,11 @@ class ChartsCard extends LitElement {
     let updated = namesChanged;
     let newStates = namesChanged;
     let rawHeaderStatesUpdated = false;
-    this._config.series.forEach((serie, index) => {
-      const entityState = (hass && hass.states[serie.entity]) || undefined;
+    const series = this._config.series;
+    series.forEach((serie, index) => {
+      // A series with entities has no entity of its own: its first entry's gives its unit
+      const entityId = serie.entity ?? (serie.entities && series.find((entry) => entry.entry_of === index)?.entity);
+      const entityState = hass.states[entityId as string] || undefined;
       if (!entityState) {
         this._entities[index] = entityState;
       } else if (
@@ -1379,6 +1405,8 @@ class ChartsCard extends LitElement {
     configDup = { ...configDup, series: compareSeries(configDup) };
     const error = configError(configDup);
     if (error) throw new Error(error);
+    // After the checks, which name the entries by their series
+    configDup = { ...configDup, series: entrySeries(configDup) };
     // checked before the state of the card is reset. Only used by the timeseries charts, but checked for all, eg.
     // when it comes from a template
     validateTooltipDateFormat(configDup.tooltip_date_format);
@@ -1404,6 +1432,9 @@ class ChartsCard extends LitElement {
     this._seriesTimeDelta = [];
     this._headerColors = [];
     this._headerState = [];
+    // A time chart has none: its tooltip and data labels would take the series of the slots for theirs
+    this._slotSources = undefined;
+    this._category = undefined;
     this._toDateValues = [];
     this._toDateAsked = [];
     this._legendNow = [];
@@ -1440,10 +1471,14 @@ class ChartsCard extends LitElement {
     this._brushColors = [];
     if (this._config) {
       this._graphs = this._config.series.map((serie, index) => {
-        fillSeries(serie, index, config.chart_type);
-        this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
+        fillSeries(serie, index, config.chart_type, config.graph_span);
+        // An entry is drawn in its series' colour, but in a chart of one row of values, where it is a slice or a stage
+        const own =
+          serie.entry_of === undefined ? index : isOneRow(config.chart_type) ? (serie.slot as number) : serie.entry_of;
+        this._headerColors[index] = haColor(serie.color || defColors[own % defColors.length]);
 
-        if (serie.entity) {
+        // A series with entities draws their values: it loads none of its own
+        if (serie.entity && !serie.entities) {
           const editMode = getLovelace()?.editMode;
           // disable caching for editor
           const caching = editMode === true ? false : config.cache;
@@ -1916,7 +1951,11 @@ class ChartsCard extends LitElement {
   private _renderLegend(): TemplateResult {
     // The modern layout has no legend: the header names the series. `echarts_config.legend.show: true` gives the
     // ECharts legend instead, in any layout
-    if (!this._config || this._config.layout === 'modern') return html``;
+    // Nor when a category chart's series with entities, out of the header unless asked, leave it no other name
+    if (!this._config) return html``;
+    if (this._config.layout === 'modern' && !(isCategoryChart(this._config.chart_type) && !headerShowsDots(this._config))) {
+      return html``;
+    }
     // Before the first draw, hidden: the room it takes
     const items = this._drawn || this._legendItems.length ? this._legendItems : this._legendOf(NO_DATA);
     if (!items.length) return html``;
@@ -1977,7 +2016,7 @@ class ChartsCard extends LitElement {
   // Shows only that series, or every series again when it already is the only one shown. Its `companions` (its
   // compared periods) are kept with it
   private _isolateSeries(name: string, companions: string[] = []) {
-    const names = (this._config?.series_in_graph || []).map((_, i) => this._chartSeriesName(i) as string);
+    const names = this._chartNames().filter((n) => n);
     const shown = (n: string) => this._legendSelected[n] !== false;
     const kept = [name, ...companions];
     const others = names.filter((n) => !kept.includes(n));
@@ -1991,7 +2030,7 @@ class ChartsCard extends LitElement {
   // Hides the series named, or shows them again: only those that aren't already
   private _setSeriesHidden(names: string[], hidden: boolean) {
     names
-      .filter((n) => (this._legendSelected[n] === false) !== hidden)
+      .filter((n) => n && (this._legendSelected[n] === false) !== hidden)
       .forEach((n) => this._chart?.dispatchAction({ type: hidden ? 'legendUnSelect' : 'legendSelect', name: n }));
   }
 
@@ -1999,10 +2038,18 @@ class ChartsCard extends LitElement {
   private _seriesChart(): SeriesChart | undefined {
     const config = this._swap?.config ?? this._config;
     if (!this._chart || !config) return undefined;
-    const names = getSeriesNames(config, this._hass);
+    const names = this._swap ? getSeriesNames(config, this._hass) : this._chartNames();
+    // A category chart's series reached as the header reaches them (see _inChart), an entry with its series, whose
+    // `id` and `index` reach its slices
+    const places = names.map((): ChartCardSeriesConfig[] => []);
+    if (isCategoryChart(config.chart_type) && !this._swap) {
+      config.series.forEach((serie) =>
+        places[this._inChart(serie)]?.push(serie, ...(serie.entry_of === undefined ? [] : [config.series[serie.entry_of]])),
+      );
+    }
     return {
       chartId: config.chart_id,
-      series: config.series_in_graph,
+      series: isCategoryChart(config.chart_type) && !this._swap ? places : config.series_in_graph,
       chart: {
         hidden: (index) => this._legendSelected[names[index]] === false,
         setHidden: (indices, hidden) => this._setSeriesHidden(indices.map((index) => names[index]), hidden),
@@ -2012,7 +2059,10 @@ class ChartsCard extends LitElement {
 
   // `companions`: the series' compared periods, highlighted with it
   private _highlightSeries(name: string, highlight: boolean, companions: string[] = []) {
-    const pie = this._config?.chart_type === 'pie' || this._config?.chart_type === 'donut';
+    // A treemap has no series to fade: its groups are the branches of one
+    if (this._config?.chart_type === 'treemap') return;
+    // One series, whose data are the slices or the stages
+    const pie = ['pie', 'donut', 'funnel'].includes(this._config?.chart_type ?? '');
     const shown = [name, ...companions].filter((n) => this._legendSelected[n] !== false);
     // The y axes change before the highlight and after the downplay, so that merging them leaves the series' state
     if (highlight) this._fadeYAxes(shown);
@@ -2365,7 +2415,7 @@ class ChartsCard extends LitElement {
 
   private _renderStates(): TemplateResult {
     const header = headerForStates(this._config?.header, this._statesOnTop);
-    const series = (this._config?.series || []).filter((serie) => this._stateShown(serie));
+    const series = headerOrder(this._config?.series || []).filter((serie) => this._stateShown(serie));
     if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
       <div id="header__states" class="${statesAlignClass(header)} mode-${header?.mode || 'stacked'}">
@@ -2459,6 +2509,19 @@ class ChartsCard extends LitElement {
     return (!!serie.show.null_in_header || state !== null) && (!!serie.show.zero_in_header || state !== 0);
   }
 
+  // The chart's series a state of the header shows and hides: its series' (an entry's is drawn by its series), a polar
+  // area's slice, a funnel's stage, a treemap's group of an entry. -1 when it has none of its own: the series of their own
+  // share a treemap's group
+  private _inChart(serie: ChartCardSeriesConfig): number {
+    const type = this._config?.chart_type;
+    if (isOneRow(type)) return this._slotSources?.[0]?.indexOf(serie.index) ?? -1;
+    if (type === 'treemap') {
+      return serie.entry_of === undefined ? -1 : (this._slotSources?.findIndex((sources) => sources.includes(serie.index)) ?? -1);
+    }
+    const drawn = serie.entry_of ?? serie.index;
+    return this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === drawn) ?? -1;
+  }
+
   // What tapping and hovering the state of a series does, and its classes
   private _stateEntry(serie: ChartCardSeriesConfig) {
     // A statistic without an entity has no more-info to open on a tap. With layout: modern, the header is the
@@ -2468,7 +2531,9 @@ class ChartsCard extends LitElement {
       !!this._statisticEntities[serie.entity],
       this._config?.layout === 'modern',
     );
-    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === serie.index) ?? -1;
+    // An entry's value is drawn by its series
+    const drawn = serie.entry_of ?? serie.index;
+    const inChart = this._inChart(serie);
     const chartName = inChart >= 0 ? this._chartSeriesName(inChart) : undefined;
     const hidden = chartName !== undefined && this._legendSelected[chartName] === false;
     const disabled =
@@ -2481,14 +2546,14 @@ class ChartsCard extends LitElement {
       disabled,
       classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
       onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-        this._handleAction(ev, actions, serie.entity, chartName, serie.index),
+        this._handleAction(ev, actions, serie.entity, chartName, drawn),
       onEnter: () =>
         chartName !== undefined &&
         !hidden &&
         serie.show.highlight_on_hover &&
         this._config?.layout === 'modern' &&
-        this._highlightSeries(chartName, true, this._comparedInChart(serie.index)),
-      onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false, this._comparedInChart(serie.index)),
+        this._highlightSeries(chartName, true, this._comparedInChart(drawn)),
+      onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false, this._comparedInChart(drawn)),
       handler: actionHandler({
         hasDoubleClick: hasAction(actions?.double_tap_action),
         hasHold: hasAction(actions?.hold_action),
@@ -2537,8 +2602,12 @@ class ChartsCard extends LitElement {
     return html`<div id="state__name">
       ${this._config && headerShowsDots(this._config)
         ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
-        : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
+        : ''}${this._headerName(serie)}
     </div>`;
+  }
+
+  private _headerName(serie: ChartCardSeriesConfig): string {
+    return headerName(serie, (index) => computeName(index, this._config?.series, this._hass, this._entities[index]));
   }
 
   // `compare`: the value of each series' first copy at the same moment of its period, by series index. For a series
@@ -2677,8 +2746,7 @@ class ChartsCard extends LitElement {
 
   // The name of a series of the chart, by its position in `series_in_graph`, as the chart and its legend know it
   private _chartSeriesName(inChart: number): string | undefined {
-    if (!this._config) return undefined;
-    return getSeriesNames(this._config, this._hass)[inChart];
+    return this._chartNames()[inChart];
   }
 
   private _renderLastUpdated(): TemplateResult {
@@ -3031,7 +3099,11 @@ class ChartsCard extends LitElement {
     // The chart is built again in the same element: its listeners are already there
     if (this._tooltipGapBound.has(graph)) return;
     this._tooltipGapBound.add(graph);
-    const set = (ev: Event) => (this._tooltipGap = tooltipGap(ev));
+    const set = (ev: PointerEvent) => {
+      this._tooltipGap = tooltipGap(ev);
+      const { left, top } = graph.getBoundingClientRect();
+      this._pointer = [ev.clientX - left, ev.clientY - top];
+    };
     graph.addEventListener('pointerdown', set, { capture: true, passive: true });
     graph.addEventListener('pointermove', set, { capture: true, passive: true });
     graph.addEventListener('pointerleave', () => (this._tooltipGap = 12));
@@ -3088,7 +3160,8 @@ class ChartsCard extends LitElement {
   // `sync.tooltip: false`, the tooltip at that time on this card
   private _syncHover(time: number | undefined) {
     const chart = this._chart;
-    if (!chart || this._pointerOver) return;
+    // The slots of a category chart have no time
+    if (!chart || this._pointerOver || isCategoryChart(this._config?.chart_type)) return;
     const x = time === undefined ? undefined : (chart.convertToPixel({ xAxisIndex: 0 }, time) as unknown as number);
     const graph = this.shadowRoot?.querySelector<HTMLElement>('#graph');
     if (x === undefined || !isFinite(x) || !graph) {
@@ -3108,7 +3181,7 @@ class ChartsCard extends LitElement {
 
   // Tells the `sync` group the time under the pointer on this card, as the crosshair shows it
   private _syncHoverEvents(chart: echarts.ECharts, graph: HTMLElement) {
-    if (!this._config?.sync) return;
+    if (!this._config?.sync || isCategoryChart(this._config.chart_type)) return;
     // The chart is built again in the same element: its listeners are already there
     if (!this._hoverBound.has(graph)) {
       this._hoverBound.add(graph);
@@ -3213,7 +3286,11 @@ class ChartsCard extends LitElement {
     // Out of the page, it has no size
     if (!graph || !this._chart || !this.isConnected) return;
     this._applyHeight(graph);
-    if (graph.clientWidth !== this._chart.getWidth() || graph.clientHeight !== this._chart.getHeight()) this._chart.resize();
+    if (graph.clientWidth !== this._chart.getWidth() || graph.clientHeight !== this._chart.getHeight()) {
+      this._chart.resize();
+      // It fits its plot in px
+      if (this._config?.chart_type === 'radar' && this._lastRenderData && this._drawn && !this._swap) this._draw(this._lastRenderData);
+    }
   }
 
   /*
@@ -3222,7 +3299,9 @@ class ChartsCard extends LitElement {
   */
   private _onLegendSelection() {
     const chart = this._chart;
-    if (!chart || !this._yAxisConfig || !this._lastRenderData) return;
+    // A treemap's tiles take the room of the groups hidden, a radar's or a polar area's scale is the card's own
+    const own = ['treemap', 'radar', 'polarArea'].includes(this._config?.chart_type ?? '');
+    if (!chart || (!this._yAxisConfig && !own) || !this._lastRenderData) return;
     const hidden = this._hiddenSeries();
     if (
       hidden.length === this._rangeHiddenSeries.length &&
@@ -3239,7 +3318,7 @@ class ChartsCard extends LitElement {
   /* The positions in `series_in_graph` of the series hidden from the legend */
   private _hiddenSeries(): number[] {
     if (!this._config) return [];
-    return getSeriesNames(this._config, this._hass).flatMap((name, index) =>
+    return this._chartNames().flatMap((name, index) =>
       this._legendSelected[name] === false ? [index] : [],
     );
   }
@@ -3338,6 +3417,8 @@ class ChartsCard extends LitElement {
         brushColors: computeColors(this._brushColors, this),
         resolveColor: (color) => computeColor(color, this),
         tooltipGap: () => this._tooltipGap,
+        pointer: () => this._pointer,
+        size: () => (this._chart ? [this._chart.getWidth(), this._chart.getHeight()] : undefined),
         series: [],
         brushSeries: [],
         values: [],
@@ -3433,6 +3514,17 @@ class ChartsCard extends LitElement {
         if (this._config.series_in_brush.length) {
           renderData.brushWindow = this._computeBrushWindow(min, max, this._chartTime(now.getTime()));
         }
+      } else if (isCategoryChart(this._config.chart_type)) {
+        const { slots, groups } = this._categoryData();
+        this._category = { ...slots, sources: this._slotSources ?? [], groups, names: getSeriesNames(this._config, this._hass) };
+        renderData.category = this._category;
+        renderData.entryColors = computeColors(this._headerColors, this);
+        // As points, for the axes and the totals of the stacks
+        if (hasSlotAxis(this._config.chart_type)) {
+          renderData.series = slots.data.map((row) => row.map((value, slot): EntityCachePoints[number] => [slot, value]));
+          if (this._yAxisConfig) renderData.yAxisMinMax = this._computeYAxisAutoMinMax(start, end);
+        }
+        renderData.values = this._config.series_in_graph.map((serie) => this._graphs?.[serie.index]?.lastState as number);
       } else {
         // No timeline charts
         renderData.values = this._graphs.flatMap((graph, index) => {
@@ -3461,7 +3553,10 @@ class ChartsCard extends LitElement {
         });
       }
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
+      // A category chart has no moment to compare at: see _categoryData
+      if (!isCategoryChart(this._config.chart_type)) {
+        this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
+      }
       this._headerState = [...this._headerState];
       renderData.legendStates = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       // The states and the legend first: in a section, the chart takes the height they leave. False when this moves the
@@ -3527,8 +3622,10 @@ class ChartsCard extends LitElement {
     if (this._config.series_in_brush.length) renderData.brushWindow = this._brushWindow;
     const option = this._buildOption(renderData);
     this._legendItems = this._legendOf(renderData);
-    // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates
-    this._chart.setOption(option, { replaceMerge: ['visualMap'] });
+    // Merged so that the state kept by ECharts (zoom, legend selection, ...) survives the updates. The slices of a
+    // category chart may be fewer than before
+    const replaceMerge = isCategoryChart(this._config.chart_type) ? ['visualMap', 'series'] : ['visualMap'];
+    this._chart.setOption(option, { replaceMerge });
     this._placeExtremaLabels(renderData);
   }
 
@@ -3558,7 +3655,9 @@ class ChartsCard extends LitElement {
   // The ticks of a y-axis as ECharts placed them: read when it draws their labels, so its new ones (see tickDecimals)
   private _yAxisTicks(axis: number): number[] | undefined {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const scale = (this._chart as any)?.getModel?.()?.getComponent('yAxis', axis)?.axis?.scale;
+    const model = (this._chart as any)?.getModel?.();
+    // The values of horizontal bars are along the bottom
+    const scale = model?.getComponent(this._config?.horizontal ? 'xAxis' : 'yAxis', axis)?.axis?.scale;
     return scale?.getTicks?.()?.map((tick: { value: number }) => tick.value);
   }
 
@@ -3602,7 +3701,8 @@ class ChartsCard extends LitElement {
       return;
     }
     try {
-      if (this._yAxisConfig && this._lastSpan) {
+      this._rangeHiddenSeries = this._hiddenSeries();
+      if (this._yAxisConfig && this._lastSpan && !isOneRow(this._config.chart_type)) {
         renderData.yAxisMinMax = this._computeYAxisAutoMinMax(this._lastSpan.start, this._lastSpan.end);
       }
       this._draw(renderData);
@@ -3724,15 +3824,63 @@ class ChartsCard extends LitElement {
     return { ...yAxes[index], reversed: inverse.some((value) => value === true) };
   }
 
+  // Category charts: the values of their series slot by slot, and the header's states of their series and entries,
+  // with the value of their first compared period (`compare`)
+  private _categoryData() {
+    const config = this._config as ChartCardConfig;
+    const compared: (number | null)[] = [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = config.series[index];
+      if (!graph) return;
+      if (serie.show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+      this._legendNow[index] = graph.lastState;
+      if (serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = graph.lastState;
+    });
+    this._comparedValues = compared;
+    // A previous period's value goes to the slot of its series or entry
+    const label = (serie: ChartCardSeriesConfig) => {
+      const index = serie.compare_of ?? serie.index;
+      return computeName(index, config.series, this._hass, this._hass?.states[config.series[index].entity]);
+    };
+    const rows = categoryRows(config.series, (index) => this._graphs?.[index]?.lastState ?? null, label);
+    const all = categorySlots(config.categories, rows);
+    const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
+    // A treemap's series are groups of tiles, each a slot with a value
+    const drawn = config.series_in_graph;
+    const groups =
+      config.chart_type === 'treemap'
+        ? treemapGroups(config.categories, rows, getSeriesNames(config, this._hass), drawn.map((serie) => !!serie.entities))
+        : undefined;
+    this._slotSources = groups ? groups.map((group) => group.sources) : slots.sources;
+    return { series: drawn, rows, slots, groups };
+  }
+
+  // The series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`: an entry, or the
+  // series itself
+  private _slotSerie(seriesIndex: number, dataPointIndex: number): ChartCardSeriesConfig | undefined {
+    const index = this._slotSources?.[seriesIndex]?.[dataPointIndex];
+    return index === undefined ? undefined : this._config?.series[index];
+  }
+
+  // The names of what the chart hides and shows: its series, a polar area's slices, a treemap's groups (see _inChart)
+  private _chartNames(): string[] {
+    return this._config ? chartNames(this._config, this._hass, this._category) : [];
+  }
+
   // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
   // entities and `EVAL:` functions the states of the moment
   private _resolveThresholds(start: Date, end: Date) {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      // Over the points in the chart only, not those outside it the y axis fits too
+      // Over the points in the chart only, not those outside it the y axis fits too. A series with entities: over
+      // the values of its entries
       const range = this._graphs?.[index]?.minMaxWithTimestamp(...this._seriesWindow(index, start, end), 0);
-      const [min, max] = [range?.min[1], range?.max[1]];
+      const entries = serie.entities
+        ? this._config?.series.flatMap((entry) => (entry.entry_of === index ? [this._graphs?.[entry.index]?.lastState] : []))
+        : undefined;
+      const values = entries?.filter((value): value is number => typeof value === 'number');
+      const [min, max] = values?.length ? [Math.min(...values), Math.max(...values)] : [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(
         parsed,
         typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined,
@@ -3825,6 +3973,10 @@ class ChartsCard extends LitElement {
   private _computeYAxisAutoMinMax(start: Date, end: Date, hidden = this._hiddenSeries()): MinMax[] | undefined {
     if (!this._config || !this._yAxisConfig) return undefined;
     this._rangeHiddenSeries = hidden;
+    const config = this._config;
+    // A bar chart or a radar: the values in its slots
+    const slots = hasSlotAxis(config.chart_type) ? this._category : undefined;
+    const valuesOf = (id: number) => slots?.data[config.series_in_graph.findIndex((serie) => serie.index === id)] ?? [];
     const shown: boolean[] = [];
     const ranges = this._yAxisConfig.map((yaxis, yaxisIndex) => {
       const result: MinMax = {};
@@ -3842,13 +3994,17 @@ class ChartsCard extends LitElement {
         (yaxis.max_type !== minmax_type.AUTO || yaxis.align_to !== undefined || nice);
       if (!computeMin && !computeMax) return result;
       const minMax = series.map(({ index: id }) => {
-        const graph = this._graphs?.[id];
         // Each state has its label on the axis, also those the chart doesn't show (RomRider/apexcharts-card#1386)
-        const lMinMax = withStateRange(
-          graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end)),
-          this._config?.series[id].state_map,
-          this._drawnOf(id),
-        );
+        const lMinMax = slots
+          ? valueSeries(config, [config.series[id]]).reduce(
+              (all, value) => withStateRange(all, value.state_map, this._drawnOf(value.index)),
+              categoryRange(valuesOf(id), config.series[id].invert, config.series[id].type === 'column'),
+            )
+          : withStateRange(
+              this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end)),
+              config.series[id].state_map,
+              this._drawnOf(id),
+            );
         if (!lMinMax) return undefined;
         if (this._config?.series[id].invert) {
           const cmin = lMinMax.min[1];
@@ -3881,6 +4037,11 @@ class ChartsCard extends LitElement {
         // Stacked series are drawn on top of each other: make room for the whole stack
         const stacked = stackedMinMax(
           series.flatMap((serie) => {
+            // The lines of a bar chart aren't stacked
+            if (slots) {
+              const data = valuesOf(serie.index).map((value, slot): EntityCachePoints[number] => [slot, value]);
+              return serie.type === 'column' ? [{ data, group: barGroup(config, serie) }] : [];
+            }
             const history = this._graphs?.[serie.index]?.history;
             if (!history) return [];
             const [from, to] = this._seriesWindow(serie.index, start, end);
@@ -4085,10 +4246,13 @@ class ChartsCard extends LitElement {
   public getGridOptions() {
     const raw = this._rawConfig;
     const config = raw && withCardDefaults(raw);
-    const inHeader = raw?.series?.filter((serie) => serie.show?.in_header !== false) ?? [];
+    // The entries of a series, in the header in its place
+    const series = raw?.series ? entrySeries(raw) : [];
+    const inHeader = series.filter((serie) => serie.show?.in_header !== false);
     // The legend of the classic and minimal layouts: a timeline names its series beside their rows
     const inLegend =
-      raw?.chart_type === 'timeline'
+      // Nor a treemap, whose tiles have their names
+      raw?.chart_type === 'timeline' || raw?.chart_type === 'treemap'
         ? []
         : (raw?.series?.filter((serie) => serie.show?.in_chart !== false && serie.show?.in_legend !== false) ?? []);
     return sectionGridOptions(

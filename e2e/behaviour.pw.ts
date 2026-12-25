@@ -2456,3 +2456,106 @@ test.describe('the previous periods of a series', () => {
     expect(lines).toEqual([0.5, 0.4, 0.3]);
   });
 });
+
+// RomRider/apexcharts-card#1416
+test.describe('category charts', () => {
+  const ROOMS = [
+    { entity: 'sensor.humidity', name: 'Kitchen' },
+    { entity: 'sensor.temperature', name: 'Bedroom' },
+    { entity: 'sensor.humidity', name: 'Office', transform: 'return x / 2;' },
+  ];
+  const levels = { name: 'Levels', entities: ROOMS };
+  const tooltip = (page: Page) => page.locator('#graph > div').last();
+  /** The boxes on the page of what the chart draws in each slot: a column, a point of a radar, a slice, a stage, a tile */
+  const shapes = (page: Page) =>
+    page.evaluate(() => {
+      const card = document.querySelector('echarts-ha-card') as any;
+      const svg = card.shadowRoot.querySelector('#graph svg').getBoundingClientRect();
+      const boxes: { slot: string; x: number; y: number; width: number; height: number }[] = [];
+      card._chart.getModel().eachSeries((series: any) => {
+        const data = series.getData();
+        const labels = card._categoryData().slots.labels;
+        if (series.subType === 'radar') {
+          (data.getItemLayout(0) ?? []).slice(0, labels.length).forEach(([x, y]: number[], slot: number) =>
+            boxes.push({ slot: labels[slot], x: svg.x + x, y: svg.y + y, width: 0, height: 0 }),
+          );
+          return;
+        }
+        data.eachItemGraphicEl((el: any, index: number) => {
+          const rect = el.getBoundingRect().clone();
+          const transform = el.getComputedTransform();
+          if (transform) rect.applyTransform(transform);
+          if (!(rect.width > 1 && rect.height > 1)) return;
+          const name = data.getName(index);
+          boxes.push({ slot: series.subType === 'treemap' ? name : labels[index], x: svg.x + rect.x, y: svg.y + rect.y, width: rect.width, height: rect.height });
+        });
+      });
+      return boxes;
+    });
+  const hover = async (page: Page, slot: string) => {
+    const box = (await shapes(page)).find((shape) => shape.slot === slot)!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  };
+
+  for (const chart_type of ['bar', 'radar', 'polarArea', 'funnel', 'treemap'])
+    test(`a ${chart_type}'s tooltip shows the slot under the mouse, its name and its value`, async ({ page }) => {
+      await open(page, { chart_type, series: [levels] });
+      await hover(page, 'Bedroom');
+      await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C$/);
+    });
+
+  test("a bar chart's tooltip lists the series that have a value in the slot", async ({ page }) => {
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom', transform: 'return 20;' }] };
+    await open(page, { chart_type: 'bar', series: [levels, target] });
+    await hover(page, 'Bedroom');
+    await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C\s*Target\s*20 °C$/);
+    await hover(page, 'Kitchen');
+    await expect(tooltip(page)).toHaveText(/^Kitchen\s*Levels\s*58 %$/);
+  });
+
+  test('a tap on the state of an entry hides its series in a bar chart, its slice in a polar area', async ({ page }) => {
+    const header = { show: true, show_states: true };
+    await open(page, { chart_type: 'bar', header, series: [{ ...levels, show: { in_header: true } }, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveCount(4);
+    const columns = async () => (await shapes(page)).length;
+    await expect.poll(columns).toBe(4);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    // Panel's column only
+    await expect.poll(columns).toBe(1);
+
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [{ ...levels, show: { in_header: true } }] }, MASONRY);
+    const slices = async () => (await shapes(page)).map((shape) => shape.slot);
+    await expect.poll(slices).toEqual(['Kitchen', 'Bedroom', 'Office']);
+    await states.nth(1).click();
+    // The others keep their place
+    await expect.poll(slices).toEqual(['Kitchen', 'Office']);
+  });
+
+  // ECharts keeps a place for every series in every slot
+  test('the columns of a slot close up in its middle', async ({ page }) => {
+    await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });
+    const centers = (await shapes(page)).map((shape) => ({ slot: shape.slot, x: shape.x + shape.width / 2 }));
+    const of = (slot: string) => centers.filter((center) => center.slot === slot).map((center) => center.x);
+    const label = async (slot: string) => {
+      const box = (await page.locator('#graph svg text', { hasText: slot }).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    expect(of('Kitchen')).toHaveLength(2);
+    expect(Math.abs((of('Kitchen')[0] + of('Kitchen')[1]) / 2 - (await label('Kitchen'))), 'both columns of Kitchen around its label').toBeLessThan(2);
+    expect(Math.abs(of('Bedroom')[0] - (await label('Bedroom'))), "Bedroom's only column on its label").toBeLessThan(2);
+  });
+
+  // ECharts draws a circle's room, a triangle used little more than half of it
+  test('a radar fills the height of its chart', async ({ page }) => {
+    await open(page, { chart_type: 'radar', series: [levels] });
+    const share = await page.evaluate(() => {
+      const chart = (document.querySelector('echarts-ha-card') as any)._chart;
+      const radar = chart.getModel().getComponent('radar').coordinateSystem;
+      // Its first point is up, the others as far under its centre as cos(60°) of its radius
+      return (radar.r * 1.5) / chart.getHeight();
+    });
+    expect(share).toBeGreaterThan(0.8);
+  });
+});

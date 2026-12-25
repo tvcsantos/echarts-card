@@ -114,6 +114,12 @@ describe('configFromForm', () => {
     expect(config.series[0].group_by).toBe('');
   });
 
+  it("drops an empty category, which the list's Add leaves, and the list once empty", () => {
+    const config = { type: 'custom:echarts-ha-card', chart_type: 'bar', categories: ['Kitchen', ''] };
+    expect(configFromForm(config).categories).toEqual(['Kitchen']);
+    expect(configFromForm({ ...config, categories: [''] })).not.toHaveProperty('categories');
+  });
+
   it('keeps the config as it is when there is nothing to change', () => {
     const config = { type: 'custom:echarts-ha-card', series: 'not a list', header: { title: '' } };
     expect(configFromForm(config)).toEqual(config);
@@ -245,7 +251,7 @@ describe('configToForm and configFromForm', () => {
   });
 
   it('shows the choices of range_selector.compare as a list of texts, numbers given back as numbers', () => {
-    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', range_selector: { compare, presets: ['today'] } });
+    const config = (compare: unknown) => ({ type: 'custom:echarts-ha-card', range_selector: { compare, presets: ['today'] } });
     expect(configToForm(config([1, '-1y'])).range_selector).toEqual({ compare: { choices: ['1', '-1y'] }, presets: [{ name: 'today' }] });
     [[1, '-1y'], { choices: ['-1y'], default: '-1y' }, { choices: [2], default: 2 }].forEach((compare) =>
       expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)),
@@ -253,15 +259,15 @@ describe('configToForm and configFromForm', () => {
   });
 
   it('shows a series compare as a list of texts: a number, an offset or several', () => {
-    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', compare }] });
+    const config = (compare: unknown) => ({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', compare }] });
     expect(configToForm(config('-1y')).series).toEqual([expect.objectContaining({ compare: ['-1y'] })]);
     [2, '-1y', ['-1span', '-1y']].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
   });
 
   it('gives back a series compare of true or false as it was: false keeps a series out of the compare control', () => {
-    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', compare }] });
+    const config = (compare: unknown) => ({ type: 'custom:echarts-ha-card', series: [{ entity: 'sensor.a', compare }] });
     [true, false].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
-    const all = { type: 'custom:apexcharts-card', all_series_config: { compare: false }, series: [{ entity: 'sensor.a' }] };
+    const all = { type: 'custom:echarts-ha-card', all_series_config: { compare: false }, series: [{ entity: 'sensor.a' }] };
     expect(configFromForm(configToForm(all))).toEqual(all);
   });
 
@@ -284,6 +290,19 @@ describe('the summary of each series in the list of series', () => {
     expect(seriesSummary({ type: 'area', name: 'Forecast', data_generator: 'return [];' })).toBe(
       'Forecast · area · data_generator',
     );
+  });
+
+  it("names the entries of a series with entities, and a category chart's group_by over the whole period", () => {
+    const levels = {
+      name: 'Levels',
+      group_by: { func: 'avg' },
+      entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b' }, { entity: 'sensor.c', name: { entity: true } }],
+    };
+    expect(seriesSummary(levels, { chart_type: 'bar' })).toBe('Levels · Kitchen, sensor.b, sensor.c · avg');
+    expect(seriesSummary({ entity: 'sensor.a', group_by: { func: 'max', duration: '1d' } }, { chart_type: 'radar' })).toBe('max 1d');
+    // The summary of the form: with the card's chart type
+    const form = configToForm({ type: 'custom:echarts-ha-card', chart_type: 'treemap', series: [levels] });
+    expect(form.series.map((s) => (s as { summary?: string }).summary)).toEqual(['Levels · Kitchen, sensor.b, sensor.c · avg']);
   });
 
   it('is in the form only: shown under each series, and never given back to the card', () => {

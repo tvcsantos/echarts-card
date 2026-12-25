@@ -35,6 +35,8 @@ import { zoomOn } from '../interaction/zoom';
 import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
+import { hasSlotAxis, isCategoryChart, isOneRow, valueSeries } from '../series/category';
+import { buildCategoryOption, CategoryRenderData } from './category-options';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint } from '../series/timeline';
 import {
   axisStateLabel,
@@ -169,7 +171,18 @@ export interface ChartRenderData {
    * the chart (the periods of `statistics` just before and after it): it gets no data label (RomRider/apexcharts-card#1412)
    */
   outsideChart?: (index: number, time: number) => boolean;
+  /** category charts: the values of their slots */
+  category?: CategoryRenderData;
+  /** category charts: the resolved colors of the series and their entries, indexed like `config.series` */
+  entryColors?: string[];
+  /** the pointer in the chart, last seen over it */
+  pointer?: () => [number, number] | undefined;
+  /** the width and height of the chart */
+  size?: () => [number, number] | undefined;
 }
+
+export type { CategoryRenderData } from './category-options';
+export { chartNames } from './category-options';
 
 /** A row of a timeline: its name in the chart, and its bars */
 export interface TimelineRowData {
@@ -202,6 +215,8 @@ export function buildChartOption(
     option = buildTimeseriesOption(config, hass, data, card);
   } else if (config.chart_type === 'timeline') {
     option = buildTimelineOption(config, hass, data);
+  } else if (isCategoryChart(config.chart_type)) {
+    option = buildCategoryOption(config, hass, data, card);
   } else if (config.chart_type === 'radialBar') {
     option = buildRadialBarOption(config, hass, data);
   } else {
@@ -209,7 +224,8 @@ export function buildChartOption(
   }
   if (config.echarts_config) {
     const { dataZoom, ...rest } = config.echarts_config;
-    if (TIMESERIES_TYPES.includes(config.chart_type) && Array.isArray(rest.series)) {
+    const inOrder = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type);
+    if (inOrder && Array.isArray(rest.series)) {
       rest.series = seriesConfigList(rest.series, config, option.series);
     }
     option = mergeEChartsConfig(option, rest);
@@ -332,7 +348,7 @@ export function fadedYAxes(
   });
 }
 
-function baseOption(data: ChartRenderData, timeseries: boolean): any {
+export function baseOption(data: ChartRenderData, timeseries: boolean): any {
   return {
     backgroundColor: 'transparent',
     animation: true,
@@ -345,7 +361,7 @@ function baseOption(data: ChartRenderData, timeseries: boolean): any {
   };
 }
 
-function tooltipBase(data: ChartRenderData): any {
+export function tooltipBase(data: ChartRenderData): any {
   return {
     confine: true,
     // Beside the pointer, 12px from a mouse and 40px from a finger, which hid it 20px below (ECharts' default)
@@ -388,7 +404,9 @@ export function getLegendItems(
   data: ChartRenderData,
 ): LegendItem[] {
   // A timeline shows the name of each series next to its row
-  if (config.chart_type === 'timeline') return [];
+  // The tiles of a treemap have theirs
+  if (config.chart_type === 'timeline' || config.chart_type === 'treemap') return [];
+  if (isOneRow(config.chart_type)) return slotLegendItems(config, hass, data);
   const names = getSeriesNames(config, hass);
   return config.series_in_graph.flatMap((serie, index) =>
     serie.show.in_legend
@@ -404,11 +422,33 @@ export function getLegendItems(
   );
 }
 
+// A chart of one row of values lists its slots: a polar area's slices, a funnel's stages
+function slotLegendItems(config: ChartCardConfig, hass: HomeAssistant | undefined, data: ChartRenderData): LegendItem[] {
+  const { labels = [], sources = [], data: values = [] } = data.category ?? {};
+  return labels.flatMap((label, slot) => {
+    const source = sources[0]?.[slot];
+    const serie = source === undefined ? undefined : config.series[source];
+    if (serie && !config.series[serie.entry_of ?? serie.index].show.in_legend) return [];
+    const item = {
+      name: label,
+      displayName: label.replace(/\u200b/g, ''),
+      color: (source === undefined ? undefined : data.entryColors?.[source]) ?? 'rgba(128, 128, 128, 0.5)',
+    };
+    if (!serie?.show.legend_value) return [item];
+    const drawn = values[0]?.[slot];
+    const uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]);
+    if (typeof drawn !== 'number') return [{ ...item, value: withUnit(serie, NO_VALUE, uom) }];
+    const value = serie.invert && drawn ? -drawn : drawn;
+    const state = valueLabel(value, serie, data.hasStates?.[serie.index], hass);
+    return [{ ...item, value: state ?? formatSerieValue(config, hass, serie, 0, value, uom) }];
+  });
+}
+
 /*
   The legend is rendered in HTML by the card (it wraps nicely), the ECharts legend is
   only kept, hidden, to handle the selection (show/hide) of the series.
 */
-function hiddenLegend(names: string[], theme: ChartTheme): any {
+export function hiddenLegend(names: string[], theme: ChartTheme): any {
   return {
     show: false,
     data: names,
@@ -467,7 +507,7 @@ function withUnit(serie: ChartCardSeriesConfig, value: string, uom: string): str
   return (serie.show.unit === 'before_value' ? `${uom} ${value}` : `${value} ${uom}`).trim();
 }
 
-function formatSerieValue(
+export function formatSerieValue(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   serie: ChartCardSeriesConfig,
@@ -558,6 +598,17 @@ export interface TooltipRow {
   html: string;
 }
 
+/** What `modern_tooltip.custom` gets. `time` over time, `category` (the label of the slot) on a category chart */
+export interface TooltipContext {
+  title: string;
+  time?: Date;
+  category?: string;
+  rows: TooltipRow[];
+  points: TooltipRow[];
+}
+
+export type CustomTooltip = (context: TooltipContext) => string | undefined;
+
 /**
  * `modern_tooltip.custom`: code (`[[[ ]]]` or `EVAL:`) giving a function of the series at the hovered time that returns
  * the tooltip's HTML. undefined without it, or when it returns nothing or fails: the usual tooltip then
@@ -566,14 +617,14 @@ export function customTooltip(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   card?: unknown,
-): ((context: { title: string; time: Date; rows: TooltipRow[]; points: TooltipRow[] }) => string | undefined) | undefined {
+): CustomTooltip | undefined {
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   let fn: (context: unknown) => unknown;
   try {
     // The card's `variables`, and the card as `this`
     const codeHass = liveHass(() => hass, { card, variables: config.variables }).hass;
-    fn = evalString(code, codeHass, '{ time, title, rows, points }') as (context: unknown) => unknown;
+    fn = evalString(code, codeHass, '{ time, category, title, rows, points }') as (context: unknown) => unknown;
   } catch (e) {
     console.error('echarts-card: modern_tooltip.custom failed', e);
     return undefined;
@@ -590,7 +641,7 @@ export function customTooltip(
 }
 
 // A series in the tooltip: its dot, its name without a colon after it, its value aligned on the right
-function tooltipRow(color: string, name: string, value: string): string {
+export function tooltipRow(color: string, name: string, value: string): string {
   return (
     `<div style="display:flex;align-items:center;gap:6px;line-height:1.6;">` +
     `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${color};"></span>` +
@@ -677,6 +728,50 @@ function compareTooltipRow(sub: ComparedSeries, value: string, change?: { text: 
     `${compareSwatch(sub)}<span>${escapeHtml(sub.label)}${shown}</span>` +
     `<strong style="margin-left:auto;padding-left:12px;">${escapeHtml(value)}</strong></div>`
   );
+}
+
+/**
+ * The tooltip of `points` (every series, those out of the tooltip too) under `title`, escaped. Empty when none is
+ * listed. `custom` gives the HTML instead, when it returns some. `compared`, by the index in the chart: the previous
+ * periods, listed under their series with their offset. `serieOf`: the series whose entity gives the unit of a row
+ */
+export function tooltipHtml(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  points: TooltipRow[],
+  context: Pick<TooltipContext, 'title' | 'time' | 'category'>,
+  custom?: CustomTooltip,
+  compared: (ComparedSeries | undefined)[] = [],
+  serieOf: (index: number) => ChartCardSeriesConfig = (index) => config.series_in_graph[index],
+): string {
+  // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
+  const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex]?.show.in_tooltip !== false);
+  // No value to show: no tooltip, and `modern_tooltip.custom` isn't called
+  if (!rows.length) return '';
+  const html = custom?.({ ...context, rows, points });
+  if (html !== undefined) return html;
+  // The compared periods of a series listed under it, with their offset
+  const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
+  const rowHtml = ({ seriesIndex, html, text, value }: TooltipRow) => {
+    const sub = compared[seriesIndex];
+    if (!sub || !listed.has(sub.of)) return html;
+    // The change of its series' value against it, coloured like the header's
+    const base = config.series_in_graph[sub.of];
+    const unitOf = serieOf(sub.of);
+    const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
+    const change =
+      typeof own === 'number' && typeof value === 'number'
+        ? tooltipChange(tooltipCompareFunc(base.show.tooltip_compare), own, value, {
+            // The rows' values are the real ones, an inverted series' too
+            invert: false,
+            format: (v) => String(myFormatNumber(v, hass?.locale, unitOf.float_precision)),
+            unit: computeUom(0, [unitOf], undefined, hass?.states[unitOf.entity]),
+            colored: base.show.header_stats_color,
+          })
+        : undefined;
+    return compareTooltipRow(sub, text, change);
+  };
+  return `<div style="font-weight:500;margin-bottom:4px;">${context.title}</div>${rows.map(rowHtml).join('')}`;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -983,34 +1078,7 @@ function buildTimeseriesOption(
         const label = valueLabel(value, serie, data.hasStates?.[serie.index], hass);
         return row(value, label ?? formatSerieValue(config, hass, serie, index, value), point);
       });
-      // `show.in_tooltip: false`: no row, but in the points `modern_tooltip.custom` gets
-      const rows = points.filter(({ seriesIndex }) => config.series_in_graph[seriesIndex].show.in_tooltip !== false);
-      // No value to show: no tooltip, and `modern_tooltip.custom` isn't called
-      if (!rows.length) return '';
-      const title = escapeHtml(xFormatter(x));
-      const html = custom?.({ title, time: new Date(x), rows, points });
-      if (html !== undefined) return html;
-      // The compared periods of a series listed under it, with their offset
-      const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
-      const rowHtml = ({ seriesIndex, html, text, value }: TooltipRow) => {
-        const sub = compared[seriesIndex];
-        if (!sub || !listed.has(sub.of)) return html;
-        // The change of its series' value against it, coloured like the header's
-        const base = config.series_in_graph[sub.of];
-        const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
-        const change =
-          typeof own === 'number' && typeof value === 'number'
-            ? tooltipChange(tooltipCompareFunc(base.show.tooltip_compare), own, value, {
-                // The rows' values are the real ones, an inverted series' too
-                invert: false,
-                format: (v) => String(myFormatNumber(v, hass?.locale, base.float_precision)),
-                unit: computeUom(sub.of, config.series_in_graph, undefined, hass?.states[base.entity]),
-                colored: base.show.header_stats_color,
-              })
-            : undefined;
-        return compareTooltipRow(sub, text, change);
-      };
-      return `<div style="font-weight:500;margin-bottom:4px;">${title}</div>${rows.map(rowHtml).join('')}`;
+      return tooltipHtml(config, hass, points, { title: escapeHtml(xFormatter(x)), time: new Date(x) }, custom, compared);
     },
   };
   return option;
@@ -1146,6 +1214,22 @@ interface SerieBuildOptions {
   haContrast?: boolean;
   /** whether its point drawn at this time is outside the chart: it gets no data label (see ChartRenderData.outsideChart) */
   outsideChart?: (time: number) => boolean;
+  /** a bar chart: its points are [slot, value] */
+  slots?: SlotOptions;
+}
+
+/** How a series is drawn in the slots of a bar chart, each value that of an entry, or of the series itself */
+interface SlotOptions {
+  /** the values along the x axis */
+  horizontal: boolean;
+  /** the series whose value a slot draws: its invert and its states */
+  serie: (slot: number) => ChartCardSeriesConfig;
+  hasStates: (slot: number) => boolean | undefined;
+  /** the stack of its columns, see barGroup */
+  stack: string | undefined;
+  /** the option that makes its columns close up (see close-up.ts) */
+  closeUp: string;
+  symbolSize: number;
 }
 
 /*
@@ -1168,17 +1252,22 @@ function withoutOutsideLabels(s: any, outsideChart: ((time: number) => boolean) 
   The ECharts series of a series of the card. A `rangeArea` series is a band: its lower edge, and on top of it,
   stacked, the height of the band, filled. Both have the series' name, so the legend shows and hides them together.
 */
-function buildTimeseriesSerie(
+export function buildTimeseriesSerie(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   serie: ChartCardSeriesConfig,
   opts: SerieBuildOptions,
 ): any[] {
   if (serie.type === 'candlestick' && !config.chart_type) return [buildCandlestickSerie(serie, opts)];
-  const type = config.chart_type === 'scatter' ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
+  const scatter = config.chart_type === 'scatter' || serie.type === 'scatter';
+  const type = scatter ? 'scatter' : serie.type === 'column' ? 'bar' : 'line';
+  const { slots } = opts;
   const isArea = serie.type === 'area' || serie.type === 'rangeArea';
   const band = serie.type === 'rangeArea' && type === 'line';
   const modern = config.layout === 'modern';
+  // The x and the value of a point: a horizontal bar has them the other way round
+  const pointOf = (point: any): [number | undefined, any] =>
+    !Array.isArray(point) ? [undefined, point] : slots?.horizontal ? [point[1], point[0]] : [point[0], point[1]];
   // The modern layout fades areas out from their opacity at the top, unless `fade: false`: from a higher one than the
   // classic flat fill
   const fades = modern && fadesOut(serie);
@@ -1195,7 +1284,9 @@ function buildTimeseriesSerie(
     yAxisIndex: opts.yAxisIndex,
     data: band
       ? edges.map(([x, lo, hi]) => [x, lo === null || hi === null ? null : hi - lo])
-      : (opts.points || []).map(styledPoint),
+      : slots
+        ? (opts.points || []).map((point) => slotPoint(point, slots.horizontal, modern && type === 'bar' && !config.stacked))
+        : (opts.points || []).map(styledPoint),
     color: opts.color,
     // Hovering the series in the header or the legend fades the others (see _highlightSeries). The card's marks of
     // the tooltip's points don't (`notBlur`), nor does ECharts' own
@@ -1220,7 +1311,8 @@ function buildTimeseriesSerie(
     s.symbol = 'circle';
     s.symbolSize = 6;
     s.connectNulls = false;
-    switch (serie.curve || 'monotoneCubic') {
+    // The slots of a bar chart have nothing between them to curve through
+    switch (serie.curve || (slots ? 'straight' : 'monotoneCubic')) {
       case 'straight':
         s.smooth = false;
         break;
@@ -1258,13 +1350,13 @@ function buildTimeseriesSerie(
   } else if (type === 'bar') {
     s.itemStyle = { opacity };
     // Rounded at their end in the modern layout, unless stacked: only the top of a stack would be
-    if (modern && !s.stack && !config.stacked) {
+    if (modern && !slots && !s.stack && !config.stacked) {
       s.itemStyle.borderRadius = serie.invert
         ? [0, 0, MODERN_BAR_RADIUS, MODERN_BAR_RADIUS]
         : [MODERN_BAR_RADIUS, MODERN_BAR_RADIUS, 0, 0];
     }
   } else {
-    s.symbolSize = 8;
+    s.symbolSize = slots?.symbolSize ?? 8;
     s.itemStyle = { opacity };
   }
   // `z_index`: a series with a higher one is drawn in front of the others, whatever its type (ECharts' default z is 2)
@@ -1277,6 +1369,12 @@ function buildTimeseriesSerie(
     // the height of the band goes on its lower edge even when that edge is below 0 (ECharts' default only stacks
     // values of the same sign)
     s.stackStrategy = 'all';
+  } else if (slots) {
+    // Its columns only: the lines of a bar chart aren't stacked
+    if (type === 'bar') {
+      s.stack = slots.stack;
+      s[slots.closeUp] = true;
+    }
   } else if (config.stacked) {
     s.stack = stackName(serie, type);
   }
@@ -1292,11 +1390,24 @@ function buildTimeseriesSerie(
     s.itemStyle = {
       ...(s.itemStyle || {}),
       color: (params: any) => {
-        const value = Array.isArray(params.value) ? params.value[1] : params.value;
+        const [x, value] = pointOf(params.value);
         // `invert` draws the opposite of the value
-        return thresholdStepColor(thresholds, serie.invert ? -value : value, defColor, opts.resolveColor);
+        const { invert } = slots?.serie(x as number) ?? serie;
+        return thresholdStepColor(thresholds, invert ? -value : value, defColor, opts.resolveColor);
       },
     };
+  }
+
+  // The label of a column is in a box of its color: its threshold's, in a bar chart
+  if (slots && type === 'bar' && serie.show.datalabels && serie.thresholds?.length) {
+    const colorOf = s.itemStyle.color;
+    s.data = s.data.map((point: any) => {
+      const value = Array.isArray(point) ? point : point.value;
+      if (typeof pointOf(value)[1] !== 'number') return point;
+      const color = colorOf({ value });
+      const label = { color: computeTextColor(color, opts.haContrast), backgroundColor: color };
+      return Array.isArray(point) ? { value, label } : { ...point, label };
+    });
   }
 
   if (opts.brush) {
@@ -1315,15 +1426,17 @@ function buildTimeseriesSerie(
         borderRadius: 2,
         fontSize: 11,
         formatter: (params: any) => {
-          const x = Array.isArray(params.value) ? params.value[0] : undefined;
-          let value = Array.isArray(params.value) ? params.value[1] : params.value;
+          const [x, drawn] = pointOf(params.value);
+          let value = drawn;
           if (serie.show.datalabels === 'total') {
-            const total = totals?.get(x);
+            const total = totals?.get(x as number);
             return total === undefined ? '' : myFormatNumber(total, hass?.locale, serie.float_precision) || '';
           }
           if (value === null || value === undefined) return '';
-          if (serie.invert && value) value = -value;
-          const label = valueLabel(value, serie, opts.hasStates, hass);
+          // An entry has its own invert and states
+          const own = slots?.serie(x as number) ?? serie;
+          if (own.invert && value) value = -value;
+          const label = valueLabel(value, own, slots ? slots.hasStates(x as number) : opts.hasStates, hass);
           return label ?? (myFormatNumber(value, hass?.locale, serie.float_precision) || '');
         },
       };
@@ -1376,7 +1489,7 @@ function buildTimeseriesSerie(
   return [lower, result];
 }
 
-function buildYAxes(
+export function buildYAxes(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
   data: ChartRenderData,
@@ -1408,7 +1521,8 @@ function buildYAxes(
     An axis whose series all draw states (RomRider/apexcharts-card#1386) shows them, from the lowest to the highest:
     the states drawn at a tick name it, the other ticks are empty. Unless its echarts_config writes its own labels.
   */
-  const axisSeries = (axis: number) => config.series_in_graph.filter((_, index) => (data.seriesYAxisIndex[index] ?? 0) === axis);
+  const axisSeries = (axis: number) =>
+    valueSeries(config, config.series_in_graph.filter((_, index) => (data.seriesYAxisIndex[index] ?? 0) === axis));
   const drawnOf = (serie: { index: number }) => data.drawn?.[serie.index];
   const stateAxis = (axis: number, own: unknown, formatter: (value: number) => string) => {
     if (ownAxisLabels(own)) return { formatter };
@@ -1481,7 +1595,12 @@ function buildYAxes(
   });
 }
 
-function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Map<number, number> | undefined)[] {
+export function computeStackTotals(
+  config: ChartCardConfig,
+  data: ChartRenderData,
+  // The series whose value a slot of a bar chart draws
+  slotSerie?: (row: number, slot: number) => ChartCardSeriesConfig | undefined,
+): (Map<number, number> | undefined)[] {
   if (!config.series_in_graph.some((serie) => serie.show.datalabels === 'total')) {
     return [];
   }
@@ -1493,7 +1612,7 @@ function computeStackTotals(config: ChartCardConfig, data: ChartRenderData): (Ma
     const map = byStack[key] || (byStack[key] = new Map<number, number>());
     (data.series[index] || []).forEach(([x, y]) => {
       if (y === null) return;
-      map.set(x, (map.get(x) || 0) + (serie.invert ? -y : y));
+      map.set(x, (map.get(x) || 0) + ((slotSerie?.(index, x) ?? serie).invert ? -y : y));
     });
   });
   return config.series_in_graph.map((serie) => byStack[stackKey(serie)]);
@@ -1509,7 +1628,7 @@ export function stackName(serie: ChartCardSeriesConfig, type: string): string {
   return serie.compare_of === undefined ? name : `${name}-${serie.stack_group || ''}`;
 }
 
-function strokeDash(dash: number | number[] | undefined): string | number[] {
+export function strokeDash(dash: number | number[] | undefined): string | number[] {
   if (dash === undefined) return 'solid';
   if (Array.isArray(dash)) return dash.length && dash.some((d) => d > 0) ? dash : 'solid';
   return dash > 0 ? [dash, dash] : 'solid';
@@ -1853,13 +1972,18 @@ function getTimeAxisLabelFormatter(lang: string, hours12: boolean): (value: numb
 
 let measureContext: CanvasRenderingContext2D | null | undefined;
 
-/* Width (in px) of the widest label the time axis is likely to display */
-function timeLabelWidth(formatter: (value: number) => string, fontFamily: string, span: number): number {
+/** The width of a text, in px */
+export function textWidth(text: string, fontSize: number, fontFamily: string): number {
   if (measureContext === undefined) {
     measureContext = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
   }
   if (!measureContext) return 0;
-  measureContext.font = `12px ${fontFamily}`;
+  measureContext.font = `${fontSize}px ${fontFamily}`;
+  return measureContext.measureText(text).width;
+}
+
+/* Width (in px) of the widest label the time axis is likely to display */
+function timeLabelWidth(formatter: (value: number) => string, fontFamily: string, span: number): number {
   const samples = [
     new Date(2000, 11, 28, 22, 58).getTime(),
     new Date(2000, 11, 28).getTime(),
@@ -1867,8 +1991,7 @@ function timeLabelWidth(formatter: (value: number) => string, fontFamily: string
   ];
   // labels with seconds only appear on short spans
   if (span <= 15 * 60 * 1000) samples.push(new Date(2000, 11, 28, 22, 58, 58).getTime());
-  const context = measureContext;
-  return Math.max(...samples.map((sample) => context.measureText(formatter(sample)).width));
+  return Math.max(...samples.map((sample) => textWidth(formatter(sample), 12, fontFamily)));
 }
 
 /** The formatters of the date of the tooltip, by language and options: the chart options are built at each update */
@@ -2141,8 +2264,17 @@ function styledPoint(point: any): any {
   return { value: [point[0], point[1]], ...(Object.keys(itemStyle).length ? { itemStyle } : {}) };
 }
 
+// The point of a slot of a bar chart. `rounded`: a column rounded at its end, which a value below zero has at the bottom
+function slotPoint([slot, value]: [number, unknown], horizontal: boolean, rounded: boolean): any {
+  const point = horizontal ? [value, slot] : [slot, value];
+  if (!rounded || typeof value !== 'number') return point;
+  const r = MODERN_BAR_RADIUS;
+  const corners = horizontal ? (value < 0 ? [r, 0, 0, r] : [0, r, r, 0]) : value < 0 ? [0, 0, r, r] : [r, r, 0, 0];
+  return { value: point, itemStyle: { borderRadius: corners } };
+}
+
 // The labels of the axes: smaller and muted in the modern layout
-function axisLabelStyle(config: ChartCardConfig, theme: ChartTheme): { color: string; fontSize?: number } {
+export function axisLabelStyle(config: ChartCardConfig, theme: ChartTheme): { color: string; fontSize?: number } {
   return config.layout === 'modern'
     ? { color: alpha(theme.text, MODERN_LABEL_OPACITY), fontSize: MODERN_LABEL_FONT_SIZE }
     : { color: theme.text };
@@ -2167,11 +2299,11 @@ function fadingFill(
   return fill;
 }
 
-function alpha(color: string, value: number): string {
+export function alpha(color: string, value: number): string {
   return new TinyColor(color).setAlpha(value).toRgbString();
 }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
