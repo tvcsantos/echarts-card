@@ -142,6 +142,7 @@ import { chartBuckets, statisticsEnds } from './data/column-buckets';
 import { groupedAxis } from './data/bucket-align';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { cardRows, contentMinRows, sectionGridOptions, sectionMode } from './card/section-mode';
+import { leapDay } from './data/cycle';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import {
   chartSide,
@@ -1330,7 +1331,9 @@ class ChartsCard extends LitElement {
   private _keepLoaded(shown: ReturnType<ChartsCard['_shownData']>): boolean {
     this._graphs = this._graphs?.map((graph, index) => {
       const previous = shown.graphs?.[index];
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots ? previous : graph;
+      // The names of the slots of a cycle are made with its data
+      const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1497,6 +1500,7 @@ class ChartsCard extends LitElement {
           );
           // Not an entry, which is one slot
           graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+          graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
           graphEntry.onNewStates = () => this._dataChanged();
           if (this._hass) graphEntry.hass = this._hass;
           return graphEntry;
@@ -3541,13 +3545,15 @@ class ChartsCard extends LitElement {
         }
       } else if (isCategoryChart(this._config.chart_type)) {
         const { slots, groups } = this._categoryData();
+        const cycled = this._graphs?.find((graph) => graph?.ticks);
         this._category = {
           ...slots,
           sources: this._slotSources ?? [],
           groups,
           names: getSeriesNames(this._config, this._hass),
           colors: this._slotColors?.map((color) => (color === undefined ? undefined : computeColor(color, this))),
-          generated: this._config.series_in_graph.map((serie) => this._graphs?.[serie.index]?.slots?.length),
+          generated: this._config.series_in_graph.map((serie) => this._graphs?.[serie.index]?.slots?.filter(([, value]) => value !== null).length),
+          cycle: cycled?.slots && cycled.ticks && { slots: cycled.slots.map(([name]) => name), ticks: cycled.ticks },
         };
         renderData.category = this._category;
         renderData.entryColors = computeColors(this._headerColors, this);
@@ -3881,8 +3887,14 @@ class ChartsCard extends LitElement {
     graphs?.forEach((graph, index) => {
       if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
     });
-    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, (index) => graphs?.[index]?.slots);
-    const all = categorySlots(config.categories, rows);
+    // Those of a cycle that didn't load yet: none, rather than one of its own
+    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
+    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
+    // 29 February only with a value: a line would stop at it
+    const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
+    // Those of a cycle in their order, also after a series that names some of them
+    const cycled = rows.find((row) => config.series[row.indexes[0]]?.cycle)?.labels ?? [];
+    const all = categorySlots([...(config.categories ?? []), ...cycled], rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
     const drawn = config.series_in_graph;
@@ -4329,7 +4341,7 @@ class ChartsCard extends LitElement {
     const series = raw?.series ? entrySeries(raw) : [];
     const named = config ? namedInHeader({ ...config, series: series as ChartCardSeriesConfig[] } as ChartCardConfig) : [];
     const inHeader = series.filter(
-      (serie) => serie.show?.in_header !== false && (!serie.entities || named.includes(serie as ChartCardSeriesConfig)),
+      (serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)),
     );
     // The legend of the classic and minimal layouts: a timeline names its series beside their rows
     const inLegend =
@@ -4348,7 +4360,7 @@ class ChartsCard extends LitElement {
           inHeader.length,
           this._placedRange(config.header, isRangeBar(raw), !!raw.sync?.follow),
           {
-            stats: inHeader.some((serie) => !serie.entities && serie.show?.header_stats?.length),
+            stats: inHeader.some((serie) => !hasSlots(serie) && serie.show?.header_stats?.length),
             narrow: ((raw?.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             layout: config.layout,
             legend: inLegend.length,

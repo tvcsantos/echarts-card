@@ -2578,6 +2578,31 @@ test.describe('category charts', () => {
     await expect.poll(drawn).toBe(2);
   });
 
+  // Every hour of the last two days, its value the hour it is in the time zone of Home Assistant
+  const hourly = 'return Array.from({ length: 48 }, (_, i) => new Date(end.getTime() - i * 3600000)).map((at) => [at.setMinutes(0, 0, 0), at.getUTCHours()]);';
+  const day = { entity: 'sensor.temperature', name: 'Hour', cycle: 'day', data_generator: hourly, group_by: { func: 'last' }, unit: 'h' };
+  const names = (page: Page) => page.locator('#graph svg text').evaluateAll((all) => all.map((t) => t.textContent ?? '').filter((name) => /^\d\d:00$/.test(name)));
+  for (const [name, config] of Object.entries({
+    columns: { series: [day] },
+    'columns and a line': { series: [day, { ...day, name: 'Line', type: 'line' }] },
+    'a line': { series: [{ ...day, type: 'line' }] },
+    'the classic layout': { layout: 'classic', series: [day] },
+    'the classic layout, a line': { layout: 'classic', series: [{ ...day, type: 'line' }] },
+  }))
+    test(`a cycle names the slots that fit under the axis, and the one under the mouse: ${name}`, async ({ page }) => {
+      await open(page, { chart_type: 'bar', graph_span: '2d', hours_12: false, ...config });
+      await expect.poll(() => names(page)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+      // 13:00, which has no name under the axis
+      const [x, y] = await page.evaluate(() => {
+        const chart = (document.querySelector('echarts-ha-card') as any)._chart;
+        const box = chart.getDom().getBoundingClientRect();
+        return [box.x + chart.convertToPixel({ xAxisIndex: 0 }, 13), box.y + chart.getHeight() / 2];
+      });
+      await page.mouse.move(x - 4, y);
+      await page.mouse.move(x, y);
+      await expect(tooltip(page)).toHaveText(/^13:00\s*Hour:?\s*13 h/);
+    });
+
   // ECharts keeps a place for every series in every slot
   test('the columns of a slot close up in its middle', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });

@@ -1,5 +1,5 @@
 import { ChartCardConfig } from '../types/types';
-import { hasSlotAxis } from '../series/category';
+import { hasSlotAxis, hasSlots } from '../series/category';
 
 // `layout: modern`: the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom,
 // rounded columns, faint solid horizontal grid lines, axes without lines or ticks and small, muted labels. The card
@@ -31,6 +31,6 @@ export function headerShowsDots(config: ChartCardConfig): boolean {
     config.header.show_dots !== false &&
     (hasSlotAxis(config.chart_type) ||
       // The copies `compare` draws over the previous periods go with their series
-      config.series_in_graph.every((serie) => (serie.show.in_header && !serie.entities) || serie.compare_of !== undefined))
+      config.series_in_graph.every((serie) => (serie.show.in_header && !hasSlots(serie)) || serie.compare_of !== undefined))
   );
 }

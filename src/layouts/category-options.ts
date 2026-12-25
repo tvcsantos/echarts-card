@@ -33,6 +33,7 @@ import {
 } from './chart-options';
 import { CLOSE_UP } from './close-up';
 import { MODERN_GRID_OPACITY } from './modern';
+import { fittingTicks } from '../data/cycle';
 
 /** What a category chart draws (see `_categoryData` in the card) */
 export interface CategoryRenderData {
@@ -48,8 +49,10 @@ export interface CategoryRenderData {
   names: string[];
   /** a chart of one row of values: the color of each slot, none for one without a value */
   colors?: (string | undefined)[];
-  /** the number of slots the data_generator of each series in the chart names, if it does */
+  /** the number of values in the slots the data_generator of each series in the chart names, or in those of its `cycle` */
   generated?: (number | undefined)[];
+  /** the slots of a `cycle`, and their names under the axis (see cycleTicks) */
+  cycle?: { slots: string[]; ticks: string[][] };
 }
 
 // The color of a slot of `categories` that has no value
@@ -70,7 +73,7 @@ export function chartNames(
   return getSeriesNames(config, hass);
 }
 
-// The series whose data_generator names slots, by their index in the config (see hasSlots)
+// The series whose data_generator names slots, or with a cycle, by their index in the config (see hasSlots)
 function slotsBySeries({ config, category }: Context): ({ slots?: [] } | undefined)[] {
   const graphs: ({ slots?: [] } | undefined)[] = [];
   config.series_in_graph.forEach((serie, row) => {
@@ -228,10 +231,34 @@ function oneSlotTooltip(
 /* Bar                                                                       */
 /* ------------------------------------------------------------------------- */
 
-// A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
-// `named`: the number of slots its data_generator names
-const pointed = (serie: ChartCardSeriesConfig, named = 0) =>
-  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities && named < 2);
+// A series of a bar chart drawn as points: a scatter, a line or an area of a single value, which has no line to draw
+// `named`: the number of values in the slots its data_generator names, or in those of its cycle
+const pointed = (serie: ChartCardSeriesConfig, named: number | undefined) => {
+  if (serie.type === 'scatter' || serie.type === 'column' || serie.entities) return serie.type === 'scatter';
+  return named === undefined ? !serie.cycle : named < 2;
+};
+
+// The y-axis' labels beside the plot, and the margin on its other side
+const BESIDE_PLOT = 50;
+
+/**
+ * The name under the axis of each slot of a cycle, '' where it doesn't fit, for the width of each draw. undefined without
+ * a cycle, or when echarts_config says which are shown
+ */
+function cycleNames({ config, data, category }: Context): ((slot: number) => string | undefined) | undefined {
+  const { cycle } = category;
+  const own = [config.echarts_config?.xAxis].flat()[0]?.axisLabel?.interval;
+  if (!cycle || config.horizontal || own !== undefined) return undefined;
+  // Other series can add slots, and 29 February is left out without a value
+  const slots = new Map(cycle.slots.map((name, index) => [name, index]));
+  let last: { width?: number; names: string[] } = { names: [] };
+  return (slot) => {
+    const width = data.size?.()?.[0] ?? 0;
+    if (last.width !== width) last = { width, names: fittingTicks(cycle.ticks, Math.max(0, width - BESIDE_PLOT)) };
+    const index = slots.get(category.labels[slot]);
+    return index === undefined ? undefined : last.names[index];
+  };
+}
 
 // The points of a bar chart, larger than those of a chart over time: a target among the columns
 const POINT_SIZE = 12;
@@ -252,6 +279,7 @@ function barOption(context: Context): any {
       axis.offset = 0;
     });
   }
+  const shown = cycleNames(context);
   const slotAxis: any = {
     type: 'category',
     gridIndex: 0,
@@ -264,11 +292,11 @@ function barOption(context: Context): any {
       // Every name that fits: ECharts would leave out one in two sooner
       interval: 0,
       hideOverlap: true,
-      formatter: (label: string) => label.replace(/\u200b/g, ''),
+      formatter: (label: string, slot: number) => shown?.(slot) ?? label.replace(/\u200b/g, ''),
     },
     // At the bottom of the chart, also with values below zero
     axisLine: { show: !minimal && !modern, onZero: false, lineStyle: { color: axisLineColor } },
-    axisTick: { show: !minimal && !modern, alignWithLabel: true, lineStyle: { color: axisLineColor } },
+    axisTick: { show: !minimal && !modern, alignWithLabel: true, ...(shown ? { interval: (slot: number) => shown(slot) !== '' } : {}), lineStyle: { color: axisLineColor } },
     splitLine: { show: false },
   };
   const totals = computeStackTotals(config, data, context.slotSerie);
@@ -278,7 +306,7 @@ function barOption(context: Context): any {
     const named = category.generated?.[row];
     const points = pointed(serie, named);
     const drawn = points && serie.type !== 'scatter' ? { ...serie, type: 'scatter' as const } : serie;
-    const group = barGroup(config, serie, !!serie.entities || named !== undefined);
+    const group = barGroup(config, serie, !!serie.entities || !!serie.cycle || named !== undefined);
     return buildTimeseriesSerie(config, hass, drawn, {
       id: `main-${row}`,
       name: category.names[row],

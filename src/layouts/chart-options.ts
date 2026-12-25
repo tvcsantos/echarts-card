@@ -416,7 +416,7 @@ export function getLegendItems(
             displayName: names[index].replace(/\u200b/g, ''),
             color: data.colors[index],
             // A series of several slots has no value of its own
-            value: serie.show.legend_value && data.category?.generated?.[index] === undefined ? legendValue(config, hass, data, index) : undefined,
+            value: serie.show.legend_value && data.category?.generated?.[index] === undefined && !serie.cycle ? legendValue(config, hass, data, index) : undefined,
           },
         ]
       : [],

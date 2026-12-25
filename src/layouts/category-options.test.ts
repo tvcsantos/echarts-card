@@ -108,6 +108,30 @@ describe('bar charts', () => {
     expect([line.type, point.type]).toEqual(['line', 'scatter']);
   });
 
+  it('draw a line over the slots of a cycle without points, unless it has a single value', () => {
+    const type = (generated: number | undefined) =>
+      option('bar', [{ type: 'line', cycle: 'day' }], { labels: ['A', 'B'], data: [[1, 2]], generated: [generated] }).series[0].type;
+    // Also before its data came
+    expect([type(undefined), type(2), type(1)]).toEqual(['line', 'line', 'scatter']);
+  });
+
+  it('name the slots of a cycle that fit under the axis', () => {
+    const slots = ['00:00', '01:00', '02:00', '03:00'];
+    const cycle = { slots, ticks: [slots, ['00:00', '', '02:00', '']] };
+    const labels = [...slots, 'Garage'];
+    const names = (width: number, extra: any = {}) => {
+      const { xAxis, yAxis } = option('bar', [{ cycle: 'day' }], { labels, data: [[1, 2, 3, 4, 5]], cycle }, { data: { size: () => [width, 300] }, ...extra });
+      const { formatter } = (extra.horizontal ? yAxis : xAxis)[0].axisLabel;
+      return labels.map((label, slot) => formatter(label, slot));
+    };
+    expect(names(400)).toEqual(labels);
+    // Another slot, not of the cycle, keeps its name
+    expect(names(140)).toEqual(['00:00', '', '02:00', '', 'Garage']);
+    // echarts_config says which are shown, horizontal bars have the room
+    expect(names(140, { echarts_config: { xAxis: { axisLabel: { interval: 2 } } } })).toEqual(labels);
+    expect(names(140, { horizontal: true })).toEqual(labels);
+  });
+
   it("leave the tooltip to ECharts with modern_tooltip.enabled: false", () => {
     expect(option('bar', [{}], two, { modern_tooltip: { enabled: false } }).tooltip.formatter).toBeUndefined();
   });
