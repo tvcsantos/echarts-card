@@ -1,3 +1,48 @@
+## [6.0.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v5.0.0...v6.0.0-dev.1) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* **heatmap:** a `chart_type: heatmap` card made for 4.5.0 to 5.0.0 shows an error until you change it: the `heatmap` option is gone, and each series needs a `cycle` for its columns. In place of `heatmap: {rows: hours}`, set `cycle: day` and `rows: day` on the series. See [how to change a card](https://tvcsantos.github.io/echarts-card/stable/charts/heatmap/#from-the-heatmap-of-450-to-500).
+
+### Features
+
+* **charts:** `cycle` shows a usual day, week, month or year ([329365e](https://github.com/tvcsantos/echarts-card/commit/329365e391687d63d7b57ee127f98b1a55334c34)), closes [RomRider/apexcharts-card#1418](https://github.com/RomRider/apexcharts-card/issues/1418)
+
+  The series option `cycle` shows a usual day, week, month or year on a bar, radar or polar area chart: the average power at each hour of the day over the last 30 days, the energy of each day of the week, or today's solar power over a usual day. See [A usual day, week or year](https://tvcsantos.github.io/echarts-card/stable/charts/cycle/).
+
+* **charts:** a data_generator can name the slots of a bar, radar, polar area, funnel or treemap chart ([192f808](https://github.com/tvcsantos/echarts-card/commit/192f80824107c34be15ca91d51d483b7b45ce42e)), closes [RomRider/apexcharts-card#1417](https://github.com/RomRider/apexcharts-card/issues/1417)
+
+  A `data_generator` can name the slots of a bar, radar, polar area, funnel or treemap chart: a series whose code returns `[name, value]` pairs gets a slot for each pair. For example a slot per to-do list with its number of items from `todo.get_items`, a slot per day of a forecast, or a slot per key of an attribute. See [Slots from a data_generator](https://tvcsantos.github.io/echarts-card/stable/charts/category/#slots-from-a-data_generator).
+
+* **charts:** bar, radar, polar area, funnel and treemap charts ([94a6946](https://github.com/tvcsantos/echarts-card/commit/94a69469634da16db90929684f6df793bcf553d3)), closes [RomRider/apexcharts-card#1416](https://github.com/RomRider/apexcharts-card/issues/1416)
+
+  Bar, radar, polar area, funnel and treemap charts put rooms, devices or sensors side by side instead of over time. A series' `entities` gives each of them its slot, with its current state or a value over the period: the max of the day, the energy of the week from statistics, next to the week before with `compare`. See [Bar, radar and more](https://tvcsantos.github.io/echarts-card/stable/charts/category/).
+
+* **charts:** heatmap charts ([bd6978f](https://github.com/tvcsantos/echarts-card/commit/bd6978faf01901ee2faf633a611b1d2ba10d1634)), closes [RomRider/apexcharts-card#1419](https://github.com/RomRider/apexcharts-card/issues/1419)
+
+  New chart type `heatmap`: a table of cells colored by their value. It shows at a glance the hours of the week when the house uses the most power, the energy of each day of the year, or the temperature of each room day by day. See [Heatmap](https://tvcsantos.github.io/echarts-card/stable/charts/heatmap/).
+
+* **charts:** xy charts, a sensor against another ([24e4e06](https://github.com/tvcsantos/echarts-card/commit/24e4e06cf34a3352efd3790936f8758f9b4fcf04)), closes [RomRider/apexcharts-card#1420](https://github.com/RomRider/apexcharts-card/issues/1420)
+
+  New chart type `xy`: a sensor against another instead of over time. It shows how the energy of the heating follows the outdoor temperature, whether this winter uses less than the last one at the same temperatures, or the way of the sun across the sky. `trend: true` draws the line through the points. A `data_generator` can also return its own `[x, y]` points, eg. from an attribute. See [A sensor against another](https://tvcsantos.github.io/echarts-card/stable/charts/xy/).
+
+* **header:** the header is the legend of polar areas and funnels too ([63de5ac](https://github.com/tvcsantos/echarts-card/commit/63de5ac964e569b0bb2bb336b42151869cc4b473)), closes [RomRider/apexcharts-card#1421](https://github.com/RomRider/apexcharts-card/issues/1421)
+* **heatmap:** a new heatmap takes the place of the one of 4.5.0 ([9a2c8f7](https://github.com/tvcsantos/echarts-card/commit/9a2c8f737da936c81bcc32fd52292f1c0b86e149))
+
+  The heatmap has new options, and its cards need a change: see [From the heatmap of 4.5.0 to 5.0.0](https://tvcsantos.github.io/echarts-card/stable/charts/heatmap/#from-the-heatmap-of-450-to-500). The other chart types don't change.
+
+
+### Documentation
+
+* **changelog:** remove the Co-Authored-By lines in the breaking changes of 3.0.0 and 5.0.0 ([c9cc529](https://github.com/tvcsantos/echarts-card/commit/c9cc5294d9658a790efc837ca79824ce6518bd1f))
+* **heatmap:** how to move from the heatmap of 4.5.0 to 5.0.0 ([058209b](https://github.com/tvcsantos/echarts-card/commit/058209b02d0d34296ce83941b906b869d18460b5))
+
+### Chores
+
+* merge upstream apexcharts-card 3.3.0-dev.3, ported to ECharts ([5871d75](https://github.com/tvcsantos/echarts-card/commit/5871d758e82bd5058e9637b2b30b6bb850036d8d)), closes [RomRider/apexcharts-card#1413](https://github.com/RomRider/apexcharts-card/issues/1413)
+* merge upstream apexcharts-card 3.3.0-dev.4, ported to ECharts ([1fd88a6](https://github.com/tvcsantos/echarts-card/commit/1fd88a6e6fb5bf206969ff6f9c25d9813388481f)), closes [RomRider/apexcharts-card#1416](https://github.com/RomRider/apexcharts-card/issues/1416) [RomRider/apexcharts-card#1421](https://github.com/RomRider/apexcharts-card/issues/1421)
+* **sync:** the sync log names the fork's commits by their new ids, after the history rewrite ([fbf5369](https://github.com/tvcsantos/echarts-card/commit/fbf5369002986cba3db65f7bc20e0ac691843152))
+
 ## [5.0.0](https://github.com/tvcsantos/echarts-card/compare/v4.6.0...v5.0.0) (2026-12-21)
 
 ### ⚠ BREAKING CHANGES
