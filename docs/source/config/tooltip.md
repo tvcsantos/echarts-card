@@ -32,9 +32,9 @@ The code gets these values, by name:
 
 | Name | Description |
 | ---- | ----------- |
-| `title` | The time at the top of the tooltip, formatted (see `time_format`). On a [category chart](../charts/category.md), the slot's name |
+| `title` | The time at the top of the tooltip, formatted (see `time_format`). On a [category chart](../charts/category.md), the same as `category` |
 | `time` | That time, a `Date`. Not set on a category chart |
-| `category` | On a category chart, the name of the slot under the mouse |
+| `category` | On a category chart, the name of the slot under the mouse. On a [heatmap](../charts/heatmap.md) with several rows for a series, the row and the column: `Mon · 14:00` |
 | `rows` | The series the tooltip lists, in their order |
 | `points` | Every visible series at that time, those with `show.in_tooltip: false` too: use it to show a series inside another one's row, or to compute something from several series |
 | `hass` | Home Assistant's `hass`, eg. `hass.states['sensor.voltage'].state` (its state now, not at that time) |
@@ -43,9 +43,9 @@ Each entry of `rows` and `points` has:
 
 | Name | Description |
 | ---- | ----------- |
-| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count). `0` on a polar area, a funnel and a treemap |
+| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count). `0` on a polar area, a funnel, a treemap and a heatmap |
 | `dataPointIndex` | The point's index in the series |
-| `name`, `color` | The series' name and color |
+| `name`, `color` | The series' name and color. On a [heatmap](../charts/heatmap.md), the color of the cell |
 | `value` | The value, a number. `[low, high]` for a range band, `[open, high, low, close]` for a candle |
 | `text` | The value as the tooltip writes it, with the unit when the series shows it |
 | `point` | The point as the card gave it to ECharts, eg. `[time, value, { label: 'Peak' }]` with what a [`data_generator`](../advanced/data-generator.md) put after the value |

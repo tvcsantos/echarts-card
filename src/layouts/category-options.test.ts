@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 import { buildChartOption, ChartRenderData } from './chart-options';
+import { scaleColors } from '../series/heatmap';
 import { CategoryRenderData, radarSlot, roundScale, tileColor } from './category-options';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { seriesShowWithDefaults } from '../utils/utils';
@@ -255,5 +256,61 @@ describe('roundScale', () => {
     expect(roundScale([-3, 5])).toMatchObject({ min: -4, max: 6 });
     expect(roundScale([])).toMatchObject({ min: 0, max: 1 });
     expect(roundScale([5], { min: 1, max: 9 })).toMatchObject({ min: 1, max: 9, splitNumber: 4 });
+  });
+});
+
+describe('heatmaps', () => {
+  const values = { labels: ['00:00', '01:00'], data: [[1, 9], [4, null]], sources: [[0, 0], [0, 0]] };
+  const heatmap = (extra: any = {}, serie: any = {}, split = true) =>
+    option(
+      'heatmap',
+      [{ name: 'Power', cycle: 'day', float_precision: 1, ...serie }],
+      { ...values, heatmap: { rows: ['Mon', 'Tue'].map((name) => ({ name, split })), names: ['Power'], scale: scaleColors(1, 9, '#ff0000', '#ffffff') } },
+      extra,
+    );
+  // The cell `dataIndex`, 40 by 30 pixels, as the chart draws it
+  const cell = (built: any, dataIndex: number) =>
+    built.series[0].renderItem({ dataIndex }, { coord: ([slot, row]: number[]) => [20 + slot * 40, 15 + row * 30], size: () => [40, 30], visual: () => '#123456' });
+
+  it('draw their rows from the top, a cell for each value, with a gap between them', () => {
+    const built = heatmap();
+    expect(built.yAxis[0]).toMatchObject({ inverse: true, data: ['Mon', 'Tue'] });
+    expect(built.xAxis[0].data).toEqual(['00:00', '01:00']);
+    // A cell without a value isn't there
+    expect(built.series[0].data).toEqual([[0, 0, 1], [1, 0, 9], [0, 1, 4]]);
+    expect(cell(built, 1)).toMatchObject({ shape: { x: 41, y: 1, width: 38, height: 28, r: 2 }, style: { fill: '#ff0000' } });
+    expect(built.series[0].animation).toBe(false);
+  });
+
+  it('show their scale under the chart, with the unit, not in the minimal layout', () => {
+    const [scale] = heatmap().visualMap;
+    expect(scale).toMatchObject({ show: true, min: 1, max: 9, text: ['9.0 °C', '1.0 °C'] });
+    expect(heatmap({ layout: 'minimal' }).visualMap[0].show).toBe(false);
+    expect(heatmap({ echarts_config: { visualMap: { show: false } } }).visualMap[0].show).toBe(false);
+    expect(heatmap({}, { show: { as_duration: 'minute' } }).visualMap[0].text[0]).toBe('9m');
+  });
+
+  it('take the colors of an own visualMap', () => {
+    const built = heatmap({ echarts_config: { visualMap: { inRange: { color: ['white', 'blue'] } } } });
+    expect(built.visualMap[0].inRange.color).toEqual(['white', 'blue']);
+    expect(cell(built, 1).style.fill).toBe('#123456');
+  });
+
+  it('write the values in their cells with show.datalabels', () => {
+    expect(cell(heatmap(), 1).textContent).toBeUndefined();
+    expect(cell(heatmap({}, { show: { datalabels: true } }), 1).textContent.style.text).toBe('9.0');
+  });
+
+  it('show the hovered cell in its color, under the names of its row and its column', () => {
+    const html = heatmap().tooltip.formatter({ dataIndex: 1 });
+    expect(text(html)).toMatch(/^\|Mon · 01:00\|Power\|9\.0 °C\|$/);
+    expect(html).toContain('#ff0000');
+    // Each series a row, named beside its value
+    expect(text(heatmap({}, {}, false).tooltip.formatter({ dataIndex: 2 }))).toMatch(/^\|00:00\|Tue\|4\.0 °C\|$/);
+  });
+
+  it('draw nothing before their data', () => {
+    const built = option('heatmap', [{ cycle: 'day' }], { heatmap: { rows: [], names: [] } });
+    expect([built.series[0].data, built.visualMap]).toEqual([[], []]);
   });
 });

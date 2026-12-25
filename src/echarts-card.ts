@@ -175,6 +175,7 @@ import {
   treemapGroups,
   valueSeries,
 } from './series/category';
+import { heatmapRows, Scale, scaleColors, solidBackground } from './series/heatmap';
 import {
   checkEnergyDate,
   energyCollectionKey,
@@ -806,6 +807,8 @@ class ChartsCard extends LitElement {
     const previousStates = this._hass?.states;
     // A rename of an entity, device or area changes the names, not the states
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
+    // The tints of a heatmap are of the card's background, light or dark
+    const themeChanged = this._config?.chart_type === 'heatmap' && this._sourceHass?.themes !== hass.themes;
     this._sourceHass = hass;
     this._hass = hass;
     // A config whose `[[[ ]]]` code waited for the states, or read an entity that changed and now gives another
@@ -902,6 +905,8 @@ class ChartsCard extends LitElement {
       // And the now marker, set by the update
       const now = [this._config?.now?.label, this._config?.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
+    } else if (themeChanged) {
+      this._refreshForEval('update');
     }
   }
 
@@ -1333,7 +1338,7 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       // The names of the slots of a cycle are made with its data
       const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && sameNames ? previous : graph;
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1500,6 +1505,7 @@ class ChartsCard extends LitElement {
           );
           // Not an entry, which is one slot
           graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+          graphEntry.givesRows = config.chart_type === 'heatmap' && serie.entry_of === undefined && serie.show.in_chart;
           graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
           graphEntry.onNewStates = () => this._dataChanged();
           if (this._hass) graphEntry.hass = this._hass;
@@ -2542,6 +2548,8 @@ class ChartsCard extends LitElement {
     const type = this._config?.chart_type;
     // Several slices or stages of one series: a tap or a button can't hide them all
     if (isOneRow(type)) return this._namesSlots(serie) ? -1 : (this._slotSources?.[0]?.indexOf(serie.index) ?? -1);
+    // The rows of a heatmap can't be hidden
+    if (type === 'heatmap') return -1;
     if (type === 'treemap') {
       const group = serie.entry_of !== undefined || this._namesSlots(serie);
       return group ? (this._slotSources?.findIndex((sources) => sources.includes(serie.index)) ?? -1) : -1;
@@ -3544,7 +3552,7 @@ class ChartsCard extends LitElement {
           renderData.brushWindow = this._computeBrushWindow(min, max, this._chartTime(now.getTime()));
         }
       } else if (isCategoryChart(this._config.chart_type)) {
-        const { slots, groups } = this._categoryData();
+        const { slots, groups, heatmap } = this._categoryData();
         const cycled = this._graphs?.find((graph) => graph?.ticks);
         this._category = {
           ...slots,
@@ -3553,8 +3561,17 @@ class ChartsCard extends LitElement {
           names: getSeriesNames(this._config, this._hass),
           colors: this._slotColors?.map((color) => (color === undefined ? undefined : computeColor(color, this))),
           generated: this._config.series_in_graph.map((serie) => this._graphs?.[serie.index]?.slots?.filter(([, value]) => value !== null).length),
-          cycle: cycled?.slots && cycled.ticks && { slots: cycled.slots.map(([name]) => name), ticks: cycled.ticks },
+          cycle: cycled?.slots && cycled.ticks && { slots: cycled.slots.slice(0, cycled.ticks[0].length).map(([name]) => name), ticks: cycled.ticks },
         };
+        if (heatmap) {
+          const { series } = this._config;
+          this._category.heatmap = {
+            // A series with several rows names them, and one of a single row is named after it
+            rows: heatmap.map(({ name }, row) => ({ name, split: !!this._graphs?.[slots.sources[row]?.find((source) => source !== undefined) ?? -1]?.grid })),
+            names: series.map((serie) => computeName(serie.index, series, this._hass, this._hass?.states[serie.entity])),
+            scale: this._heatmapScale(slots.data.flat()),
+          };
+        }
         renderData.category = this._category;
         renderData.entryColors = computeColors(this._headerColors, this);
         // As points, for the axes and the totals of the stacks
@@ -3887,17 +3904,24 @@ class ChartsCard extends LitElement {
     graphs?.forEach((graph, index) => {
       if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
     });
-    // Those of a cycle that didn't load yet: none, rather than one of its own
-    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
+    // Those of a cycle that didn't load yet: none, rather than one of its own. Nor has a heatmap's series one
+    const several = (serie: ChartCardSeriesConfig) => !!serie.cycle || (config.chart_type === 'heatmap' && !serie.entities);
+    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (several(config.series[index]) ? [] : undefined);
     const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
     // 29 February only with a value: a line would stop at it
-    const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
+    const leap = graphs?.map((graph) => leapDay(graph?.grid?.[0]?.slots ?? graph?.slots)).find((day) => day);
     // Those of a cycle in their order, also after a series that names some of them
     const cycled = rows.find((row) => config.series[row.indexes[0]]?.cycle)?.labels ?? [];
-    const all = categorySlots([...(config.categories ?? []), ...cycled], rows, leap);
+    const drawn = config.series_in_graph;
+    // A heatmap's rows: its series', or several for one
+    // Without a column, a series that didn't load has no row
+    const heatmap =
+      config.chart_type === 'heatmap'
+        ? heatmapRows(drawn, rows, drawn.map(label), drawn.map((serie) => graphs?.[serie.index]?.grid)).filter((row) => row.labels.length)
+        : undefined;
+    const all = categorySlots([...(config.categories ?? []), ...cycled], heatmap ?? rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
-    const drawn = config.series_in_graph;
     const groups =
       config.chart_type === 'treemap'
         ? treemapGroups(config.categories, rows, getSeriesNames(config, this._hass), drawn.map((serie) => hasSlots(serie, this._graphs)))
@@ -3916,7 +3940,23 @@ class ChartsCard extends LitElement {
           return haColor(config.series[source].color || palette[own % palette.length]);
         })
       : undefined;
-    return { series: drawn, rows, slots, groups };
+    return { series: drawn, rows, slots, groups, heatmap };
+  }
+
+  // The scale of colors of a heatmap, from its `values`: none without any
+  private _heatmapScale(values: (number | null)[]): Scale | undefined {
+    const config = this._config as ChartCardConfig;
+    const drawn = values.filter((value): value is number => value !== null);
+    if (!drawn.length) return undefined;
+    const [min, max] = [drawn.reduce((a, b) => Math.min(a, b)), drawn.reduce((a, b) => Math.max(a, b))];
+    const [first] = config.series_in_graph;
+    const parsed = this._thresholds[first.index];
+    const color = computeColor(this._headerColors[first.index], this);
+    const card = computeColor('var(--ha-card-background, var(--card-background-color))', this);
+    const background = solidBackground(card, computeColor('var(--primary-text-color)', this));
+    // Percentages are of all the values, on the one scale
+    const thresholds = parsed && resolveThresholds(parsed, { min, max });
+    return scaleColors(min, max, color, background, thresholds, this);
   }
 
   // A series whose data_generator names slots, on a category chart (see GraphEntry.slots)
@@ -4345,8 +4385,8 @@ class ChartsCard extends LitElement {
     );
     // The legend of the classic and minimal layouts: a timeline names its series beside their rows
     const inLegend =
-      // Nor a treemap, whose tiles have their names
-      raw?.chart_type === 'timeline' || raw?.chart_type === 'treemap'
+      // Nor a treemap, whose tiles have their names, or a heatmap, whose rows do
+      ['timeline', 'treemap', 'heatmap'].includes(raw?.chart_type ?? '')
         ? []
         : (raw?.series?.filter((serie) => serie.show?.in_chart !== false && serie.show?.in_legend !== false) ?? []);
     return sectionGridOptions(
@@ -4365,6 +4405,7 @@ class ChartsCard extends LitElement {
             layout: config.layout,
             legend: inLegend.length,
             brush: raw.series?.some((serie) => serie.show?.in_brush) ? brushPixels(raw.brush) : 0,
+            colors: config.chart_type === 'heatmap' && config.layout !== 'minimal' && [config.echarts_config?.visualMap].flat()[0]?.show !== false,
           },
         ),
       raw && cardRows(raw, isRangeBar(raw)),

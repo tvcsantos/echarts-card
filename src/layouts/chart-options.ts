@@ -404,8 +404,8 @@ export function getLegendItems(
   data: ChartRenderData,
 ): LegendItem[] {
   // A timeline shows the name of each series next to its row
-  // The tiles of a treemap have theirs
-  if (config.chart_type === 'timeline' || config.chart_type === 'treemap') return [];
+  // The tiles of a treemap and the rows of a heatmap have theirs
+  if (['timeline', 'treemap', 'heatmap'].includes(config.chart_type ?? '')) return [];
   if (isOneRow(config.chart_type)) return slotLegendItems(config, hass, data);
   const names = getSeriesNames(config, hass);
   return config.series_in_graph.flatMap((serie, index) =>

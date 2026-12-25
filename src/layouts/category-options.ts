@@ -34,6 +34,7 @@ import {
 import { CLOSE_UP } from './close-up';
 import { MODERN_GRID_OPACITY } from './modern';
 import { fittingTicks } from '../data/cycle';
+import { cellGap, Scale, scaleStrip } from '../series/heatmap';
 
 /** What a category chart draws (see `_categoryData` in the card) */
 export interface CategoryRenderData {
@@ -51,6 +52,8 @@ export interface CategoryRenderData {
   colors?: (string | undefined)[];
   /** the number of values in the slots the data_generator of each series in the chart names, or in those of its `cycle` */
   generated?: (number | undefined)[];
+  /** a heatmap: its rows, `split` when they are several of one series, the names of the card's series, and its scale of colors */
+  heatmap?: { rows: { name: string; split: boolean }[]; names: string[]; scale?: Scale };
   /** the slots of a `cycle`, and their names under the axis (see cycleTicks) */
   cycle?: { slots: string[]; ticks: string[][] };
 }
@@ -70,6 +73,8 @@ export function chartNames(
 ): string[] {
   if (isOneRow(config.chart_type)) return category?.labels ?? [];
   if (config.chart_type === 'treemap') return category?.groups?.map((group) => group.name) ?? [];
+  // Its rows can't be hidden
+  if (config.chart_type === 'heatmap') return [];
   return getSeriesNames(config, hass);
 }
 
@@ -82,7 +87,7 @@ function slotsBySeries({ config, category }: Context): ({ slots?: [] } | undefin
   return graphs;
 }
 
-/** The option of a category chart: bar, radar, polarArea, funnel or treemap */
+/** The option of a category chart: bar, radar, polarArea, funnel, treemap or heatmap */
 export function buildCategoryOption(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined,
@@ -112,6 +117,8 @@ export function buildCategoryOption(
       return Object.assign(option, polarAreaOption(context));
     case 'funnel':
       return Object.assign(option, funnelOption(context));
+    case 'heatmap':
+      return Object.assign(option, heatmapOption(context));
     default:
       return Object.assign(option, treemapOption(context));
   }
@@ -245,7 +252,7 @@ const BESIDE_PLOT = 50;
  * The name under the axis of each slot of a cycle, '' where it doesn't fit, for the width of each draw. undefined without
  * a cycle, or when echarts_config says which are shown
  */
-function cycleNames({ config, data, category }: Context): ((slot: number) => string | undefined) | undefined {
+function cycleNames({ config, data, category }: Context, beside = BESIDE_PLOT): ((slot: number) => string | undefined) | undefined {
   const { cycle } = category;
   const own = [config.echarts_config?.xAxis].flat()[0]?.axisLabel?.interval;
   if (!cycle || config.horizontal || own !== undefined) return undefined;
@@ -254,7 +261,7 @@ function cycleNames({ config, data, category }: Context): ((slot: number) => str
   let last: { width?: number; names: string[] } = { names: [] };
   return (slot) => {
     const width = data.size?.()?.[0] ?? 0;
-    if (last.width !== width) last = { width, names: fittingTicks(cycle.ticks, Math.max(0, width - BESIDE_PLOT)) };
+    if (last.width !== width) last = { width, names: fittingTicks(cycle.ticks, Math.max(0, width - beside)) };
     const index = slots.get(category.labels[slot]);
     return index === undefined ? undefined : last.names[index];
   };
@@ -753,6 +760,176 @@ function treemapOption(context: Context): any {
               context,
               { label: group.labels[k], name: group.name, value: group.values[k], color: colors[g][k], serie },
               k,
+            );
+          },
+    },
+  };
+}
+
+/* ------------------------------------------------------------------------- */
+/* Heatmap                                                                   */
+/* ------------------------------------------------------------------------- */
+
+// The most room the names of the rows take, the rest cut
+const ROW_NAME_WIDTH = 160;
+// The scale of colors under the chart
+const SCALE_WIDTH = 120;
+const SCALE_THICKNESS = 8;
+const SCALE_HEIGHT = 32;
+
+/** A value at the end of a heatmap's scale, with the unit of its first series, or its first entry */
+function heatmapScaleLabel(value: number, config: ChartCardConfig, hass: HomeAssistant | undefined): string {
+  const [first] = config.series_in_graph;
+  const serie = config.series.find((entry) => entry.entry_of === first.index) ?? first;
+  return formatSerieValue(config, hass, serie, 0, value, uomOf(hass, serie));
+}
+
+/*
+  A cell per slot of each row, its color on the scale under the chart. ECharts' own heatmap has no room between its cells:
+  they are drawn here. The strip of the scale is a visualMap, which an `echarts_config.visualMap` changes: with its own
+  colors, the cells take them.
+*/
+function heatmapOption(context: Context): any {
+  const { config, hass, data, category } = context;
+  const { theme } = data;
+  const minimal = config.layout === 'minimal';
+  const { rows = [], names = [], scale } = category.heatmap ?? {};
+  const labelStyle = axisLabelStyle(config, theme);
+  const fontSize = labelStyle.fontSize ?? LABEL_FONT_SIZE;
+  const widest = Math.max(0, ...rows.map(({ name }) => textWidth(name, fontSize, theme.fontFamily)));
+  const shown = cycleNames(context, minimal ? 0 : Math.min(ROW_NAME_WIDTH, widest) + 30);
+  const ownScale = [config.echarts_config?.visualMap].flat()[0];
+  const ownColors = !!(ownScale?.inRange || ownScale?.pieces || ownScale?.type === 'piecewise');
+  const strip = !minimal && ownScale?.show !== false;
+  const plain = (label: string) => label.replace(/\u200b/g, '');
+  const noLines = { axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false } };
+  const cells = rows.flatMap((_, row) =>
+    (category.data[row] ?? []).flatMap((value, slot) => (value === null || value === undefined ? [] : [{ row, slot, value }])),
+  );
+  return {
+    grid: [
+      {
+        left: minimal ? 0 : 8,
+        right: minimal ? 0 : 12,
+        top: minimal ? 0 : 8,
+        bottom: minimal ? 0 : 4 + (strip ? SCALE_HEIGHT : 0),
+        outerBoundsMode: 'same',
+        outerBoundsContain: 'all',
+      },
+    ],
+    xAxis: [
+      {
+        type: 'category',
+        gridIndex: 0,
+        data: category.labels,
+        ...noLines,
+        axisLabel: {
+          show: !minimal,
+          ...labelStyle,
+          interval: 0,
+          hideOverlap: true,
+          formatter: (label: string, slot: number) => shown?.(slot) ?? plain(label),
+        },
+      },
+    ],
+    yAxis: [
+      {
+        type: 'category',
+        gridIndex: 0,
+        // The first row at the top
+        inverse: true,
+        data: rows.map(({ name }) => name),
+        ...noLines,
+        axisLabel: { show: !minimal, ...labelStyle, width: ROW_NAME_WIDTH, overflow: 'truncate', formatter: plain },
+      },
+    ],
+    visualMap: scale
+      ? [
+          {
+            type: 'continuous',
+            show: strip,
+            seriesIndex: 0,
+            dimension: 2,
+            min: scale.min,
+            // ECharts greys a scale of a single value
+            max: scale.max > scale.min ? scale.max : scale.min + 1,
+            orient: 'horizontal',
+            right: 16,
+            bottom: 4,
+            itemWidth: SCALE_THICKNESS,
+            itemHeight: SCALE_WIDTH,
+            text: [heatmapScaleLabel(scale.max, config, hass), heatmapScaleLabel(scale.min, config, hass)],
+            textGap: 6,
+            textStyle: { ...labelStyle },
+            calculable: false,
+            hoverLink: false,
+            // Not under other colors, which it would be merged with
+            ...(ownScale?.inRange ? {} : { inRange: { color: scaleStrip(scale) } }),
+          },
+        ]
+      : [],
+    series: [
+      {
+        id: 'heatmap',
+        type: 'custom',
+        // Its cells are where they are: an update draws at once
+        animation: false,
+        encode: { x: 0, y: 1, value: 2 },
+        data: cells.map(({ row, slot, value }) => [slot, row, value]),
+        renderItem: (params: any, api: any) => {
+          const cell = cells[params.dataIndex];
+          if (!cell) return null;
+          const [x, y] = api.coord([cell.slot, cell.row]);
+          const [width, height] = api.size([1, 1]);
+          const gap = cellGap(Math.min(width, height));
+          // On whole pixels: no seam between cells that touch
+          const [left, right] = [x - width / 2 + gap / 2, x + width / 2 - gap / 2].map(Math.round);
+          const [top, bottom] = [y - height / 2 + gap / 2, y + height / 2 - gap / 2].map(Math.round);
+          const color = ownColors || !scale ? api.visual('color') : scale.colorOf(cell.value);
+          const serie = context.slotSerie(cell.row, cell.slot);
+          return {
+            type: 'rect',
+            shape: { x: left, y: top, width: right - left, height: bottom - top, r: gap },
+            style: { fill: color, opacity: serie?.opacity ?? 1 },
+            ...(serie?.show.datalabels
+              ? {
+                  textContent: {
+                    style: {
+                      text: labelText(context, serie, cell.value),
+                      fill: computeTextColor(color, config.ha_label_contrast),
+                      fontFamily: theme.fontFamily,
+                      fontSize: 11,
+                    },
+                  },
+                  textConfig: { position: 'inside' },
+                }
+              : {}),
+          };
+        },
+      },
+    ],
+    tooltip: {
+      ...tooltipBase(data),
+      trigger: 'item',
+      formatter: !timeTooltipOn(config)
+        ? undefined
+        : (params: any) => {
+            const cell = cells[params.dataIndex];
+            const row = cell && rows[cell.row];
+            if (!row) return '';
+            const serie = context.slotSerie(cell.row, cell.slot);
+            const column = category.labels[cell.slot] ?? '';
+            // A series is a row, named beside the value; one of several rows is named there, and its row with the column
+            return oneSlotTooltip(
+              context,
+              {
+                label: row.split ? `${plain(row.name)} · ${column}` : column,
+                name: row.split && serie ? names[serie.index] : row.name,
+                value: cell.value,
+                color: ownColors ? params.color : (scale?.colorOf(cell.value) ?? ''),
+                serie,
+              },
+              cell.slot,
             );
           },
     },
