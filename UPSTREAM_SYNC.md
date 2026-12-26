@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.3.0-dev.4 | `17d6956` |
+| dev | 3.3.0-dev.5 | `483b79f` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 17d6956..upstream/dev
+git log --oneline 483b79f..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,46 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-26: 3.3.0-dev.5
+
+- Upstream range: `17d6956` (3.3.0-dev.4) to `483b79f` (3.3.0-dev.5), on upstream's dev: #1424 and #1425. Nothing new on
+  its master.
+- Fork: `98dfe53` (#1424), `5bb8d88` (#1425), and the merge record.
+
+#### Ported
+
+- The dots of the header always show in the modern layout, also when a series is left out of the header, and
+  `show_dots: true` and `highlight_on_hover: true` work with every layout (#1424, fixing #1423).
+- `compare_styles`: the color, opacity, line width and dashes of the compared periods (#1425, closing #1422).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The opacity of the points of an xy chart (#1425).** ApexCharts multiplied that of the fill by that of the marker, so
+  the points were too faint. ECharts applies the series' opacity once. The docs' advice for many points, `opacity: 0.1`,
+  is taken.
+
+#### Adapted
+
+- **`compare_styles` over the ECharts options (#1425):** upstream changes the lists of `apex_config` in
+  `compare-apex.ts`. The fork takes what a look sets out of the `echarts_config` that a compared period gets, the
+  card's and its series' (`withoutStyled`).
+- **The dashes of candles (#1425):** ApexCharts dashes any line. The fork sets the `borderType` of ECharts' candles, for
+  the `stroke_dash` of a look or of a series.
+- **The tests of the colors (`card-threshold-colors.test.ts`, #1425):** they read ApexCharts' colors. The fork's
+  `compare-styles.test.ts` reads the options it gives ECharts.
+- **The hover of the header (#1424):** upstream fades on every move of the pointer, the fork when it enters a state, as
+  ECharts keeps the highlight.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commit (`483b79f`).**
 
 ---
 
