@@ -1,5 +1,4 @@
-import { ChartCardConfig } from '../types/types';
-import { hasSlotAxis, hasSlots, isOneRow } from '../series/category';
+import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 
 // `layout: modern`: the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom,
 // rounded columns, faint solid horizontal grid lines, axes without lines or ticks and small, muted labels. The card
@@ -21,16 +20,13 @@ export function defaultLineWidth(layout: string | undefined): number {
   return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
 }
 
-// The header shows every series of the chart, each with a dot of its color. Always on the charts whose header names what
-// they draw: series without a value (see namedInHeader), slices and stages
+// Whether each name in the header has a dot of its series' color: by default with the modern layout, whose header
+// replaces the legend
 export function headerShowsDots(config: ChartCardConfig): boolean {
-  return (
-    config.layout === 'modern' &&
-    !!config.header?.show &&
-    !!config.header.show_states &&
-    config.header.show_dots !== false &&
-    (hasSlotAxis(config.chart_type) || isOneRow(config.chart_type) || config.chart_type === 'xy' ||
-      // The copies `compare` draws over the previous periods go with their series
-      config.series_in_graph.every((serie) => serie.compare_of !== undefined || (serie.show.in_header && !hasSlots(serie))))
-  );
+  return config.header?.show_dots ?? config.layout === 'modern';
+}
+
+// Whether hovering a series in the header fades the others, like a hover on the legend: by default with the modern layout
+export function headerHighlights(config: ChartCardConfig | undefined, serie: ChartCardSeriesConfig): boolean {
+  return serie.show.highlight_on_hover ?? config?.layout === 'modern';
 }

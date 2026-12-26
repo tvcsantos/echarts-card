@@ -2960,3 +2960,55 @@ test.describe('category charts', () => {
     expect(share).toBeGreaterThan(0.8);
   });
 });
+
+test('a series left out of the header keeps the dots of the others (#1423)', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const series = [SENSOR, { ...SENSOR, name: 'Hidden', show: { in_header: false } }];
+  await mountCard(page, { ...FAST, series }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+  await mountCard(page, { ...FAST, series, header: { show_dots: false } }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+});
+
+test('show_dots: true shows the dots with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const config = { ...FAST, layout: 'classic', series: [SENSOR] };
+  await mountCard(page, config, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+  await mountCard(page, { ...config, header: { show_dots: true } }, MASONRY);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+});
+
+test('highlight_on_hover: true fades the other series with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const card = (show = {}) => ({ ...FAST, layout: 'classic', series: [{ ...SENSOR, show }, { ...SENSOR, name: 'Other' }] });
+  const faded = () =>
+    page.evaluate(() => {
+      const chart = (document.querySelector('echarts-ha-card') as any)._chart;
+      const names: string[] = [];
+      chart?.getModel().eachSeries((serie: any) => {
+        let blurred = false;
+        chart.getViewOfSeriesModel(serie).group.traverse((el: any) => (blurred ||= !!el.currentStates?.includes('blur')));
+        if (blurred) names.push(serie.name);
+      });
+      return names;
+    });
+  await mountCard(page, card(), MASONRY);
+  await expect(page.locator('#states__state')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await page.waitForTimeout(200);
+  expect(await faded()).toEqual([]);
+  await page.mouse.move(0, 0);
+  await mountCard(page, card({ highlight_on_hover: true }), MASONRY);
+  await expect(page.locator('#states__state')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await expect.poll(faded).toEqual(['Other']);
+  await page.mouse.move(0, 0);
+  await expect.poll(faded).toEqual([]);
+});

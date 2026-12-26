@@ -2,7 +2,7 @@ import { LitElement, css, html } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { HomeAssistant } from 'custom-card-helpers';
 import { ChartCardExternalConfig } from '../types/types-config';
-import { configForm, configFromForm, configToForm, FormField, localizedGroups, withCode } from './editor-schema';
+import { configForm, configFromForm, configToForm, FormField, localizedGroups, withCode, withLayoutDefaults } from './editor-schema';
 import { fireEvent } from '../card/fire-event';
 import { atLeastVersion } from '../utils/utils';
 import { CARD_ELEMENT, defineElement } from '../card/define-element';
@@ -44,7 +44,7 @@ export class EChartsCardEditor extends LitElement {
           <ha-form
             .hass=${this.hass}
             .data=${this._config}
-            .schema=${withCode(group.fields, this._config)}
+            .schema=${withCode(withLayoutDefaults(group.fields, this._config?.layout), this._config)}
             .computeLabel=${configForm.computeLabel}
             .computeHelper=${configForm.computeHelper}
             @value-changed=${this._valueChanged}

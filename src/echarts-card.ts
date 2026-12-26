@@ -193,7 +193,7 @@ import './editor/editor';
 import { stubConfig } from './card/stub-config';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
-import { headerShowsDots } from './layouts/modern';
+import { headerHighlights, headerShowsDots } from './layouts/modern';
 import { gestureAction, HIDE_SERIES, ISOLATE_SERIES, SHOW_SERIES, TOGGLE_SERIES } from './series/series-toggle';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
@@ -2652,8 +2652,7 @@ class ChartsCard extends LitElement {
       onEnter: () =>
         chartName !== undefined &&
         !hidden &&
-        serie.show.highlight_on_hover &&
-        this._config?.layout === 'modern' &&
+        headerHighlights(this._config, serie) &&
         this._highlightSeries(chartName, true, this._comparedInChart(drawn)),
       onLeave: () => chartName !== undefined && this._highlightSeries(chartName, false, this._comparedInChart(drawn)),
       handler: actionHandler({
@@ -4082,7 +4081,7 @@ class ChartsCard extends LitElement {
     return !!this._graphs?.[serie.index]?.slots;
   }
 
-  // The modern header's dots stand for a legend
+  // Whether the names in the header have a dot of their color
   private _headerDots(): boolean {
     return !!this._config && headerShowsDots(this._config);
   }
