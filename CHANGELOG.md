@@ -1,3 +1,17 @@
+## [6.0.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v6.0.0-dev.1...v6.0.0-dev.2) (2026-12-26)
+
+### Features
+
+* **compare:** `compare_styles` sets the color, opacity and line of the compared periods ([5bb8d88](https://github.com/tvcsantos/echarts-card/commit/5bb8d88049d910a759b6fa4b53a230f05ee16541)), closes [RomRider/apexcharts-card#1425](https://github.com/RomRider/apexcharts-card/issues/1425)
+
+  `compare_styles` on a series sets how its compared periods are drawn: a color, an opacity, and the width and dashes of the line, for each period or for all of them. For example yesterday as a solid grey line and last week as a dotted purple one. See [Look of the compared periods](https://tvcsantos.github.io/echarts-card/stable/config/series/#look-of-the-compared-periods).
+
+* **header:** `show_dots` and `highlight_on_hover` work with every layout, and the dots always show with `modern` ([98dfe53](https://github.com/tvcsantos/echarts-card/commit/98dfe53ae163ae65a72b7f4cfb6b304efcc1f6f2)), closes [RomRider/apexcharts-card#1424](https://github.com/RomRider/apexcharts-card/issues/1424) [RomRider/apexcharts-card#1423](https://github.com/RomRider/apexcharts-card/issues/1423)
+
+### Chores
+
+* merge upstream apexcharts-card 3.3.0-dev.5, ported to ECharts ([63d0387](https://github.com/tvcsantos/echarts-card/commit/63d0387c1672214c2ac036cf3f934f6f31b9a116)), closes [RomRider/apexcharts-card#1424](https://github.com/RomRider/apexcharts-card/issues/1424) [RomRider/apexcharts-card#1425](https://github.com/RomRider/apexcharts-card/issues/1425)
+
 ## [6.0.0-dev.1](https://github.com/tvcsantos/echarts-card/compare/v5.0.0...v6.0.0-dev.1) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
