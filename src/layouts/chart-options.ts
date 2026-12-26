@@ -32,6 +32,7 @@ import { axisLabel, tickDecimals, wholeNumbers } from '../series/yaxis-decimals'
 import { changePct, StatLine } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
+import { withoutStyled } from '../data/compare';
 import { downsampleThreshold } from '../data/downsample';
 import { keepEdgePoints } from './edge-points';
 import { nowAnnotation } from '../series/annotations';
@@ -237,6 +238,7 @@ export function buildChartOption(
     if (inOrder && Array.isArray(rest.series)) {
       rest.series = seriesConfigList(rest.series, config, option.series);
     }
+    if (inOrder && rest.series) rest.series = withCompareStyles(rest.series, config, option.series);
     option = mergeEChartsConfig(option, rest);
     if (dataZoom !== undefined) {
       if (option.dataZoom?.some((zoom: any) => zoom?.id === 'brush' || zoom?.id === 'zoom')) {
@@ -285,6 +287,24 @@ function nowSeries(config: ChartCardConfig, now: NowMarker, background: string):
   merged.markLine.data = [{ xAxis: now.x }];
   merged.markLine.label = { ...(isPlainObject(merged.markLine.label) ? merged.markLine.label : {}), formatter };
   return merged;
+}
+
+/**
+ * The card's `echarts_config.series`, one for all the series or laid out as them, without what the `compare_styles` of
+ * a compared copy sets for it
+ */
+function withCompareStyles(own: unknown, config: ChartCardConfig, series: { id?: unknown }[]): unknown {
+  const drawn = series.map(({ id }) => {
+    const [, chart, index] = /^(main|brush)-(\d+)/.exec(String(id)) ?? [];
+    return (chart === 'brush' ? config.series_in_brush : config.series_in_graph)[Number(index)];
+  });
+  if (!own || !drawn.some((serie) => serie?.compare_style)) return own;
+  const list = Array.isArray(own) ? own : series.map(() => own);
+  return list.map((item, index) => {
+    const serie = drawn[index];
+    const filled = config.chart_type === 'radar' || serie?.type === 'area' || serie?.type === 'rangeArea';
+    return serie?.compare_style ? withoutStyled(item, serie.compare_style, filled) : item;
+  });
 }
 
 /**
@@ -710,14 +730,17 @@ export function comparedSeries(
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
+    // Of a line, or the one around an area or a band, if it has one
+    const lined = [undefined, 'line', 'area', 'rangeArea'].includes(serie.type) && serie.stroke_width;
+    const dash = lined ? serie.stroke_dash : undefined;
     return {
       of,
       label: formatOffset(serie.offset, lang),
       color: colors[index] ?? haColor(serie.color ?? ''),
-      dash: serie.stroke_dash,
+      dash,
       width: serie.stroke_width,
       // The line around an area or a band isn't faded: the opacity is their fill's
-      opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
+      opacity: serie.type !== 'line' && dash !== undefined ? undefined : serie.opacity,
     };
   });
 }
@@ -1134,6 +1157,7 @@ function buildCandlestickSerie(serie: ChartCardSeriesConfig, opts: SerieBuildOpt
       borderColor0: CANDLE_DOWN_COLOR,
       // the wick of the candles
       borderWidth: serie.stroke_width !== undefined ? serie.stroke_width : 1,
+      ...(serie.stroke_dash === undefined ? {} : { borderType: strokeDash(serie.stroke_dash) }),
       opacity,
     },
     // Hovering the series in the header or the legend fades the others (see _highlightSeries). The card's marks of
