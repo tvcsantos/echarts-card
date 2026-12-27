@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | 3.3.0-dev.5 | `483b79f` |
+| dev | after 3.3.0-dev.5 | `7d951cd` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 483b79f..upstream/dev
+git log --oneline 7d951cd..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,32 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-27: after 3.3.0-dev.5
+
+- Upstream range: `483b79f` (3.3.0-dev.5) to `7d951cd`, on upstream's dev: #1428 and #1429, not in a release of
+  upstream yet. Nothing new on its master.
+- Fork: `c1a9479` (#1428), `d23fdc0` (a test for #1429), and the merge record.
+
+#### Ported
+
+- A brush selection the user moved stays where it was left on every refresh, not on the first one only (#1428).
+
+#### Left out
+
+- Nothing.
+
+#### Not needed with ECharts
+
+- **The missing labels of `show.extremas` (#1429, fixing #1427).** ApexCharts rounds the ends of an axis to 7 digits and
+  doesn't draw a point past them, so upstream moves such a point just inside. ECharts keeps the ends as given: no label
+  was missing in 288 cards of random values, with every kind of bound. The fork only takes a browser test of it.
+
+#### Adapted
+
+- **The browser test of the brush (#1428):** the fork's brush is a slider in the chart, not a chart of its own.
 
 ---
 
