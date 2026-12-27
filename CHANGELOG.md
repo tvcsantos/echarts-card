@@ -1,3 +1,16 @@
+## [6.0.0-dev.3](https://github.com/tvcsantos/echarts-card/compare/v6.0.0-dev.2...v6.0.0-dev.3) (2026-12-27)
+
+### Bug Fixes
+
+* **brush:** a moved selection stays where the user left it on every refresh ([c1a9479](https://github.com/tvcsantos/echarts-card/commit/c1a947950d2b4fa763919e1c4ce00cae01423fc8)), closes [RomRider/apexcharts-card#1428](https://github.com/RomRider/apexcharts-card/issues/1428)
+
+  A brush selection you moved or resized went back to its default place and width on the second refresh. It now stays where you left it. One you haven't moved still follows its position.
+
+
+### Chores
+
+* merge upstream apexcharts-card up to 7d951cd, ported to ECharts ([38f8da9](https://github.com/tvcsantos/echarts-card/commit/38f8da99911e34dd88b79620862f63f3d7a4d895)), closes [RomRider/apexcharts-card#1428](https://github.com/RomRider/apexcharts-card/issues/1428) [RomRider/apexcharts-card#1429](https://github.com/RomRider/apexcharts-card/issues/1429)
+
 ## [6.0.0-dev.2](https://github.com/tvcsantos/echarts-card/compare/v6.0.0-dev.1...v6.0.0-dev.2) (2026-12-26)
 
 ### Features
