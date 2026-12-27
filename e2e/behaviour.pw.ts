@@ -1115,6 +1115,25 @@ test.describe('the window shown', () => {
       expect(await shownWindow(page)).toEqual(moved);
     }
   });
+
+  // RomRider/apexcharts-card#1427: ApexCharts rounds the ends of an axis, which left the points on them out
+  test('the labels of the min and max show at the ends of an axis with a soft min and max', async ({ page }) => {
+    await open(page, {
+      yaxis: [{ id: 'power', min: '~-1000', max: '~1000' }],
+      series: [
+        {
+          entity: SENSOR.entity,
+          yaxis_id: 'power',
+          float_precision: 13,
+          show: { extremas: true },
+          data_generator: `return [-1035.3604813271018, 200, 1611.7850962149842, 0].map((y, i) => [start.getTime() + (i + 1) * 4 * 3600e3, y]);`,
+        },
+      ],
+    });
+    const labels = page.locator('echarts-ha-card svg text');
+    await expect(labels.filter({ hasText: /^-1,035\.36048/ })).toHaveCount(1);
+    await expect(labels.filter({ hasText: /^1,611\.78509/ })).toHaveCount(1);
+  });
 });
 
 // #9 of the fork: moving the zoomed window
