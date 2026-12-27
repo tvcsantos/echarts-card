@@ -47,7 +47,7 @@ import { deepEqual } from './utils/deep-equal';
 import { CARD_ELEMENT, defineElement } from './card/define-element';
 import echarts, { ECharts } from './card/echarts';
 import { stylesCard } from './card/styles';
-import { brushSelection, Span } from './interaction/brush-selection';
+import { brushAnchor, brushSelection, Span } from './interaction/brush-selection';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   brushPixels,
@@ -442,8 +442,8 @@ class ChartsCard extends LitElement {
 
   private _brushSelectionSpan = 0;
 
-  // The selection the card set last: while the chart still shows it, the user hasn't moved it
-  private _brushLastSelection?: Span;
+  // Where the card placed the selection last: while the chart still shows that, the user hasn't moved it
+  private _brushLastAnchor?: Span;
 
   // full range displayed in the brush
   private _brushRange?: [number, number];
@@ -4136,20 +4136,21 @@ class ChartsCard extends LitElement {
     const previousRange = this._brushRange;
     const current = this._brushWindow;
     this._brushRange = [min, max];
+    const position = this._config?.brush?.selection_position;
     const selection = brushSelection(
-      this._config?.brush?.selection_position,
+      position,
       { min, max },
       now,
       span,
       previousRange && current
         ? {
             current: { min: current[0], max: current[1] },
-            last: this._brushLastSelection,
+            lastAnchor: this._brushLastAnchor,
             oldBrush: { min: previousRange[0], max: previousRange[1] },
           }
         : undefined,
     );
-    this._brushLastSelection = selection;
+    this._brushLastAnchor = brushAnchor(position, { min, max }, now, span);
     this._brushWindow = [selection.min, selection.max];
     return this._brushWindow;
   }

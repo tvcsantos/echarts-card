@@ -1084,6 +1084,37 @@ test.describe('the window shown', () => {
     await quiet(page);
     expect(await shownWindow(page)).toEqual([-6, 0]);
   });
+
+  // The second update took a selection kept by the first one for one the user hadn't moved
+  test("the brush's selection stays where the user moved it, on every update", async ({ page }) => {
+    await open(page, {
+      experimental: { brush: true },
+      brush: { selection_span: '6h' },
+      series: [{ ...SENSOR, show: { in_brush: true } }],
+    });
+    await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
+    // The brush is a slider in the chart: its place is that of its grid, the second one
+    const { x, y, width } = await page.evaluate(() => {
+      const chart = (document.querySelector('echarts-ha-card') as any)._chart;
+      const box = chart.getDom().getBoundingClientRect();
+      const grid = chart.getModel().getComponent('grid', 1).coordinateSystem.getRect();
+      return { x: box.left + grid.x + grid.width * 0.875, y: box.top + grid.y + grid.height / 2, width: grid.width / 4 };
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - width, y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await shownWindow(page))[1]).toBeLessThan(-3);
+    await quiet(page);
+    const moved = await shownWindow(page);
+    for (const value of ['22', '23', '24']) {
+      const before = await loads(page);
+      await setState(page, value);
+      await expect.poll(() => loads(page)).toBe(before + 1);
+      await quiet(page);
+      expect(await shownWindow(page)).toEqual(moved);
+    }
+  });
 });
 
 // #9 of the fork: moving the zoomed window
