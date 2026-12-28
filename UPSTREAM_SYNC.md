@@ -13,13 +13,13 @@ the same change as the sync.**
 | Upstream branch | Release | Commit |
 | --------------- | ------- | ------ |
 | master | 3.2.0 | `42d0de7` |
-| dev | after 3.3.0-dev.5 | `7d951cd` |
+| dev | 3.3.0-dev.6 | `7d966ab` |
 
 The next sync starts after these commits:
 
 ```sh
 git fetch --no-tags upstream
-git log --oneline 7d951cd..upstream/dev
+git log --oneline 7d966ab..upstream/dev
 git log --oneline 42d0de7..upstream/master
 ```
 
@@ -85,6 +85,22 @@ Left out of earlier syncs, to pick up later:
 ## Syncs
 
 Newest first.
+
+---
+
+### 2026-12-28: 3.3.0-dev.6
+
+- Upstream range: `7d951cd` to `7d966ab` (3.3.0-dev.6), on upstream's dev: its release commit alone. The release has
+  #1428 and #1429, of the sync below. Nothing new on its master.
+- Fork: the merge record.
+
+#### Left out
+
+- Nothing.
+
+#### Kept as the fork's own
+
+- **The changelog and the version of upstream's release commit (`7d966ab`).**
 
 ---
 
